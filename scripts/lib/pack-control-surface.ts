@@ -78,7 +78,7 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
   'rules[].status': 'The authority a deterministic diagnostic reports.',
   'rules[].sourceRef': 'The citation a deterministic diagnostic reports.',
   'rules[].enabled': 'Whether the rule runs at all.',
-  'rules[].severity': 'Default severity, below anything the user configures.',
+  'rules[].severity': 'Default severity, below a per-rule severity the user configures.',
   'rules[].options': 'Default options, below anything the user configures.',
 };
 

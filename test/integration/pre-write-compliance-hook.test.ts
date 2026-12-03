@@ -211,8 +211,7 @@ describe('block-noncompliant-prose hook', () => {
           file_path: targetFile,
           old_string: '## textlint adapter',
           new_string:
-            '## textlint adapter\n\nThis sentence, has, too, many, commas, and, keeps, going, ' +
-            'well, past, the, accepted, limit.',
+            "## textlint adapter\n\nThe adapter does not change this text, and it isn't ready.",
         },
       });
       expect(result.status).toBe(2);
@@ -314,7 +313,7 @@ describe('block-noncompliant-prose hook', () => {
         tool_name: 'Write',
         tool_input: {
           file_path: ignoredFile,
-          content: `${readFileSync(ignoredFile, 'utf8')}\nThis, has, many, extra, commas, today.\n`,
+          content: `${readFileSync(ignoredFile, 'utf8')}\nThe adapter isn't ready today.\n`,
         },
       });
       expect(result.status).toBe(0);
@@ -414,11 +413,11 @@ describe('block-noncompliant-prose hook', () => {
         tool_name: 'Write',
         tool_input: {
           file_path: filePath,
-          content: 'This, sentence, has, too, many, commas, for, this, project, today.\n',
+          content: "The adapter isn't ready today.\n",
         },
       });
       expect(result.status).toBe(2);
-      expect(result.stderr).toContain('ste-ai/punctuation-constraints');
+      expect(result.stderr).toContain('ste-ai/no-contractions');
       expect(existsSync(filePath)).toBe(false);
     },
     SUBPROCESS_TEST_TIMEOUT_MS,
@@ -580,7 +579,7 @@ describe('block-noncompliant-prose hook', () => {
         tool_name: 'Write',
         tool_input: {
           file_path: targetFile,
-          content: 'This, has, too, many, commas, for, the, configured, rule, today.\n',
+          content: "The adapter shouldn't be ready today.\n",
         },
       });
       const after = readdirSync(join(repoRoot, 'docs')).filter((name) =>

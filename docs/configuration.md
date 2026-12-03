@@ -48,22 +48,39 @@ request (PR) [#86](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-a
 
 ### Severity
 
-Each diagnostic carries the severity of its category (see
-[diagnostic-policy.md](diagnostic-policy.md)). The adapter maps that severity onto textlint's own
-severity levels. As a result, `error`, `warning`, and `info` findings are distinguishable in
-textlint output and to `--max-warnings`.
+Each diagnostic carries one severity. The adapter maps it onto textlint's own severity levels. As
+a result, `error`, `warning`, and `info` findings are distinguishable in textlint output and to
+`--max-warnings`.
 
-A per-rule `severity` overrides the category default for that rule:
+The severity comes from the first of these sources that has a value. The list runs from highest to
+lowest precedence.
+
+1. The per-rule `severity` in the user's own configuration.
+2. The per-rule `severity` in a [rule pack](rule-pack-import.md).
+3. The user's `diagnostics.severity` entry for the diagnostic's category, when the user set one.
+4. The rule's `defaultSeverity`. This applies to a `deterministic-violation` finding only.
+5. The built-in default of the category. See [diagnostic-policy.md](diagnostic-policy.md).
+
+The `defaultSeverity` that `ste-ai rules --json` lists for a rule is therefore its runtime severity.
+That holds when nothing above it is set. A `review-required` finding never takes it. That
+finding records a case the tool could not decide, so it takes the category severity.
+
+A per-rule `severity` overrides every other source for that rule:
 
 ```json
 { "rules": { "preset-ste-ai": { "preferred-terminology": { "severity": "warning" } } } }
 ```
 
-To move a whole category, set it in the shared configuration file instead:
+To move a whole category, set it in the shared configuration file instead. A value set there
+outranks each rule's own `defaultSeverity`. This includes a value that repeats the built-in
+default:
 
 ```json
 { "diagnostics": { "severity": { "review-required": "warning" } } }
 ```
+
+`test/integration/severity-precedence.test.ts` pins this order, and it compares the
+`ste-ai rules --json` catalog with real diagnostics.
 
 ## Shared configuration file
 

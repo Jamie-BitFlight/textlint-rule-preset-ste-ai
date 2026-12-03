@@ -20,11 +20,18 @@ use these to see why the tool kept or suppressed a given verdict.
 In textlint output both facts appear as a message prefix: `[deterministic-violation][provisional] …`.
 Full structure is available from the programmatic API and from `ste-ai lint --json`.
 
+The table shows the built-in default of each category. A deterministic rule can set a different
+default for its own findings through its `defaultSeverity`. For example, `punctuation-constraints`
+reports at `warning`. Run `ste-ai rules --json` to list the `defaultSeverity` of every rule.
+
 Severity is configurable per category:
 
 ```json
 { "diagnostics": { "severity": { "review-required": "warning" } } }
 ```
+
+A category value that the user sets outranks the `defaultSeverity` of every rule. A per-rule
+`severity` outranks both. [configuration.md](configuration.md#severity) gives the full order.
 
 ## Service failure is never compliance
 

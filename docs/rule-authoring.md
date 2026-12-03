@@ -78,6 +78,11 @@ is reported as a `rule-options-invalid` notice that skips only that rule. Nothin
 A constraint the schema does not express becomes an exception. That exception aborts the analysis of
 the whole document.
 
+A constraint that needs the active rule pack cannot go in the schema, because the schema does not
+see the pack. Check it in `run` and return the finding in `RuleOutput.notices`. The runner appends
+those to the run's notices. Use a warning for a condition that leaves the rule able to run. The
+`additional-term-shadowed` notice from `src/deterministic/rules/vocabulary.ts` is the example.
+
 Per-field `min`/`max` does not cover a constraint that holds _between_ two fields. A pair of bounds
 combined into a range needs a `.refine()` on the object as well. So does a regular-expression
 `{min,max}` quantifier, a slice, or an index. `abbreviation-introduction` in

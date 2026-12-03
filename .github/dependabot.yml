@@ -20,6 +20,10 @@ updates:
       # Node matrix rather than allowing a routine group to raise the development runtime floor.
       - dependency-name: 'vite-plus'
       - dependency-name: 'vite'
+      # Vite+ bundles its own Vitest; package.json pins `vitest` and `@vitest/coverage-v8` (plus an
+      # override) to that exact version. A routine bump splits them and fails `npm ci` with ERESOLVE.
+      - dependency-name: 'vitest'
+      - dependency-name: '@vitest/coverage-v8'
     groups:
       npm-dependencies:
         patterns:

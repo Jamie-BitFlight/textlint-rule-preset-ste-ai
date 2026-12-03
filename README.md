@@ -361,6 +361,11 @@ even partway, not only to zero. Record that too. Otherwise a later change could 
 what was fixed. So the baseline only ever shrinks. Clean a file up, even partway, run the script
 with `--update`, then commit the smaller baseline.
 
+This repository's own pre-commit hook applies the same ratchet to staged Markdown. It runs
+`node scripts/ci/check-dogfood-lint.mjs --files` on those files, so a regression fails the commit
+instead of the CI `dogfood` job. The hook needs a built `dist/`, so run `vp pack` first. The script
+names the missing piece and exits when `dist/` is absent.
+
 `textlint` resolves `preset-ste-ai` as an installed package here, the same way it does for any
 consumer. The package name is `textlint-rule-preset-ste-ai`. `package.json` lists this package as
 its own `devDependency`, using `"file:."`. `vp install` then links it into `node_modules`.

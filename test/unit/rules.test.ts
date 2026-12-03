@@ -1033,6 +1033,31 @@ describe('number-unit-format', () => {
     expect(run('The file is 5.6 MB in size.\n').forRule(id)).toHaveLength(0);
   });
 
+  // A hyphen between digits is a date, a version segment or a range, never a unit. The unit used
+  // to start at the hyphen, which reported `2021-06` as `2021` + `-06` and suggested `2021 -06`.
+  // See issue #148. A range's own trailing unit stays checked: see the next test.
+  it.each([
+    ['a hyphenated year-month date', 'The release shipped in 2021-06 without issue.\n'],
+    ['a spaced hyphen range with a unit', 'The range is 5-10 mm wide here.\n'],
+    ['a hyphen range with no unit', 'Read grade 8-10 material first.\n'],
+    ['an en dash range', 'Read pages 21\u201326 first.\n'],
+    ['a version with a pre-release suffix', 'Install 1.2.3-beta now.\n'],
+  ])('accepts %s with no unit after the hyphen', (_label, text) => {
+    expect(run(text).forRule(id)).toHaveLength(0);
+  });
+
+  it('still checks the spacing of the unit that follows a range', () => {
+    const result = run('The range is 5-10mm wide here.\n');
+    expect(result.forRule(id)).toHaveLength(1);
+    expect(result.forRule(id)[0]?.suggestions).toEqual(['-10 mm']);
+  });
+
+  it('still flags a missing space on a unit after a plain number', () => {
+    const result = run('Torque the bolt to 25Nm now.\n');
+    expect(result.forRule(id)).toHaveLength(1);
+    expect(result.forRule(id)[0]?.suggestions).toEqual(['25 Nm']);
+  });
+
   // The exclusion covers `,` as well as `.`, and only this case pins the comma half of it. Drop the
   // comma from the class and `61,608` reads as `61` + `,608`, which suggests `61 ,608`. The decimal
   // comma is still reported, so the assertion names the one diagnostic that belongs here rather

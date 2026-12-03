@@ -233,7 +233,6 @@ re-reading the code that implements it.
 | `punctuation-constraints`                    | `SSL/TLS`; semicolons in an `(i)/(ii)/(iii)` legal list | A compound protocol name; legal list separators                                          |
 | `punctuation-constraints`, `no-contractions` | `'hello!'` in an **unfenced** terminal transcript       | If the source does not mark a transcript as code, the linter cannot know it is not prose |
 | `sentence-length-descriptive`                | a flat HTML index of `PRAGMA` names                     | Not a sentence; no punctuation for the segmenter                                         |
-| `number-unit-format`                         | a hyphenated year-month date in a CLI banner            | A hyphen reads as a unit, and the space the rule suggests breaks the date                |
 
 The dominant class is **an identifier that looks like prose**. `approvedTerms`,
 `approvedTechnicalTerms` and `additionalWellKnown` are the mitigation and are the first thing to

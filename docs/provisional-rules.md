@@ -455,7 +455,6 @@ findings in the adjudication records. They are the honest known limits of the cu
 | `punctuation-constraints`                    | semicolons in an `(i)/(ii)/(iii)` legal list          | List separators in a regulatory enumeration, not run-on joins                                   | `forbidSemicolon: false` for such documents           |
 | `punctuation-constraints`, `no-contractions` | `'hello!'` inside an **unfenced** terminal transcript | If the source does not mark a transcript as code, the linter has no way to know it is not prose | fence the transcript, or use `extraProtectedPatterns` |
 | `sentence-length-descriptive`                | a flat HTML index of `PRAGMA` names rendered as text  | Not a sentence at all; there is no punctuation for the segmenter to use                         | none — inherent to unstructured input                 |
-| `number-unit-format`                         | a hyphenated year-month date in a CLI banner          | A hyphen reads as a unit, and the space the rule suggests breaks the date                       | none — report only, never fixed. See issue #148       |
 
 The first two rows share one shape. **A token looks like prose, but it is an identifier.** The rule
 pack's `approvedTechnicalTerms` and the config's `approvedTerms` exist for this. Reach for them
@@ -471,6 +470,12 @@ A second defect was found the same way. `number-unit-format` read the fractional
 number as its unit. A version string such as `3.20.5` produced a finding. Its suggested repair was
 not a number. The unit now may not start with a decimal separator. See the regression tests in
 `test/unit/rules.test.ts`.
+
+A third defect was the hyphen. `number-unit-format` read `2021-06` as `2021` plus the unit `-06`,
+and `5-10` as `5` plus the unit `-10`. A hyphen between digits is a date, a version segment or a
+range. It is never a unit. The unit now may not start with a hyphen, an en dash or an em dash. The
+unit that follows a range stays checked. In `5-10mm`, the quantity is `-10`, so the rule still
+suggests `-10 mm`. The range `5-10 mm` has correct spacing and gets no finding. See issue #148.
 
 ## The procedural/descriptive classifier
 

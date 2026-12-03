@@ -401,12 +401,15 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
       const raw = doc.text.slice(region.range.start, region.range.end);
 
       if (options.unitSpacing !== 'off') {
-        // The unit may not begin with `.` or `,`. Without that exclusion the engine backtracks
-        // on a bare number: capture group 1 gives back the fractional part, and the decimal
-        // separator then satisfies the unit as a false match. `3.11` reads as `3` + `.11`, and
-        // the repair it suggests — `3 .11` — is not a number. A version string such as `1.2.3`
-        // fails the same way. No real unit starts with a decimal separator.
-        const m = /^([+±-]?\d+(?:[.,]\d+)?)(\s*)([^\s\d.,].*)$/.exec(raw);
+        // The unit may not begin with `.`, `,`, or a hyphen or dash. Without that exclusion the
+        // engine backtracks on a bare number: capture group 1 gives back the fractional part, and
+        // the decimal separator then satisfies the unit as a false match. `3.11` reads as `3` +
+        // `.11`, and the repair it suggests — `3 .11` — is not a number. A version string such as
+        // `1.2.3` fails the same way. A hyphen or dash fails the same way: in `2021-06` or `5-10`
+        // it joins two numbers, as a date or range, and is not a unit. No real unit starts with
+        // any of these. A range's own unit stays checked: `5-10mm` yields the region `-10mm`,
+        // whose number carries its own sign. See issues #141 and #148.
+        const m = /^([+±-]?\d+(?:[.,]\d+)?)(\s*)([^\s\d.,\-\u2013\u2014].*)$/.exec(raw);
         const unit = m?.[3];
         const gap = m?.[2];
         // Capture group 1 is not optional in the regex above, so it is always populated whenever `m`

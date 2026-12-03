@@ -1,4 +1,5 @@
-import { TextlintKernel, type TextlintPluginCreator } from '@textlint/kernel';
+import { TextlintKernel } from '@textlint/kernel';
+import type { TextlintPluginCreator } from '@textlint/types';
 import markdownPluginModule from '@textlint/textlint-plugin-markdown';
 import textPluginModule from '@textlint/textlint-plugin-text';
 import type { TextlintRuleModule } from '@textlint/types';

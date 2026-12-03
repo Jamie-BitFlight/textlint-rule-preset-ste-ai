@@ -153,6 +153,14 @@ way as the pack's own dictionary. Two keys that differ only by case, such as `Us
 otherwise match the same span. The rule now rejects such a pair when they map to different
 alternatives. It reports `rule-options-invalid` and skips the rule. Every other rule still runs.
 
+A project `additional` key can also match a term in the active rule pack. The schema cannot see
+the pack, so the rule checks this itself when it runs. The pack's entry wins. The rule skips the
+project entry and reports an `additional-term-shadowed` warning that names both terms. It does not
+skip the rule, because the pack's entries and the rest of `additional` still apply. An entry that
+agrees with the pack is redundant and gets no warning. To switch a pack term off, list it in
+`allow`. That also switches off the project entry of the same spelling. See the tests under
+`an "additional" key that collides with a pack term is reported` in `test/unit/rules.test.ts`.
+
 ### preferred-terminology
 
 **Triggers** on the pack's `dictionary.preferred` mappings plus project `additional` entries.
@@ -163,7 +171,8 @@ alternatives. It reports `rule-options-invalid` and skips the rule. Every other 
 know whether a project-specific swap is meaning-preserving.
 
 **Configuration validation** Same case-insensitive key-conflict check as `unapproved-vocabulary`
-above, applied to this rule's own `additional` map.
+above, applied to this rule's own `additional` map. The same pack-collision warning applies too. It
+compares the project's replacement with the pack's replacement.
 
 ### no-contractions
 

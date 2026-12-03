@@ -760,6 +760,90 @@ describe('case-equivalent "additional" keys are rejected, not silently order-dep
   });
 });
 
+function runDoc(config: SteAiConfigInput, text: string) {
+  const resolved = resolveConfig(config);
+  const doc = analyseDocument({ id: 't', format: 'markdown', text });
+  return runDeterministicRules({
+    doc,
+    rules: deterministicRules,
+    config: resolved,
+    pack: provisionalRulePack,
+  });
+}
+
+/**
+ * An `additional` key is matched case-insensitively against the same text as the pack's own
+ * dictionary entries, so a key that case-folds onto a pack term claims the same span. The pack's
+ * entry used to win silently. See issue #131. The conflict is reported as a warning notice, not
+ * as `rule-options-invalid`: that code skips the whole rule, which would also discard the pack's
+ * entries and the rest of `additional`.
+ */
+describe('an "additional" key that collides with a pack term is reported (#131)', () => {
+  it('warns for unapproved-vocabulary, and keeps the rule and the other entries running', () => {
+    const result = runDoc(
+      {
+        rules: {
+          'unapproved-vocabulary': { additional: { UTILISE: ['deploy'], leverage: ['use'] } },
+        },
+      },
+      'Utilise the bracket. Leverage the bracket.\n',
+    );
+    const notice = result.notices.find((n) => n.code === 'additional-term-shadowed');
+    expect(notice?.level).toBe('warning');
+    expect(notice?.detail).toEqual({ ruleId: 'unapproved-vocabulary' });
+    expect(notice?.message).toContain('"UTILISE"');
+    expect(notice?.message).toContain('"utilise"');
+    expect(result.notices.some((n) => n.code === 'rule-options-invalid')).toBe(false);
+    const diagnostics = result.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary');
+    // The pack's entry still applies once, and the unrelated project entry still fires.
+    expect(diagnostics.map((d) => d.suggestions)).toEqual([['use'], ['use']]);
+  });
+
+  it('warns for preferred-terminology', () => {
+    const result = runDoc(
+      { rules: { 'preferred-terminology': { additional: { 'Web Site': 'web page' } } } },
+      'Open the web site.\n',
+    );
+    const notice = result.notices.find((n) => n.code === 'additional-term-shadowed');
+    expect(notice?.detail).toEqual({ ruleId: 'preferred-terminology' });
+    expect(notice?.message).toContain('"Web Site"');
+    const diagnostics = result.diagnostics.filter((d) => d.ruleId === 'preferred-terminology');
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]?.suggestions).toEqual(['website']);
+  });
+
+  it('stays silent when the project entry agrees with the pack', () => {
+    const result = runDoc(
+      { rules: { 'unapproved-vocabulary': { additional: { UTILISE: ['use'] } } } },
+      'Utilise the bracket.\n',
+    );
+    expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
+    expect(result.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary')).toHaveLength(1);
+  });
+
+  it('stays silent when `allow` disables the colliding term', () => {
+    const result = runDoc(
+      {
+        rules: {
+          'unapproved-vocabulary': { additional: { UTILISE: ['deploy'] }, allow: ['utilise'] },
+        },
+      },
+      'Utilise the bracket.\n',
+    );
+    // `allow` removes every entry of that spelling, the pack's and the project's, so there is no
+    // collision left to report.
+    expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
+  });
+
+  it('stays silent for a key that does not collide with any pack term', () => {
+    const result = runDoc(
+      { rules: { 'unapproved-vocabulary': { additional: { leverage: ['use'] } } } },
+      'Leverage the bracket.\n',
+    );
+    expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
+  });
+});
+
 describe('no-contractions', () => {
   const id = 'no-contractions';
 

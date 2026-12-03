@@ -344,6 +344,7 @@ full field list and the exact status rules are in
 ```bash
 vp install
 vp check                  # format, lint, and type checks
+vp pack                   # builds dist/, which the hook integration tests need
 vp test                   # no model required
 vp run fixtures:validate
 vp run verify             # all of the above

@@ -265,8 +265,8 @@ named semantic evaluator; with semantic analysis disabled they degrade to `revie
 
 ### Measured precision of the candidate heuristics
 
-**All 105 candidate passages** the rule set emits across the 18 fixtures were adjudicated against the
-rule intent stated below and nothing else. The verdicts are in `fixtures/verdicts/` and are merged
+The rule set emits **102 candidate passages** across the 18 fixtures. Reviewers judged each one
+against the rule intent below, and nothing else. The verdicts are in `fixtures/verdicts/` and are merged
 into `candidateAdjudications` in each annotation record, where every record names what produced it.
 How the adjudication was run, and what that method does and does not establish, is in
 [`fixtures.md`](./fixtures.md#how-the-adjudication-was-run) — read it before treating the table below
@@ -275,18 +275,18 @@ as an independent measurement.
 | Rule                           | Candidates | Confirmed defects | Non-defects |
 | ------------------------------ | ---------: | ----------------: | ----------: |
 | `passive-voice-candidate`      |         50 |                 2 |          48 |
-| `noun-cluster-candidate`       |         24 |                 0 |          24 |
+| `noun-cluster-candidate`       |         21 |                 0 |          21 |
 | `ambiguous-pronoun-candidate`  |         30 |                 2 |          28 |
 | `one-instruction-per-sentence` |          1 |                 1 |           0 |
-| **Total**                      |    **105** |             **5** |     **100** |
+| **Total**                      |    **102** |             **5** |      **97** |
 
-**Read this before quoting any figure from the semantic evaluation.** Five confirmed defects in 105
-flagged passages is the headline result of this corpus, and it has three consequences:
+**Read this before quoting any figure from the semantic evaluation.** Only 5 of 102 flagged
+passages are real defects. That is the headline result of this corpus. It has three consequences:
 
 1. **These heuristics have a very high false-positive rate on well-edited technical documentation.**
    That is why they are candidate-only, why they default to `info` severity, and why they must never
    be promoted to hard violations on this evidence.
-2. **`noun-cluster-candidate` has no observed true positive at all.** It fired 24 times and every
+2. **`noun-cluster-candidate` has no observed true positive at all.** It fired 21 times and every
    verdict was a non-defect. Reviewers reported that most of its spans are not noun runs: they
    straddle a finite verb, a parenthetical, a table cell or a title line, or they name a real
    product (`SSL/TLS Protocol Engine`, `Graphical User Interface (GUI)`). This is a segmentation
@@ -416,7 +416,7 @@ conventional pair; `engine oil pressure warning lamp test procedure` is genuinel
 are identical. `noun-cluster-comprehension` decides, and is instructed that component identity
 outranks simplification.
 
-**Known failure modes — this rule is unvalidated.** Measured: **0 confirmed defects in 24
+**Known failure modes — this rule is unvalidated.** Measured: **0 confirmed defects in 21
 candidates.** Reviewers found that most spans are not noun runs at all — they cross a finite verb
 (`allows`, `include`, `named`), a parenthetical, a table cell, a `See [` link, or a title line
 immediately below a directive name — and that the remainder name real components. Treat any finding
@@ -514,10 +514,10 @@ exactly the thing just shown to be unreliable here.
 **Additional known failure modes, all found by corpus validation and fixed with small, documented
 overrides rather than silently accepted:**
 
-- `compromise` tags a capitalised sentence-initial word that collides with a common English verb as
-  imperative regardless of what it actually names — `VACUUM reclaims storage occupied by dead
-tuples.` (PostgreSQL's own command name) tags `VACUUM` as `Verb·Imperative`, which then cascades
-  into mistagging the real verb `reclaims` as a noun. `List Of PRAGMAs …`, a heading rendered as a
+- `compromise` tags a capitalised sentence-initial word as an imperative verb when it collides with
+  a common English verb. It does so regardless of what the word names. In
+  `VACUUM reclaims storage occupied by dead tuples.`, the PostgreSQL command `VACUUM` gets
+  `Verb·Imperative`. That error cascades: the real verb `reclaims` then gets a noun tag. `List Of PRAGMAs …`, a heading rendered as a
   run-on Title Case line in `fixtures/original/sqlite-pragma-hard-negative.md` — a fixture named for
   exactly this kind of trap — has the same failure with `List`. Both are excluded by a two-word
   override list in `pos-tags.ts`, found empirically against this corpus, not enumerated in advance.

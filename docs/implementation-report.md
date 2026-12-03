@@ -150,7 +150,7 @@ about the same classes of false positive.
 Two cautions on that sentence, both checkable against the data:
 
 - The attribution above is read from the records themselves: `annotationChangeSchema` requires
-  `reviewer` and `reviewerKind`, the same pair the 105 `candidateAdjudications` carry. It did not
+  `reviewer` and `reviewerKind`, the same pair the 102 `candidateAdjudications` carry. It did not
   until recently, and until then the sentence above rested on the annotation's `reviewers` array —
   a list nothing pointed into and nothing checked. What holds both populations is
   `scripts/ci/check-annotation-provenance.sh`, which declares a digest of every annotation
@@ -164,7 +164,7 @@ Two cautions on that sentence, both checkable against the data:
   people, since instances sharing a base model correlate. Treat it as one method applied
   consistently.
 
-The 105 `candidateAdjudications` are a separate population with a separate partition and their own
+The 102 `candidateAdjudications` are a separate population with a separate partition and their own
 provenance field. See [`fixtures.md`](./fixtures.md#how-the-adjudication-was-run), which sets the two
 side by side.
 

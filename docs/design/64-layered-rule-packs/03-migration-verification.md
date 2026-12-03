@@ -479,7 +479,7 @@ baseline commit.
 
   omits the `trustedRulePackIds` requirement that `src/rule-pack/loader.ts:82` actually enforces.
   Same defect at `:51`: "`// `packPermitsConformanceClaim()` returns true only for 'normative' + not
-'none'.`" Fix both while the table is open.
+  'none'.`" Fix both while the table is open.
 
 - `:151-155` — "Extending the schema … extend `src/rule-pack/schema.ts` and the consuming rule
   together, and add a test that the new field actually changes behaviour." — still correct, and it
@@ -645,8 +645,7 @@ rather than three times against moving targets. This stage is **not optional** a
 done until it merges.
 
 _Risk of putting it last:_ main is briefly correct-but-under-documented between Stage 3 and Stage 5.
-Acceptable only if Stage 5 is opened as a draft at the same time as Stage 3, so it cannot be
-forgotten. If that discipline is doubted, fold Stage 5's `rule-pack-import.md` and `configuration.md`
+This is acceptable only with Stage 5 open as a draft alongside Stage 3. Then nobody forgets it. If that discipline is doubted, fold Stage 5's `rule-pack-import.md` and `configuration.md`
 edits into Stage 3 instead and keep only the roadmap/README prose for last.
 
 ---

@@ -24,6 +24,7 @@ const realGlobDir = dirname(requireFromTest.resolve('glob/package.json'));
 const scratchDirs: string[] = [];
 const HOOK_PROCESS_TIMEOUT_MS = 65_000;
 const SUBPROCESS_TEST_TIMEOUT_MS = 70_000;
+const scratchPrefix = '.ste-ai-hook-';
 
 type HookResult = { status: number | null; stderr: string };
 
@@ -389,7 +390,7 @@ describe('block-noncompliant-prose hook', () => {
       expect(call.args[filenameIndex + 1]).toBe(filePath);
       expect(call.args).toContain('--stdin');
     }
-    expect(readdirSync(projectDir).some((name) => name.startsWith('.ste-ai-hook-'))).toBe(false);
+    expect(readdirSync(projectDir).some((name) => name.startsWith(scratchPrefix))).toBe(false);
   });
 
   it('blocks a violating first write without linting the empty baseline', () => {
@@ -410,16 +411,20 @@ describe('block-noncompliant-prose hook', () => {
     () => {
       const filePath = join(repoRoot, 'docs/.ste-ai-real-first-write-test.md');
       expect(existsSync(filePath)).toBe(false);
-      const result = runHook({
-        tool_name: 'Write',
-        tool_input: {
-          file_path: filePath,
-          content: 'This, sentence, has, too, many, commas, for, this, project, today.\n',
-        },
-      });
-      expect(result.status).toBe(2);
-      expect(result.stderr).toContain('ste-ai/punctuation-constraints');
-      expect(existsSync(filePath)).toBe(false);
+      try {
+        const result = runHook({
+          tool_name: 'Write',
+          tool_input: {
+            file_path: filePath,
+            content: 'This, sentence, has, too, many, commas, for, this, project, today.\n',
+          },
+        });
+        expect(result.status).toBe(2);
+        expect(result.stderr).toContain('ste-ai/punctuation-constraints');
+        expect(existsSync(filePath)).toBe(false);
+      } finally {
+        rmSync(filePath, { force: true });
+      }
     },
     SUBPROCESS_TEST_TIMEOUT_MS,
   );
@@ -573,21 +578,26 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'never leaves hidden scratch content beside a blocked real target',
     () => {
-      const before = readdirSync(join(repoRoot, 'docs')).filter((name) =>
-        name.startsWith('.ste-ai-hook-'),
-      );
-      const result = runHook({
-        tool_name: 'Write',
-        tool_input: {
-          file_path: targetFile,
-          content: 'This, has, too, many, commas, for, the, configured, rule, today.\n',
-        },
-      });
-      const after = readdirSync(join(repoRoot, 'docs')).filter((name) =>
-        name.startsWith('.ste-ai-hook-'),
-      );
-      expect(result.status).toBe(2);
-      expect(after).toEqual(before);
+      const docsDir = join(repoRoot, 'docs');
+      const scratchNames = () =>
+        readdirSync(docsDir).filter((name) => name.startsWith(scratchPrefix));
+      const before = scratchNames();
+      try {
+        const result = runHook({
+          tool_name: 'Write',
+          tool_input: {
+            file_path: targetFile,
+            content: 'This, has, too, many, commas, for, the, configured, rule, today.\n',
+          },
+        });
+        expect(result.status).toBe(2);
+        expect(scratchNames()).toEqual(before);
+      } finally {
+        // Remove only what this run added, so a failed assertion never leaves the file behind.
+        for (const name of scratchNames()) {
+          if (!before.includes(name)) rmSync(join(docsDir, name), { force: true });
+        }
+      }
     },
     SUBPROCESS_TEST_TIMEOUT_MS,
   );

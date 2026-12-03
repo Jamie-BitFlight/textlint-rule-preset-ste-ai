@@ -514,10 +514,10 @@ exactly the thing just shown to be unreliable here.
 **Additional known failure modes, all found by corpus validation and fixed with small, documented
 overrides rather than silently accepted:**
 
-- `compromise` tags a capitalised sentence-initial word that collides with a common English verb as
-  imperative regardless of what it actually names — `VACUUM reclaims storage occupied by dead
-tuples.` (PostgreSQL's own command name) tags `VACUUM` as `Verb·Imperative`, which then cascades
-  into mistagging the real verb `reclaims` as a noun. `List Of PRAGMAs …`, a heading rendered as a
+- `compromise` tags a capitalised sentence-initial word as an imperative verb when it collides with
+  a common English verb. It does so regardless of what the word names. In
+  `VACUUM reclaims storage occupied by dead tuples.`, the PostgreSQL command `VACUUM` gets
+  `Verb·Imperative`. That error cascades: the real verb `reclaims` then gets a noun tag. `List Of PRAGMAs …`, a heading rendered as a
   run-on Title Case line in `fixtures/original/sqlite-pragma-hard-negative.md` — a fixture named for
   exactly this kind of trap — has the same failure with `List`. Both are excluded by a two-word
   override list in `pos-tags.ts`, found empirically against this corpus, not enumerated in advance.

@@ -9,6 +9,8 @@ import {
   nearestHeading,
   paragraphBounds,
   regressionsToGuard,
+  scopeBaseline,
+  scopedTargets,
   sentenceBounds,
   toForwardSlashes,
 } from '../../scripts/ci/check-dogfood-lint.mjs';
@@ -581,5 +583,29 @@ describe('findImprovements', () => {
     const baseline = { 'dirty.md': { total: 3, findings: { 'rule\nmessage\nctx\n#h\n1': 3 } } };
     const byFile = new Map([['dirty.md', new Map([['rule\nmessage\nctx\n#h\n1', 1]])]]);
     expect(findImprovements(byFile, baseline)).toEqual(['dirty.md']);
+  });
+});
+
+describe('scopedTargets / scopeBaseline (the --files mode the pre-commit hook runs)', () => {
+  const root = '/repo';
+  const tracked = ['README.md', 'docs/a.md', 'docs/b.md'];
+
+  it('is undefined without --files, so the whole corpus is linted', () => {
+    expect(scopedTargets(['node', 'script'], tracked, root)).toBeUndefined();
+  });
+
+  it('resolves absolute paths, as `vp staged` passes them, against the repository root', () => {
+    const argv = ['n', 's', '--files', '/repo/docs/a.md', 'README.md'];
+    expect(scopedTargets(argv, tracked, root)).toEqual(['docs/a.md', 'README.md']);
+  });
+
+  it('drops a file the script does not cover, such as an untracked or non-Markdown path', () => {
+    const argv = ['n', 's', '--files', 'docs/new.md', 'src/x.ts'];
+    expect(scopedTargets(argv, tracked, root)).toEqual([]);
+  });
+
+  it('keeps only the named files’ baseline entries, so an unnamed file is never called stale', () => {
+    const baseline = { 'docs/a.md': { total: 1 }, 'docs/b.md': { total: 2 } };
+    expect(scopeBaseline(baseline, ['docs/a.md'])).toEqual({ 'docs/a.md': { total: 1 } });
   });
 });

@@ -14,6 +14,15 @@ export interface ParagraphBounds {
 }
 
 export function toForwardSlashes(path: string): string;
+export function scopedTargets(
+  argv: readonly string[],
+  tracked: readonly string[],
+  root: string,
+): string[] | undefined;
+export function scopeBaseline<T>(
+  baseline: Record<string, T>,
+  targets: readonly string[],
+): Record<string, T>;
 export function paragraphBounds(source: string, index: number): ParagraphBounds;
 export function sentenceBounds(source: string, index: number): ParagraphBounds;
 export function localContext(source: string, index: number): string;

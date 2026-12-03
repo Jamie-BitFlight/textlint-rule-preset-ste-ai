@@ -97,11 +97,19 @@ export default defineConfig({
   staged: {
     // Runs from `.vite-hooks/pre-commit` via `vp staged`. `vp check --fix` type-checks the whole
     // project on every invocation regardless of which paths are passed (see `vp check --help`),
-    // so source and prose are split: source files pay that cost, prose/config files only format.
+    // so source and prose are split: source files pay that cost. Markdown formats, then runs the
+    // dogfood ratchet. Other config files only format.
     // `--no-error-on-unmatched-pattern` keeps a commit that only touches `.prettierignore`d paths
     // (e.g. `.claude/**`, `package-lock.json`) from hard-failing once `vp fmt --write` filters the
     // staged glob down to zero targets.
     '*.{ts,mjs}': 'vp check --fix',
-    '*.{md,json,yml,yaml}': 'vp fmt --write --no-error-on-unmatched-pattern',
+    '*.md': [
+      'vp fmt --write --no-error-on-unmatched-pattern',
+      // Ratchets the staged Markdown against this repository's own preset, the same rule CI's
+      // `dogfood` job applies to the whole corpus. Needs `dist/` (run `vp pack`) and exits 2 with
+      // a message naming the missing piece when it is absent.
+      'node scripts/ci/check-dogfood-lint.mjs --files',
+    ],
+    '*.{json,yml,yaml}': 'vp fmt --write --no-error-on-unmatched-pattern',
   },
 });

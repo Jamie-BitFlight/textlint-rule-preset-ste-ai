@@ -110,13 +110,17 @@ repos:
 
 ```sh
 # .husky/pre-commit
-files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.md' '*.txt')
-[ -z "$files" ] && exit 0
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
 git diff --cached --name-only -z --diff-filter=ACMR -- '*.md' '*.txt' \
+  | git checkout-index -z --stdin --prefix="$tmp/"
+[ -z "$(find "$tmp" -type f)" ] && exit 0
+find "$tmp" -type f -print0 \
   | xargs -0 npx --yes textlint-rule-preset-ste-ai lint --fail-on-review --
 ```
 
-See [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md) for both, including why the manifest
+The Husky recipe lints the staged content of each file, not the working-tree copy. See
+[`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md) for both, including why the manifest
 uses `language: system` rather than `language: node`, and for troubleshooting.
 
 **2. An authoring agent consulting the vocabulary in-loop — proposed, not built**. The agent would

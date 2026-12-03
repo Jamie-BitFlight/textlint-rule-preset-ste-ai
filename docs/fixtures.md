@@ -228,7 +228,7 @@ the annotations. The reason is worth recording. An earlier revision guarded only
 arguing the rest was defence in depth. A review disproved that: it moved the identical forgery one
 directory over. `fixtures/verdicts/` is what the adjudications are _derived from_. So a duplicated
 `reviewer` pair there flows the last value into every record. The committed annotation and its digest
-stay byte-identical while that happens. The file still reads as human-audited, and `agent=175` still
+stay byte-identical while that happens. The file still reads as human-audited, and `agent=172` still
 matches. The same trick works on `manifest.json`. It makes the manifest document a share-alike
 licence, while the validator reads the permissive duplicate. That walks straight through the gate
 that exists to refuse copyleft.

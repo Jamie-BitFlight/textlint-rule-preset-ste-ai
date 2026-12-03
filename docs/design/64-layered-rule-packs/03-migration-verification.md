@@ -479,7 +479,7 @@ baseline commit.
 
   omits the `trustedRulePackIds` requirement that `src/rule-pack/loader.ts:82` actually enforces.
   Same defect at `:51`: "`// `packPermitsConformanceClaim()` returns true only for 'normative' + not
-'none'.`" Fix both while the table is open.
+  'none'.`" Fix both while the table is open.
 
 - `:151-155` — "Extending the schema … extend `src/rule-pack/schema.ts` and the consuming rule
   together, and add a test that the new field actually changes behaviour." — still correct, and it

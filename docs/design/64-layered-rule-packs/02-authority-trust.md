@@ -138,7 +138,7 @@ it into every rule as `RuleInput.pack` (`src/core/runner.ts`).
   through it.
 - `rulePackSchema` uses plain `z.object` (`src/rule-pack/schema.ts:93-104`) with zod `^4.4.3`
   (`package.json:110`). Verified by execution: `z.object({a: z.string()}).parse({a:'x',
-provenance:{...}})` yields `{"a":"x"}` — unknown keys are **stripped**, silently.
+  provenance:{...}})` yields `{"a":"x"}` — unknown keys are **stripped**, silently.
 
 ### Existing weaknesses this spec inherits (not introduced by layering)
 
@@ -224,7 +224,13 @@ New type, in `src/core/types.ts`, beside `RulePack`:
 ```ts
 /** Position in the layer stack. Fixed order, lowest precedence first. */
 export type PackLayer =
-  'bundled' | 'organisation' | 'department' | 'product' | 'tech-stack' | 'industry' | 'locale';
+  | 'bundled'
+  | 'organisation'
+  | 'department'
+  | 'product'
+  | 'tech-stack'
+  | 'industry'
+  | 'locale';
 
 /** Where a contribution came from, when it did not come from a rule pack layer. */
 export type ContributionOrigin = 'pack' | 'operator-config' | 'builtin';
@@ -360,7 +366,7 @@ authority only, not about _which_ entry wins.
 - **A6.** Operator-config contributions (`rules.*.additional` at `vocabulary.ts:55-60` and
   `vocabulary.ts:166-171`; `config.approvedTerms` at `analyse.ts:255`) get a synthetic provenance:
   `origin: 'operator-config'`, `declaredAuthority: 'supplementary'`, `verifiedAuthority:
-'supplementary'`, `trusted: true`. Trusted because the operator wrote it; never `normative`
+  'supplementary'`, `trusted: true`. Trusted because the operator wrote it; never `normative`
   because config is not a licensed rule pack and is not covered by `trustedRulePackIds`. This closes
   the hole where config-supplied entries would be the one class with no provenance.
 - **A7.** Retractions are recorded in `ComposedRulePack.retractions` with the retracting layer's
@@ -629,7 +635,7 @@ Both currently take a **run-level** authority scalar: `analyse.ts:292` and `anal
 `readonly provenance: EntryProvenance`, copied from the entry that raised it. Then:
 
 - `undecidedCandidateDiagnostics` (`analyse.ts:535-556`) sets `ruleStatus:
-candidate.provenance.verifiedAuthority` and `provenance: candidate.provenance` per candidate,
+  candidate.provenance.verifiedAuthority` and `provenance: candidate.provenance` per candidate,
   dropping its `ruleStatus` parameter.
 - `analyseSemantically` (`analyse.ts:598-609`) likewise drops its `ruleStatus` argument and reads it
   off each candidate.

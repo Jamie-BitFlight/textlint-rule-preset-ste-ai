@@ -23,8 +23,13 @@ const requireFromTest = createRequire(import.meta.url);
 const realGlobDir = dirname(requireFromTest.resolve('glob/package.json'));
 const scratchDirs: string[] = [];
 const HOOK_PROCESS_TIMEOUT_MS = 65_000;
+// A real-CLI hook run takes tens of seconds, so these tests get an explicit budget. Two causes make
+// it fail. CPU contention in a full-suite run can exceed the default timeout. A missing `dist/`
+// fails deterministically instead: the hook fails open (exit 0) when textlint cannot load the
+// preset, which looks like "no violation". `requireBuiltPreset` turns that case into a clear error.
 const SUBPROCESS_TEST_TIMEOUT_MS = 70_000;
 const scratchPrefix = '.ste-ai-hook-';
+const builtPresetPath = join(repoRoot, 'dist/textlint/preset.js');
 
 type HookResult = { status: number | null; stderr: string };
 
@@ -58,6 +63,20 @@ function runHookRaw(stdin: string): HookResult {
   if (result.error !== undefined) throw result.error;
   if (result.signal !== null) throw new Error(`Hook process exited due to ${result.signal}`);
   return { status: result.status, stderr: result.stderr };
+}
+
+/**
+ * The real-CLI tests resolve `preset-ste-ai` through the repository's self-link, whose `main` is
+ * `dist/`. Without a build, the hook fails open and a blocking test reads the pass as a failed
+ * assertion. Fail with the cause instead. CI runs `vp pack` before `vp test`.
+ */
+function requireBuiltPreset(): void {
+  if (!existsSync(builtPresetPath)) {
+    throw new Error(
+      `${builtPresetPath} is missing. This test runs the real textlint CLI against the built ` +
+        'preset. Run `vp pack` first.',
+    );
+  }
 }
 
 function makeScratchDir(prefix: string): string {
@@ -190,6 +209,7 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'passes an edit that introduces no new preset finding',
     () => {
+      requireBuiltPreset();
       const result = runHook({
         tool_name: 'Edit',
         tool_input: {
@@ -206,6 +226,7 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'blocks a real textlint finding and reports its rule',
     () => {
+      requireBuiltPreset();
       const result = runHook({
         tool_name: 'Edit',
         tool_input: {
@@ -310,6 +331,7 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'skips an existing target ignored by the real project configuration',
     () => {
+      requireBuiltPreset();
       const ignoredFile = join(repoRoot, 'examples/sample.md');
       const result = runHook({
         tool_name: 'Write',
@@ -409,6 +431,7 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'blocks a violating first write with the real pinned textlint CLI',
     () => {
+      requireBuiltPreset();
       const filePath = join(repoRoot, 'docs/.ste-ai-real-first-write-test.md');
       expect(existsSync(filePath)).toBe(false);
       try {
@@ -578,6 +601,7 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'never leaves hidden scratch content beside a blocked real target',
     () => {
+      requireBuiltPreset();
       const docsDir = join(repoRoot, 'docs');
       const scratchNames = () =>
         readdirSync(docsDir).filter((name) => name.startsWith(scratchPrefix));

@@ -263,6 +263,16 @@ Un-drafting a pull request is what makes it visible to automated review. That re
 interval before merging. Never merge in the same action as un-drafting. This holds even on a change
 that looks obviously safe.
 
+**A draft gets no review, so never wait on one.** A draft pull request draws no automated review.
+Nobody else reviews it either. Silence on a draft is not "waiting on review". It is work blocked on
+you. Un-draft a pull request as soon as its local checks pass and it is ready for review. Then
+start the local review of record at the same time. Keep a pull request in draft only while work on
+it is still unfinished. Say why in the pull request body.
+
+A stacked pull request, one whose base is not `main`, also gets no CI here. `ci.yml` runs only for
+pull requests that target `main`. Do not report such a pull request as waiting on CI. Say instead
+that it waits on its base to merge.
+
 **Independent review is required before every merge.** It does not depend on the external reviewer
 being available. The routes below satisfy the requirement equally: the automated external
 reviewer, or a local subagent review. Merging with neither is never acceptable.
@@ -330,10 +340,13 @@ hooks automatically. Never hand-edit `.vite-hooks/_`. Change `.vite-hooks/pre-co
 `staged` block instead. Run `vp hooks status` to confirm `core.hooksPath` points at the dispatcher,
 before trusting that a commit was checked.
 
-## `send_later` (self-scheduled check-ins)
+## Pull request events, not scheduled check-ins
 
-This works without approval friction in this environment. Confirm registration via `list_triggers`
-whenever a schedule matters.
+Do not schedule a check-in to watch a pull request. `subscribe_pr_activity` already wakes the
+session for each CI result, review, comment, merge and close. A scheduled check-in on top of that
+spends tokens twice for the same news. End the turn after subscribing. The next event wakes you.
+
+Use `send_later` only when the user asks for a reminder. Confirm a schedule via `list_triggers`.
 
 ## Chat tone
 

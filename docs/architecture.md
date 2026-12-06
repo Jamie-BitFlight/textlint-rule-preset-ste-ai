@@ -47,11 +47,10 @@ it.
 The diagram below is what `src/core/document.ts` runs today — regex passes over progressively masked
 text, selected by a two-value `format: 'markdown' | 'text'` flag (`src/core/types.ts:176`) — and it is
 not the intended permanent design. [Issue #25](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/25)
-records the cost: `noun-cluster-candidate` measured 0 confirmed defects in 21 reviewer-adjudicated
-candidates ([issue #11](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/11)), with the false
-positives traced to a line scanner disagreeing with a table cell, a `See [` link, and a directive name
-followed by its title line — constructs a real parser reads correctly and a line scanner reliably does
-not. `src/textlint/adapter.ts:168-172` already builds a markdown AST via the textlint kernel and
+records the cost. `noun-cluster-candidate` has no confirmed defects among its reviewed candidates
+([issue #11](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/11)). Its false positives come
+from a line scanner. The scanner misreads a table cell, a `See [` link, and a directive name followed
+by its title line. A real parser reads all three correctly. `src/textlint/adapter.ts:168-172` already builds a markdown AST via the textlint kernel and
 discards it, calling `getSource(node)` and re-scanning the string with this same regex machinery.
 Prose is not part of that defect: the same three sentences written as one line or as six
 soft-wrapped ones already produce byte-identical diagnostics, because segmentation works over blocks,

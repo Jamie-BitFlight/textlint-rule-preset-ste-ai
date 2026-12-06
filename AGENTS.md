@@ -269,10 +269,6 @@ you. Un-draft a pull request as soon as its local checks pass and it is ready fo
 start the local review of record at the same time. Keep a pull request in draft only while work on
 it is still unfinished. Say why in the pull request body.
 
-A stacked pull request, one whose base is not `main`, also gets no CI here. `ci.yml` runs only for
-pull requests that target `main`. Do not report such a pull request as waiting on CI. Say instead
-that it waits on its base to merge.
-
 **Independent review is required before every merge.** It does not depend on the external reviewer
 being available. The routes below satisfy the requirement equally: the automated external
 reviewer, or a local subagent review. Merging with neither is never acceptable.

@@ -315,6 +315,18 @@ function fmt(value: number | null): string {
   return value === null ? '  n/a' : value.toFixed(3);
 }
 
+function formatMetricsRow(m: EvaluatorMetrics): string {
+  return (
+    `${m.evaluatorId.padEnd(32)} ${String(m.truePositives).padStart(3)} ${String(m.falsePositives).padStart(3)} ` +
+    `${String(m.trueNegatives).padStart(3)} ${String(m.falseNegatives).padStart(3)}  ` +
+    `${fmt(m.precision).padStart(9)}  ${recallCell(m).padStart(6)} ${f1Cell(m).padStart(6)}  ` +
+    `${m.uncertainRate.toFixed(3).padStart(9)}  ${m.failureRate.toFixed(3).padStart(6)}  ` +
+    `${String(m.goldPositives).padStart(5)}  ${String(m.goldNegatives).padStart(5)}  ` +
+    `${String(Math.round(m.latencyMs.p50)).padStart(5)}  ` +
+    String(Math.round(m.latencyMs.p90)).padStart(5)
+  );
+}
+
 export function formatEvaluationReport(report: EvaluationReport): string {
   const lines: string[] = [];
   lines.push(
@@ -327,17 +339,9 @@ export function formatEvaluationReport(report: EvaluationReport): string {
   lines.push(
     'evaluator                         TP  FP  TN  FN  precision  recall     F1  uncertain  failed  gold+  gold-  p50ms  p90ms',
   );
-  const row = (m: EvaluatorMetrics): string =>
-    `${m.evaluatorId.padEnd(32)} ${String(m.truePositives).padStart(3)} ${String(m.falsePositives).padStart(3)} ` +
-    `${String(m.trueNegatives).padStart(3)} ${String(m.falseNegatives).padStart(3)}  ` +
-    `${fmt(m.precision).padStart(9)}  ${recallCell(m).padStart(6)} ${f1Cell(m).padStart(6)}  ` +
-    `${m.uncertainRate.toFixed(3).padStart(9)}  ${m.failureRate.toFixed(3).padStart(6)}  ` +
-    `${String(m.goldPositives).padStart(5)}  ${String(m.goldNegatives).padStart(5)}  ` +
-    `${String(Math.round(m.latencyMs.p50)).padStart(5)}  ` +
-    String(Math.round(m.latencyMs.p90)).padStart(5);
-  for (const m of report.perEvaluator) lines.push(row(m));
+  for (const m of report.perEvaluator) lines.push(formatMetricsRow(m));
   lines.push('');
-  lines.push(row(report.overall));
+  lines.push(formatMetricsRow(report.overall));
   lines.push('');
   lines.push(
     `Unlabelled candidates excluded from the matrix: ${report.overall.unlabelled}. ` +

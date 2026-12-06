@@ -28,7 +28,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
  * the project looks.
  *
  * The corpus is not used here. These are properties of the tool, and asserting them against the
- * real 105-record corpus would make them fail for reasons that have nothing to do with the tool.
+ * real corpus would make them fail for reasons that have nothing to do with the tool.
  */
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -217,6 +217,21 @@ afterEach(() => {
   for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
+// This first `run` looks like a redundant re-assertion of "a clean corpus exits 0" — the
+// `what it writes` tests below already prove that independently on this same corpus shape.
+// It is not removable, though: `makeCorpus` commits an annotation with no `candidateAdjudications`
+// field at all, so this call is the write pass that puts one there. `mutate` below (via
+// `firstAdjudication`) expects that field to already exist; dropping this call makes every
+// case that edits an existing adjudication fail with "candidateAdjudications is not an array"
+// before it ever reaches the behaviour under test. Confirmed by deleting it and watching every
+// `--check` case that edits an existing adjudication fail that way.
+function checked(mutate: (annotation: MutableAnnotation) => void): ReturnType<typeof run> {
+  const layout = makeCorpus(withRow(agentVerdicts));
+  expect(run(layout).status).toBe(0);
+  editAnnotation(layout, mutate);
+  return run(layout, '--check');
+}
+
 describe('merge-candidate-verdicts', () => {
   describe('what it writes', () => {
     it('stamps the declared reviewerKind onto every record', () => {
@@ -340,21 +355,6 @@ describe('merge-candidate-verdicts', () => {
   });
 
   describe('what --check catches in a committed annotation', () => {
-    // This first `run` looks like a redundant re-assertion of "a clean corpus exits 0" — the
-    // `what it writes` tests above already prove that independently on this same corpus shape.
-    // It is not removable, though: `makeCorpus` commits an annotation with no `candidateAdjudications`
-    // field at all, so this call is the write pass that puts one there. `mutate` below (via
-    // `firstAdjudication`) expects that field to already exist; dropping this call makes every
-    // case that edits an existing adjudication fail with "candidateAdjudications is not an array"
-    // before it ever reaches the behaviour under test. Confirmed by deleting it and watching every
-    // case below that edits an existing adjudication fail that way.
-    const checked = (mutate: (annotation: MutableAnnotation) => void) => {
-      const layout = makeCorpus(withRow(agentVerdicts));
-      expect(run(layout).status).toBe(0);
-      editAnnotation(layout, mutate);
-      return run(layout, '--check');
-    };
-
     it('a field edited away from the verdicts', () => {
       const result = checked((a) => {
         firstAdjudication(a)['reviewerKind'] = 'human';

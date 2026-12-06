@@ -61,14 +61,14 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 # Adjudication records, and the four reviewer runs that produced them, per fixtures/verdicts/.
-export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-105}"
-export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-reviewer-a=25,reviewer-b=25,reviewer-c=23,reviewer-d=32}"
+export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-102}"
+export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-reviewer-a=25,reviewer-b=25,reviewer-c=23,reviewer-d=29}"
 # Rewrite records, and the two rewriter runs, split nine fixtures each.
 export EXPECTED_CHANGES="${EXPECTED_CHANGES:-70}"
 export EXPECTED_CHANGE_REVIEWERS="${EXPECTED_CHANGE_REVIEWERS:-rewriter-a=36,rewriter-b=34}"
 # Every record in the corpus was produced by an agent run. A human-authored record is a real
 # possibility and the schema allows it; it is not something that should arrive unnoticed.
-export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=175}"
+export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=172}"
 # The evaluation partition is a corpus decision, not a mutable label. Pin each assignment so a
 # balanced dev/heldout rearrangement cannot preserve the aggregate split checks and pass.
 export EXPECTED_SPLITS="${EXPECTED_SPLITS:-curl-url-option-reference=heldout
@@ -104,12 +104,12 @@ llvm-getting-started-build=reviewer-a+rewriter-a|f4cec98fb7a2d3d65cb3bf760078b61
 llvm-standalone-build-table=reviewer-a+rewriter-b|1f2ebb69ec74843d2a56e08d4d7d39dfd6ec5a00cb52c22b851a7d481f6a47c2
 node-cli-hard-negative=reviewer-d+rewriter-b|e95141872f6dd00569b4adb7a575ecf5bb3b4ae0645febf4bf3d2299780e96d6
 osha-lockout-tagout-warning=reviewer-c+rewriter-a|7956bf9e9a9500fdc795a9f292fa4a5d6d10c431c4c97dd3b3496eae2ed7de93
-osha-ppe-requirements=reviewer-d+rewriter-b|011035e33b016bbed250302fc994a9cd661ffb80054bedd1bd1cd1cfe4355fec
+osha-ppe-requirements=reviewer-d+rewriter-b|e788688eed237f5ae7973d180756eaa03720713c0b3df9e01dfa7a61b9cd5423
 postgres-vacuum-overview=reviewer-b+rewriter-b|8a5a59fe3d8065559475ee4bae5393b847c0ca6d0979ae12d219476802b5c80a
 sqlite-cli-description=reviewer-a+rewriter-b|3bd454e25554da7b4bf4d039088d732603677e702fad805940ab659835d3d01e
 sqlite-cli-dot-commands=reviewer-c+rewriter-a|58f456a8ba71606fd18e9b14ddca09e02fdb70d4f5c6fb8c4b48483d7b7ca3f6
 sqlite-pragma-hard-negative=rewriter-b|d82255533037474391d7aef55f5cf4939d917a0a8f97c839a0ee62cd34b47418
-sqlite-vacuum-space-reclaim=reviewer-d+rewriter-a|e55a769b2e5a25162da273e45d1b42700234718646a8f0261b0ebf724f8f28f4
+sqlite-vacuum-space-reclaim=reviewer-d+rewriter-a|b7b39878ed6335402a22ef1f4990726899c42a9718ebbac47ad36a23e5759f09
 zephyr-dependency-setup=reviewer-a+rewriter-a|cb9b09a412e8a7115d6b1b458fc6ae995bb944fe3f44bfb38b41618f443d988a
 zephyr-dependency-table=reviewer-b+rewriter-b|ce7f135c40c6bc085811e64d2432046aa2d549f2ba0b271239d3c880cdabc815}"
 
@@ -146,7 +146,7 @@ const bump = (map, k) => map.set(k, (map.get(k) ?? 0) + 1);
 // identical forgery one directory over. `fixtures/verdicts/` is where the adjudications are
 // *derived from*, so a duplicated `reviewer`/`reviewerKind` there flows the last value into every
 // record while the committed annotation and its digest stay byte-identical — the file reads as
-// human-audited and `agent=175` still matches. The same trick on `fixtures/manifest.json` makes the
+// human-audited and `agent=172` still matches. The same trick on `fixtures/manifest.json` makes the
 // manifest document a share-alike licence while `validate.ts` reads the permissive duplicate,
 // walking straight through the gate that exists to refuse copyleft. Scanning the whole tree also
 // covers files added later without anyone remembering this.

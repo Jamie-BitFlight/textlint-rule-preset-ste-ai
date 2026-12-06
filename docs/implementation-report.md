@@ -84,7 +84,7 @@ Every command below was run in this session; the output is what it printed.
 | End-to-end textlint            | `npx vitest run test/e2e`                                                       | 16 kernel tests + 29 `textlint-tester` cases, all passed                                                                                             |
 | Deterministic-only, no service | `test/integration/semantic-service.test.ts`                                     | fake server received **0** requests; run notice `semantic-disabled` emitted                                                                          |
 | Semantic mode vs fake server   | same file                                                                       | 22 integration tests passed over real HTTP                                                                                                           |
-| CLI on the corpus              | `node dist/cli/main.js lint fixtures/original/*.md --deterministic-only --json` | 18 files, **105 deterministic violations** (210 diagnostics in total, the rest `review-required`), `conformance.claim: "none"`                       |
+| CLI on the corpus              | `node dist/cli/main.js lint fixtures/original/*.md --deterministic-only --json` | 18 files, deterministic violations plus `review-required` candidates, `conformance.claim: "none"`                                                    |
 
 Test suite composition: 15 files — unit (rules, protected regions, offsets, fix safety, broker,
 response schema, prompts, evaluation, pipeline smoke), architecture (module boundaries), integration
@@ -150,7 +150,7 @@ about the same classes of false positive.
 Two cautions on that sentence, both checkable against the data:
 
 - The attribution above is read from the records themselves: `annotationChangeSchema` requires
-  `reviewer` and `reviewerKind`, the same pair the 105 `candidateAdjudications` carry. It did not
+  `reviewer` and `reviewerKind`, the same pair every `candidateAdjudications` record carries. It did not
   until recently, and until then the sentence above rested on the annotation's `reviewers` array —
   a list nothing pointed into and nothing checked. What holds both populations is
   `scripts/ci/check-annotation-provenance.sh`, which declares a digest of every annotation
@@ -164,7 +164,7 @@ Two cautions on that sentence, both checkable against the data:
   people, since instances sharing a base model correlate. Treat it as one method applied
   consistently.
 
-The 105 `candidateAdjudications` are a separate population with a separate partition and their own
+The `candidateAdjudications` records are a separate population with a separate partition and their own
 provenance field. See [`fixtures.md`](./fixtures.md#how-the-adjudication-was-run), which sets the two
 side by side.
 

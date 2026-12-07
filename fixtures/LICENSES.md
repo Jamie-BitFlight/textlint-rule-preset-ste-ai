@@ -1,22 +1,8 @@
 # Fixture Licences and Attributions
 
-This corpus (`fixtures/original/*.md`) is the ORIGINAL half of a technical-documentation
-fixture set built for evaluating a technical-writing linter. Every fixture is a short,
-verbatim excerpt copied from a real, publicly published piece of technical documentation, chosen
-because it exercises a specific linting-relevant feature (passive voice, nested conditions,
-tables, code blocks, safety-imperative language, and so on). The corpus is ordinary technical
-documentation drawn from database engines, web servers, embedded/compiler toolchains, container
-orchestration, web frameworks, CLI tools, and U.S. federal safety regulations.
+This corpus (`fixtures/original/*.md`) is the ORIGINAL half of a technical-documentation fixture set built for evaluating a technical-writing linter. Every fixture is a short, verbatim excerpt copied from a real, publicly published piece of technical documentation, chosen because it exercises a specific linting-relevant feature (passive voice, nested conditions, tables, code blocks, safety-imperative language, and so on). The corpus is ordinary technical documentation drawn from database engines, web servers, embedded/compiler toolchains, container orchestration, web frameworks, CLI tools, and U.S. federal safety regulations.
 
-Every source was selected because its licence permits redistribution and is **not**
-copyleft/share-alike (no GPL, LGPL, AGPL, GFDL, or CC-BY-SA material is included). Each section
-below gives the fixture's title, the organisation that publishes the source, the exact URL the
-excerpt was read from, the retrieval date, the upstream licence, a verbatim quote of the licence
-statement (with the URL that statement was read from), and the reproduction class
-(`excerpted` = a verbatim, contiguous or clearly-bounded selection copied unmodified from the
-source). The machine-readable, hash-verified record of every fetch (HTTP status, SHA-256, byte
-count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
-`scripts/fetch-sources.mjs`.
+Every source was selected because its licence permits redistribution and is **not** copyleft/share-alike (no GPL, LGPL, AGPL, GFDL, or CC-BY-SA material is included). Each section below gives the fixture's title, the organisation that publishes the source, the exact URL the excerpt was read from, the retrieval date, the upstream licence, a verbatim quote of the licence statement (with the URL that statement was read from), and the reproduction class (`excerpted` = a verbatim, contiguous or clearly-bounded selection copied unmodified from the source). The machine-readable, hash-verified record of every fetch (HTTP status, SHA-256, byte count, timestamp) lives in `fixtures/provenance.lock.json`, produced by `scripts/fetch-sources.mjs`.
 
 ---
 
@@ -276,19 +262,16 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 
 ## Summary of upstream licences used
 
-| Licence                                               | Fixtures                                                                                                  |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Public Domain (SQLite)                                | sqlite-vacuum-space-reclaim, sqlite-cli-description, sqlite-cli-dot-commands, sqlite-pragma-hard-negative |
-| PostgreSQL Licence                                    | postgres-vacuum-overview                                                                                  |
-| Apache-2.0                                            | zephyr-dependency-setup, zephyr-dependency-table, httpd-mod-ssl-overview, httpd-mod-ssl-directive-config  |
-| Apache-2.0 WITH LLVM-exception                        | llvm-getting-started-build, llvm-standalone-build-table                                                   |
-| CC-BY-4.0                                             | k8s-debug-pod-troubleshooting, k8s-audit-log-troubleshooting                                              |
-| Public Domain (U.S. Government Work, 17 U.S.C. § 105) | osha-lockout-tagout-warning, osha-ppe-requirements                                                        |
-| BSD-3-Clause                                          | django-settings-configuration                                                                             |
-| curl licence                                          | curl-url-option-reference                                                                                 |
-| MIT                                                   | node-cli-hard-negative                                                                                    |
+| Licence | Fixtures |
+| --- | --- |
+| Public Domain (SQLite) | sqlite-vacuum-space-reclaim, sqlite-cli-description, sqlite-cli-dot-commands, sqlite-pragma-hard-negative |
+| PostgreSQL Licence | postgres-vacuum-overview |
+| Apache-2.0 | zephyr-dependency-setup, zephyr-dependency-table, httpd-mod-ssl-overview, httpd-mod-ssl-directive-config |
+| Apache-2.0 WITH LLVM-exception | llvm-getting-started-build, llvm-standalone-build-table |
+| CC-BY-4.0 | k8s-debug-pod-troubleshooting, k8s-audit-log-troubleshooting |
+| Public Domain (U.S. Government Work, 17 U.S.C. § 105) | osha-lockout-tagout-warning, osha-ppe-requirements |
+| BSD-3-Clause | django-settings-configuration |
+| curl licence | curl-url-option-reference |
+| MIT | node-cli-hard-negative |
 
-No GPL, LGPL, AGPL, GFDL, CC-BY-SA, or "all rights reserved" material is included in this corpus.
-CC-BY-4.0 sources retain their attribution requirement in this repository's own compliant
-counterparts (`derivativeLicence: "CC-BY-4.0"`); every other, permissive/public-domain source is
-re-licensed here as `derivativeLicence: "MIT (this repository)"`.
+No GPL, LGPL, AGPL, GFDL, CC-BY-SA, or "all rights reserved" material is included in this corpus. CC-BY-4.0 sources retain their attribution requirement in this repository's own compliant counterparts (`derivativeLicence: "CC-BY-4.0"`); every other, permissive/public-domain source is re-licensed here as `derivativeLicence: "MIT (this repository)"`.

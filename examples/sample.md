@@ -1,8 +1,6 @@
 # Sample document
 
-This file exists to be linted. Run the commands in [`README.md`](README.md) against it and read
-the findings — that is the fastest way to see what this preset actually reports, before wiring it
-into a real project.
+This file exists to be linted. Run the commands in [`README.md`](README.md) against it and read the findings — that is the fastest way to see what this preset actually reports, before wiring it into a real project.
 
 It contains a few deliberate problems:
 

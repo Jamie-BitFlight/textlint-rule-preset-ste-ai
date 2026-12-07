@@ -1,14 +1,18 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { TextlintKernelDescriptor } from '@textlint/kernel';
+import { createLinter } from 'textlint';
 import { describe, expect, it } from 'vite-plus/test';
 
 /**
- * Keeps `.textlintignore`'s vendored-skill entries in step with `skills-lock.json`.
+ * Keeps `.textlintignore` in step with the pstack skills that `skills-lock.json` records.
  *
- * The pstack skills under `.claude/skills/` are third-party text, installed by `npx skills add`
- * and recorded in `skills-lock.json`. They are out of scope for the dogfood lint, like the
- * licensed fixtures. Every skill this repository authors must stay in scope. A skill that is
- * added or removed by the skills CLI without a matching `.textlintignore` edit fails here.
+ * Those skills are third-party text installed by `npx skills add`. They are out of scope for the
+ * dogfood lint, like the licensed fixtures. Every Markdown file this repository authors under
+ * `.claude/` must stay in scope. The checks ask textlint's own ignore matcher, so a broad pattern
+ * such as `.claude/**` fails here, not only a missing or extra per-skill entry.
  */
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -23,25 +27,75 @@ function lockedSkills(): string[] {
   return Object.keys(skills).toSorted();
 }
 
-function ignoredSkillDirs(): string[] {
-  return readFileSync(resolve(ROOT, '.textlintignore'), 'utf8')
-    .split('\n')
-    .map((line) => /^\.claude\/skills\/([^/]+)\/\*\*$/.exec(line.trim())?.[1])
-    .filter((name): name is string => name !== undefined)
-    .toSorted();
+const PSTACK_AGENTS = new Set([
+  '.claude/agents/poteto-agent.md',
+  '.claude/agents/comment-sicko.md',
+]);
+
+function isPstackAgent(file: string): boolean {
+  return PSTACK_AGENTS.has(file);
 }
 
-describe('vendored skills and .textlintignore', () => {
-  it('ignores exactly the skills that skills-lock.json records', () => {
-    expect(ignoredSkillDirs()).toEqual(lockedSkills());
+/** Tracked Markdown under `.claude/`, split into installed-skill files and authored files. */
+function claudeMarkdown(): { installed: string[]; authored: string[] } {
+  const locked = new Set(lockedSkills());
+  const files = execFileSync('git', ['ls-files', '--', '.claude/*.md', '.claude/**/*.md'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+  })
+    .split('\n')
+    .filter(Boolean);
+  const isInstalled = (file: string): boolean => {
+    const skill = /^\.claude\/skills\/([^/]+)\//.exec(file)?.[1];
+    return skill !== undefined && locked.has(skill);
+  };
+  return {
+    installed: files.filter((file) => isInstalled(file) || isPstackAgent(file)),
+    authored: files.filter((file) => !isInstalled(file) && !isPstackAgent(file)),
+  };
+}
+
+async function statuses(files: string[], ignoreFilePath: string): Promise<Map<string, string>> {
+  const linter = createLinter({
+    descriptor: new TextlintKernelDescriptor({ rules: [], plugins: [], filterRules: [] }),
+    ignoreFilePath,
+    cwd: ROOT,
+  });
+  const result = new Map<string, string>();
+  for (const file of files) {
+    result.set(file, (await linter.scanFilePath(resolve(ROOT, file))).status);
+  }
+  return result;
+}
+
+function withStatus(map: Map<string, string>, status: string): string[] {
+  return [...map].filter(([, value]) => value === status).map(([file]) => file);
+}
+
+describe('installed skills and .textlintignore', () => {
+  it('has an installed skill and an authored skill to check', () => {
+    const { installed, authored } = claudeMarkdown();
+    expect(installed.length).toBeGreaterThan(0);
+    expect(authored).toContain('.claude/skills/ste-ai-prose-style/SKILL.md');
   });
 
-  it('keeps every repository-authored skill in lint scope', () => {
-    const locked = new Set(lockedSkills());
-    const authored = readdirSync(resolve(ROOT, '.claude/skills'), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && !locked.has(entry.name))
-      .map((entry) => entry.name);
-    expect(authored).toContain('ste-ai-prose-style');
-    for (const name of authored) expect(ignoredSkillDirs()).not.toContain(name);
+  it('ignores every file of every installed skill and pstack agent', async () => {
+    const { installed } = claudeMarkdown();
+    const result = await statuses(installed, resolve(ROOT, '.textlintignore'));
+    expect(withStatus(result, 'ok')).toEqual([]);
+  });
+
+  it('keeps every authored Markdown file under .claude in lint scope', async () => {
+    const { authored } = claudeMarkdown();
+    const result = await statuses(authored, resolve(ROOT, '.textlintignore'));
+    expect(withStatus(result, 'ignored')).toEqual([]);
+  });
+
+  it('would catch a broad exclusion that swallows authored skills', async () => {
+    const { authored } = claudeMarkdown();
+    const broad = join(mkdtempSync(join(tmpdir(), 'ste-ai-ignore-')), '.textlintignore');
+    writeFileSync(broad, `${readFileSync(resolve(ROOT, '.textlintignore'), 'utf8')}\n.claude/**\n`);
+    const result = await statuses(authored, broad);
+    expect(withStatus(result, 'ignored')).toContain('.claude/skills/ste-ai-prose-style/SKILL.md');
   });
 });

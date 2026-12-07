@@ -18,10 +18,10 @@ import {
  * - each `originalSha256` matches the committed file;
  * - each `provenanceKey` resolves to a lock record with a 2xx status and non-zero bytes;
  * - no share-alike or copyleft licence is present, and licence evidence exists;
- * - a CC-BY source propagates attribution into its adaptation's licence;
  * - category minimums, split sizes, and the absence of split leakage;
- * - protected literals are byte-identical between an original and its rewritten counterpart;
- * - annotations parse, agree with the manifest, and quote text that actually exists.
+ * - every fixture has an annotation that parses and agrees with the manifest;
+ * - each declared protected literal, change quote and expected-diagnostic quote occurs in the
+ *   original, and each span is a real range inside it.
  */
 
 export interface ValidationReport {
@@ -31,7 +31,7 @@ export interface ValidationReport {
   readonly summary: string;
 }
 
-/** Share-alike and copyleft licences propagate obligations to adaptations, so they are excluded. */
+/** Share-alike and copyleft licences are excluded from the corpus. */
 const FORBIDDEN_LICENCE =
   /(share-?alike|(?:^|[^A-Za-z])SA(?:[^A-Za-z]|$)|GFDL|(?:^|[^A-Za-z])GPL|LGPL|AGPL|all rights reserved)/i;
 

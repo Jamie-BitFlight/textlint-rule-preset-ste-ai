@@ -1,0 +1,19 @@
+---
+description: pstack per-role model choices (overrides skill defaults)
+alwaysApply: true
+---
+# pstack model configuration. One line per role. Delete a line to fall back to the skill default.
+# `inherit-parent` or `auto` as a value: the role runs on the parent chat model (omit Task `model` and spawn `generalPurpose`). Alias entries in a panel list still count toward its fan-out.
+# Claude Code harness: values are `<Agent model alias>:<effort>`. Pass the alias as the Agent tool's `model` and the effort as its `effort`.
+# Fable seat: ask the user before adding `fable` to any panel (repository AGENTS.md rule). No Gemini model is available, so no cross-vendor judge exists; arena falls back to its no-judge path.
+# defaults: 3
+# budget: medium (high)
+feature, refactoring: opus:high
+bug-fix: opus:high
+perf-issue: opus:high
+hillclimb: opus:high
+judgment and prose: opus:high
+arena runners: opus:medium, sonnet:high
+arena cross-judge pool:
+swarm workers: sonnet:medium
+interrogate reviewers: opus:medium, sonnet:high

@@ -543,7 +543,7 @@ export function shadowedTermNotice(
     level: 'warning',
     message:
       `Rule "${ruleId}" skipped ${shadowed.length} "additional" ` +
-      `${shadowed.length === 1 ? 'entry' : 'entries'} that disagree with the rule pack's own ` +
+      `${shadowed.length === 1 ? 'entry that disagrees' : 'entries that disagree'} with the rule pack's own ` +
       `entry for the same term, matched without regard to case: ${pairs}. The rule pack's entry ` +
       'applies. Remove the project entry, or list the term in "allow" to switch off both.',
     detail: { ruleId },

@@ -8,6 +8,7 @@ import {
   findCaseConflicts,
   findTerm,
   reportUncheckedGroup,
+  shadowedTermNotice,
   splitShadowedAdditional,
   type IssueReporter,
 } from '../../src/deterministic/helpers.js';
@@ -842,6 +843,25 @@ describe('an "additional" key that collides with a pack term is reported (#131)'
       'Leverage the bracket.\n',
     );
     expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
+  });
+});
+
+const pair = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ additionalKey: `Key${i}`, packTerm: `key${i}` }));
+
+describe('shadowedTermNotice wording', () => {
+  it('uses the singular verb for one entry', () => {
+    const message = shadowedTermNotice('unapproved-vocabulary', pair(1))?.message;
+    expect(message).toContain('skipped 1 "additional" entry that disagrees with');
+  });
+
+  it('uses the plural verb for several entries', () => {
+    const message = shadowedTermNotice('unapproved-vocabulary', pair(2))?.message;
+    expect(message).toContain('skipped 2 "additional" entries that disagree with');
+  });
+
+  it('reports nothing when nothing is shadowed', () => {
+    expect(shadowedTermNotice('unapproved-vocabulary', [])).toBeUndefined();
   });
 });
 

@@ -2,7 +2,7 @@
 
 ## Shape
 
-One npm package, six internal modules with an enforced dependency direction:
+This is one npm package with six internal modules. The dependency direction between them is enforced.
 
 ```
 core            → (nothing internal)      domain types, offsets, protected regions, segmentation,
@@ -22,49 +22,38 @@ evaluation      → all except textlint     evaluator measurement (a leaf: nothi
 cli             → all of the above        argument parsing and output formatting only
 ```
 
-`evaluation` is deliberately its own module rather than part of `fixture-tools`. Measuring an
-evaluator requires running the real rule set and the real broker, so it needs almost every layer;
-keeping it separate lets `fixture-tools` — which the library itself uses for corpus validation — stay
-restricted to `core` and `rule-pack`.
+`evaluation` is its own module on purpose. It is not part of `fixture-tools`. To measure an evaluator, it must run the real rule set and the real broker. So it needs almost every layer. The library itself uses `fixture-tools` for corpus validation. Keeping `evaluation` separate lets `fixture-tools` stay restricted to `core` and `rule-pack`.
 
-The repository has no monorepo justification, so the boundaries are enforced by a test rather than by
-package topology: `test/architecture/module-boundaries.test.ts` parses every relative import in
-`src/` and asserts the direction, plus three prohibitions:
+The repository has no monorepo justification. A test enforces the boundaries instead of the package topology. `test/architecture/module-boundaries.test.ts` parses every relative import in `src/`. It asserts the direction. It also asserts these prohibitions:
 
-- `core` imports no textlint package and performs no HTTP;
-- `model-client` never imports `semantic`, `deterministic` or `rule-pack`;
-- no file under `src/textlint` declares rule metadata, an options schema, or builds a diagnostic;
-- no file under `src/deterministic` touches `node:fs`, `node:http`, or `fetch`.
+- `core` imports no textlint package and performs no HTTP.
+- `model-client` never imports `semantic`, `deterministic` or `rule-pack`.
+- No file under `src/textlint` declares rule metadata or an options schema, and none builds a diagnostic.
+- No file under `src/deterministic` touches `node:fs`, `node:http` or `fetch`.
 
 ## The offset contract
 
-Everything downstream of parsing depends on one property: **an offset obtained at any stage is a
-valid offset into the original source text.** It is maintained by never rewriting text — only masking
-it.
+Everything downstream of parsing depends on one property. **An offset from any stage is valid in the original source text.** The code keeps this true in one way. It never rewrites text. It only masks it.
 
 ### Document reading: current implementation, and where it is going
 
-The diagram below is what `src/core/document.ts` runs today — regex passes over progressively masked
-text, selected by a two-value `format: 'markdown' | 'text'` flag (`src/core/types.ts:176`) — and it is
-not the intended permanent design. [Issue #25](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/25)
-records the cost: `noun-cluster-candidate` measured 0 confirmed defects in 21 reviewer-adjudicated
-candidates ([issue #11](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/11)), with the false
-positives traced to a line scanner disagreeing with a table cell, a `See [` link, and a directive name
-followed by its title line — constructs a real parser reads correctly and a line scanner reliably does
-not. `src/textlint/adapter.ts:168-172` already builds a markdown AST via the textlint kernel and
-discards it, calling `getSource(node)` and re-scanning the string with this same regex machinery.
-Prose is not part of that defect: the same three sentences written as one line or as six
-soft-wrapped ones already produce byte-identical diagnostics, because segmentation works over blocks,
-not physical lines — the weakness is specifically structured constructs, not prose in general.
+The diagram below shows what `src/core/document.ts` runs today. It runs regex passes over progressively masked text. A two-value flag selects the passes. The flag is `format: 'markdown' | 'text'`, which is the `DocumentFormat` type in `src/core/types.ts`. This is not the intended permanent design. [Issue #25](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/25) records the cost.
 
-The stated direction (issue #25) is a pluggable `DocumentReader`, one implementation per media type —
-a real parser for Markdown, a minimal reader for plain text, with the interface open to RST, HTML and
-docx readers later without a change below it — feeding a reader-agnostic prose checker. The rule
-contract described further down already qualifies as reader-agnostic: it reads only `sentence.masked`
-and `sentence.words`, never the raw document. Positions would then trace back through the reader's own
-AST rather than through hand-rolled offsets. This is in progress on this branch, being implemented
-separately from this document; nothing below reflects that change yet — the pipeline that follows is
-what actually runs today.
+`noun-cluster-candidate` has no confirmed defects among its reviewed candidates ([issue #11](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/11)). Its false positives come from a line scanner. The scanner misreads a table cell. It misreads a `See [` link. It also misreads a directive name followed by its title line. A real parser reads all three correctly.
+
+The textlint kernel already parses the Markdown into an abstract syntax tree (AST). See the `Document` handler in `createSteTextlintRule`, in `src/textlint/adapter.ts`. The handler discards the parsed tree. It calls `getSource(node)`. Then it scans the string again with this same regex machinery.
+
+Prose is not part of that defect. Take the same three sentences written as one line. Take them again as six soft-wrapped lines. They already produce byte-identical diagnostics. Segmentation works over blocks, not physical lines. The weakness is specifically in structured constructs. It is not in prose in general.
+
+The stated direction (issue #25) is a pluggable `DocumentReader`. There is one implementation per media type:
+
+- A real parser reads Markdown.
+- A minimal reader reads plain text.
+- The interface stays open to reStructuredText (RST), HTML and docx readers later. Adding one needs no change below it.
+
+The readers feed a prose checker that does not depend on the reader. The rule contract described further down already qualifies as reader-agnostic. It reads only `sentence.masked` and `sentence.words`. It never reads the raw document. Positions would then trace back through the reader's own AST. They would not trace back through hand-rolled offsets.
+
+This work is in progress on this branch. Someone is implementing it separately from this document. Nothing below reflects that change yet. The pipeline that follows is what actually runs today.
 
 ```
 raw text
@@ -84,37 +73,27 @@ raw text
   └─ AnalysedDocument               absolute ranges throughout
 ```
 
-Masking replaces characters with U+FFFD and **preserves length exactly** — newlines are never masked,
-so line/column arithmetic is unaffected. `maskedText.length === text.length` is asserted by test.
-This is why an index into a masked sentence is directly usable as a source offset, with no
-translation table anywhere in the codebase.
+Masking replaces characters with `U+FFFD` and **preserves length exactly**. Newlines are never masked. So line and column arithmetic is unaffected. A test asserts `maskedText.length === text.length`. This is why an index into a masked sentence is directly usable as a source offset. The codebase has no translation table.
 
 Two mask levels exist because they answer different questions:
 
-| Mask       | Masks                | Used for                                     | Why                                                          |
-| ---------- | -------------------- | -------------------------------------------- | ------------------------------------------------------------ |
-| structural | content regions only | block scanning                               | the scanner needs `#`, `-`, `1.`, `\|` to find blocks at all |
-| full       | every opaque region  | segmentation, word tokenising, rule matching | a rule must never read a literal as prose                    |
+| Mask | Masks | Used for | Why |
+| --- | --- | --- | --- |
+| structural | content regions only | block scanning | the scanner needs `#`, `-`, `1.`, `\|` to find blocks at all |
+| full | every opaque region | segmentation, word tokenising, rule matching | a rule must never read a literal as prose |
 
 ### Words versus literals
 
-A protected region is one of two things, and the distinction matters:
+A protected region is one of two things. The distinction matters.
 
-- **content-bearing** (`inline-code`, `url`, `numeric-expression`, `identifier`, `placeholder`,
-  `quoted-literal`, …) — becomes exactly one `Word` with `protectedKind` set. It **counts** toward
-  sentence-length limits, because a reader still has to read `25 Nm`; it is **never** matched against
-  a vocabulary list.
-- **structural markup** (`list-marker`, `heading-marker`, `table-markup`, `emphasis-marker`, …) —
-  produces no word at all.
+- **Content-bearing** regions include `inline-code`, `url` and `numeric-expression`. They also include `identifier`, `placeholder` and `quoted-literal`. Each becomes exactly one `Word` with `protectedKind` set. It **counts** toward sentence-length limits. A reader still has to read `25 Nm`. No vocabulary list ever matches it.
+- **Structural markup** regions are `list-marker`, `heading-marker`, `table-markup`, `emphasis-marker` and similar kinds. They produce no word at all.
 
 Vocabulary rules filter on `protectedKind === undefined`. Length rules do not.
 
 ### Protected-region containment
 
-The runner drops a diagnostic only when its span contains **no prose at all** — see
-`pointsOnlyAtProtectedContent()`. Rejecting on mere _overlap_ is wrong and was a real defect: a
-sentence-length diagnostic legitimately spans a sentence that contains a quantity or an inline code
-span, and overlap-rejection silently discarded those findings. There is a regression test for it.
+The runner drops a diagnostic only when its span contains **no prose at all**. See `pointsOnlyAtProtectedContent()`. Rejecting a diagnostic on mere _overlap_ is wrong. It was a real defect. A sentence-length diagnostic can legitimately span a sentence that contains a quantity or an inline code span. Overlap-rejection silently discarded those findings. A regression test covers this.
 
 ## Rule contract
 
@@ -126,10 +105,9 @@ interface DeterministicRule<TOptions> {
 }
 ```
 
-Rules are pure: same `AnalysedDocument` plus same options gives the same output. They do no I/O and
-hold no state.
+Rules are pure. The same `AnalysedDocument` plus the same options gives the same output. Rules do no input or output. They hold no state.
 
-A rule does **not** get to decide:
+A rule does **not** get to decide these things:
 
 | Concern                                | Enforced by                                          |
 | -------------------------------------- | ---------------------------------------------------- |
@@ -139,24 +117,23 @@ A rule does **not** get to decide:
 | whether `review-required` is reported  | the diagnostic policy                                |
 | request ordering, concurrency, caching | the semantic broker                                  |
 
-The runner applies these after the rule returns, so a rule cannot opt out of them.
+The runner applies these after the rule returns. So a rule cannot opt out of them.
 
 ## Diagnostic categories
 
-Five, deliberately distinguished so a reader knows how much weight a finding carries:
+There are five categories. They are deliberately distinct. A reader can then see how much weight a finding carries.
 
-| Category                      | Meaning                                                                                                                     |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `deterministic-violation`     | an exact trigger fired; no inference                                                                                        |
-| `probable-semantic-violation` | a model returned `violation` at or above the operator's threshold                                                           |
-| `review-required`             | undecidable: a heuristic hit that was not adjudicated, or an `uncertain` verdict, or a passage the service could not decide |
-| `suppressed-low-confidence`   | a `violation` below threshold, discarded (reportable)                                                                       |
-| `infrastructure-failure`      | the tooling failed; never a statement about the document                                                                    |
+| Category | Meaning |
+| --- | --- |
+| `deterministic-violation` | an exact trigger fired, with no inference |
+| `probable-semantic-violation` | a model returned `violation` at or above the operator's threshold |
+| `review-required` | undecidable: a heuristic hit that was not adjudicated, or an `uncertain` verdict, or a passage the service could not decide |
+| `suppressed-low-confidence` | a `violation` below threshold, discarded (reportable) |
+| `infrastructure-failure` | the tooling failed, so it is never a statement about the document |
 
 ## Semantic subsystem
 
-Rules never issue HTTP requests. They emit `CandidatePassage` values; one `SemanticBroker` decides
-whether, when and how often to call a model.
+Rules never issue HTTP requests. They emit `CandidatePassage` values. One `SemanticBroker` decides whether to call a model. It also decides when and how often.
 
 ```
 CandidatePassage[]
@@ -175,99 +152,65 @@ CandidatePassage[]
   └─ outcomes returned in the caller's original order
 ```
 
-The hash covers evaluator id, prompt version, model id, temperature, and the rendered messages —
-everything that can change the answer. Changing any of them misses the cache, which is what makes
-cached runs reproducible rather than merely fast.
+The hash covers the evaluator id, the prompt version, the model id and the temperature. It also covers the rendered messages. These are all the inputs that can change the answer. Changing any of them misses the cache. This is what makes cached runs reproducible and not merely fast.
 
 ### Why narrow evaluators
 
-There is no "check this text against the whole scheme" request. Eight bounded classification tasks
-exist instead, each with its own versioned prompt asset and its own minimal payload. A broad request
-cannot be measured, cannot be calibrated, and cannot be traced back to a rule. See
-[`semantic-evaluators.md`](./semantic-evaluators.md).
+There is no request to "check this text against the whole scheme". Instead, eight bounded classification tasks exist. Each has its own versioned prompt asset. Each has its own minimal payload. A broad request cannot be measured. It cannot be calibrated. It cannot be traced back to a rule. See [`semantic-evaluators.md`](./semantic-evaluators.md).
 
 ### Model output is never trusted
 
-`validateSemanticResponse()` is the only way a response becomes a verdict. It rejects: non-JSON,
-extra keys, out-of-range confidence, a reversed or out-of-bounds evidence span, a mismatched rule id,
-and four kinds of self-contradiction (compliant-with-replacements, compliant-with-meaning-not-
-preserved, replacement-while-denying-meaning-preservation, uncertain-at-very-high-confidence).
-Grammar-constrained decoding via `response_format: json_schema` is a convenience, not a trust
-boundary — validation runs regardless of how the text was produced.
+`validateSemanticResponse()` is the only way a response becomes a verdict. It rejects these cases:
+
+- non-JSON text
+- extra keys
+- out-of-range confidence
+- a reversed or out-of-bounds evidence span
+- a mismatched rule id
+- four kinds of self-contradiction: compliant-with-replacements, compliant-with-meaning-not-preserved, replacement-while-denying-meaning-preservation, and uncertain-at-very-high-confidence
+
+Grammar-constrained decoding via `response_format: json_schema` is a convenience. It is not a trust boundary. Validation runs regardless of how the text was produced.
 
 ## Autofix
 
-Two gates, both mandatory.
+There are two gates. Both are mandatory.
 
-1. **`checkFixSafety(before, after)`** — refuses any substitution that changes a digit, a negation, a
-   modal verb, or an ordering word. Negative contractions and register variants of ordering words
-   (`whilst`/`while`, `prior to`/`before`) are normalised first, so the check compares _relations_
-   rather than spellings.
-2. **`gateFix()`** — refuses when autofix is off, when the rule is not `fixable`, when the span sits
-   in any admonition (`danger`/`warning`/`caution`/`note`), when the span overlaps a protected
-   region, or when a `semantic-gated` fix is not explicitly permitted.
+1. **`checkFixSafety(before, after)`** refuses any substitution that changes a digit, a negation, a modal verb or an ordering word.
+2. **`gateFix()`** refuses a fix in any of the cases below.
+   - Autofix is off.
+   - The rule is not `fixable`.
+   - The span sits in any admonition (`danger`, `warning`, `caution` or `note`).
+   - The span overlaps a protected region.
+   - A `semantic-gated` fix is not explicitly permitted.
 
-`autofix.allowInAdmonitions` is typed `z.literal(false)`: the refusal is explicit and testable rather
-than implicit.
+`checkFixSafety` first normalises negative contractions. It also normalises register variants of ordering words, such as `whilst` and `while`, or `prior to` and `before`. So the check compares _relations_ and not spellings.
 
-A semantic rewrite additionally requires an **independent** `rewrite-equivalence` request — the
-evaluator's own `meaningPreserved` flag is not sufficient, because it comes from the same call that
-proposed the change — and every protected literal in the span must survive verbatim.
+`autofix.allowInAdmonitions` is typed `z.literal(false)`. The refusal is explicit and testable. It is not implicit.
 
-Overlapping fixes are refused **on both sides** rather than resolved by precedence. Two rules
-disagreeing about the same characters is the situation where an automated edit is least trustworthy.
+A semantic rewrite needs more than that. It needs an **independent** `rewrite-equivalence` request. The evaluator's own `meaningPreserved` flag is not enough. That flag comes from the same call that proposed the change. Every protected literal in the span must also survive verbatim.
+
+Overlapping fixes are refused **on both sides**. Precedence does not resolve them. Two rules can disagree about the same characters. That is the situation where an automated edit is least trustworthy.
 
 ## textlint adapter
 
-The core analyses the document once per distinct effective configuration a rule ends up with. It
-does not analyse the whole run just once. Each textlint rule reports only the diagnostics carrying
-its own id.
+The core analyses the document once per distinct effective configuration that a rule ends up with. It does not analyse the whole run just once. Each textlint rule reports only the diagnostics that carry its own id.
 
 Consequences:
 
-- Protected regions, segmentation, and the fix gate are applied identically within each such
-  analysis. A rule cannot disagree with a neighbour sharing that configuration about what is code.
-- Diagnostics are reported against the `Document` node. Its range starts at 0. The relative padding
-  textlint wants equals the absolute offset the core produced.
-- Rules with no rule-specific options of their own, and the same `shared` override, share one
-  analysis. They share at most one round of semantic requests too. A rule that sets its own
-  options gets a separate analysis scoped to it. So does a rule with a different `shared`
-  override.
+- The core applies protected regions, segmentation and the fix gate identically within each such analysis. A rule cannot disagree with a neighbour about what is code when both share a configuration.
+- Diagnostics are reported against the `Document` node. Its range starts at 0. The relative padding that textlint wants equals the absolute offset that the core produced.
+- Rules that have no rule-specific options of their own share one analysis. The same `shared` override must apply to them. They share at most one round of semantic requests too. A rule that sets its own options gets a separate analysis scoped to it. A rule with a different `shared` override also gets its own.
 
-Per-document configuration that textlint cannot express per rule (rule pack, semantic service,
-autofix policy, protected terminology) is read from a shared file — see
-[`configuration.md`](./configuration.md). Option layers are merged key by key, lowest first: shared
-file, `shared` override, the rule's own textlint options. Replacing an object wholesale would drop an
-`enabled: false` set by a lower layer; there is a test for that.
+Some per-document configuration cannot be expressed per rule in textlint. This covers the rule pack, the semantic service, the autofix policy and protected terminology. The core reads it from a shared file. See [`configuration.md`](./configuration.md). Option layers merge key by key, lowest first. The order is the shared file, then the `shared` override, then the rule's own textlint options. Replacing an object wholesale would drop an `enabled: false` set by a lower layer. A test covers this.
 
-## Document reader — design note (implemented; the async `DocumentReader` interface below since removed)
+## Document reader — design note (implemented, the async `DocumentReader` interface below since removed)
 
-**Status.** The note below predates implementation and was never updated once the work landed (PR
-#32, then a follow-on stage that wired the reader into `analysis`) — read it as a historical record
-of the reasoning, not as a description of today's `src/reader/` module. Three things it proposed did
-not survive contact with the constraints §3 and the code itself already state:
+**Status.** The note below predates the implementation. Nobody updated it once the work landed. The work landed in pull request #32. A follow-on stage then wired the reader into `analysis`. Read the note as a historical record of the reasoning. It does not describe today's `src/reader/` module. Three things it proposed did not survive contact with the constraints that §3 and the code itself already state:
 
-- The `DocumentReader` interface and its `read(): AsyncIterable<TextUnit>` method (§1) were built
-  exactly as drafted, on `MarkdownReader`/`PlainTextReader`, but never gained a production caller.
-  `analyseTextDeterministic` documents itself as performing no I/O — a contract existing callers
-  rely on — and `analysis`'s other entry point, `analyseText`, called the reader's own synchronous
-  core (`readMarkdownUnitsSync`/`readPlainTextUnitsSync`, added specifically so a synchronous caller
-  had something to call) rather than `read()`, for no reason particular to it being async; it simply
-  never needed to be. With zero callers actually awaiting the interface, "every caller already
-  awaits" (§1's stated reason for making `read()` async ahead of any reader that needed it) turned
-  out not to hold, so the `DocumentReader` interface and the two wrapper classes were removed
-  (ponytail-audit yagni finding), leaving `readMarkdownUnitsSync`/`readPlainTextUnitsSync` as the
-  real, and only, public reader API. Reintroduce an async seam when a reader that genuinely needs
-  real I/O — docx, a remotely-fetched document — actually lands; at that point `analyseTextDeterministic`'s
-  "no I/O" contract, not this note, is what should drive the interface's shape.
-- §7 lists "`analysis` wired to select a reader by `DocumentFormat` and iterate its units" as in
-  scope; what was actually built has `src/analysis/analyse.ts` call the synchronous functions above
-  directly and build blocks from their output (see that file's own `readerBlocksFor` and its doc
-  comment), not iterate an `AsyncIterable`.
+- The `DocumentReader` interface and its `read(): AsyncIterable<TextUnit>` method (§1) were built exactly as drafted. They sat on `MarkdownReader` and `PlainTextReader`. They never gained a production caller. `analyseTextDeterministic` documents itself as performing no input or output. Existing callers rely on that contract. The other entry point of `analysis` is `analyseText`. It called the synchronous core of the reader. That core is `readMarkdownUnitsSync` and `readPlainTextUnitsSync`. They were added so that a synchronous caller had something to call. `analyseText` did not call `read()`. It had no reason to, because it never needed to be async. No caller actually awaited the interface. So the stated reason in §1 did not hold. That reason was that every caller already awaits. The `DocumentReader` interface and the two wrapper classes were removed (a ponytail-audit yagni finding). `readMarkdownUnitsSync` and `readPlainTextUnitsSync` are now the real public reader API, and the only one. Reintroduce an async seam when a reader that needs real input or output actually lands. A docx reader is one example. A remotely fetched document is another. At that point the "no input or output" contract of `analyseTextDeterministic` should drive the shape of the interface. This note should not.
+- The plan in §7 lists "`analysis` wired to select a reader by `DocumentFormat` and iterate its units" as in scope. What was built is different. `src/analysis/analyse.ts` calls the synchronous functions above directly. It builds blocks from their output. See `readerBlocksFor` in that file and its doc comment. It does not iterate an `AsyncIterable`.
 
-The rest of this section — the parser choice (§2), the module-boundary reasoning (§3), the offset
-contract demonstration (§4) and everything after — is otherwise still accurate: it was implemented as
-described and is not repeated or corrected again below.
+The rest of this section is otherwise still accurate. It covers the parser choice (§2), the module-boundary reasoning (§3), the offset contract demonstration (§4) and everything after. The code was implemented as described. The text below does not repeat or correct it again.
 
 ### 1. The `DocumentReader` interface and the text unit
 
@@ -299,167 +242,67 @@ export interface DocumentReader {
 }
 ```
 
-This is deliberately close to today's `TextBlock` (`src/core/types.ts:129-142`), not a rewrite of it.
-`TextBlock` already carries `range`, `mode`, `admonition`, `depth` — the four fields a rule actually
-reads. What it does not carry, and `TextUnit` must, is `id` as a first-class, reader-produced value:
-today a candidate's diagnostic id is built by the _rule_ (`` `${spec.meta.id}:${sentence.id}:${range.start}` ``,
-`src/deterministic/rules/candidate-rules.ts:38`) — the rule manufactures unit identity from a
-`Sentence.id` that is itself just a counter. The task requires "on a unit's failure, the report names
-which unit id failed and why," which means the id has to be something the _reader_ is answerable for,
-not the rule.
+This is deliberately close to today's `TextBlock` in `src/core/types.ts`. It is not a rewrite of it. `TextBlock` already carries `range`, `mode`, `admonition` and `depth`. A rule actually reads those four fields. `TextBlock` does not carry `id` as a first-class value that the reader produces. `TextUnit` must carry it.
 
-`Sentence` (`src/core/types.ts:158-174`) does not become `TextUnit`. Sentence segmentation is a
-prose-level operation done _within_ a unit's text (a paragraph is one to several sentences), not a
-structural fact the reader knows. The checker still needs sentence boundaries for anything that
-reasons per-sentence (`sentence-length-procedural`, `one-instruction-per-sentence`); that segmentation
-step stays exactly where it is (`src/core/segmentation.ts`), just fed by `unit.text` instead of by a
-block scanned out of regex-masked source. `words` similarly is not carried on `TextUnit` — masking
-and tokenising happen after reading, over `unit.text`, for the reason in §6: they are not markdown
-concerns.
+Today the _rule_ builds the id of a candidate's diagnostic. The code is `` `${spec.meta.id}:${sentence.id}:${range.start}` ``. It is in `src/deterministic/rules/candidate-rules.ts`. So the rule manufactures unit identity from a `Sentence.id`. That id is just a counter. The task requires this: "on a unit's failure, the report names which unit id failed and why". So the _reader_ must answer for the id. The rule must not.
+
+`Sentence` (in `src/core/types.ts`) does not become `TextUnit`. Sentence segmentation is a prose-level operation. It works _within_ the text of a unit. A paragraph is one sentence or several. It is not a structural fact that the reader knows. The checker still needs sentence boundaries for anything that reasons per sentence. `sentence-length-procedural` and `one-instruction-per-sentence` are two examples. That segmentation step stays exactly where it is, in `src/core/segmentation.ts`. It is fed by `unit.text`. Before, a block scanned out of regex-masked source fed it.
+
+`words` is not carried on `TextUnit` either. Masking and tokenising happen after reading, over `unit.text`. §6 gives the reason. They are not Markdown concerns.
 
 ### 2. Which parser, and why
 
-**Recommendation: `@textlint/markdown-to-ast` (`15.7.1`), not a fresh `remark`/`unified` install.**
+**Recommendation: `@textlint/markdown-to-ast` (`15.7.1`). Do not add a fresh `remark` or `unified` install.**
 
-This was checked against the real package tree rather than assumed:
+I checked this against the real package tree. I did not assume it.
 
-- `@textlint/markdown-to-ast` is already resolved in `node_modules` — it is a dependency of
-  `@textlint/textlint-plugin-markdown`, which `textlint` (a devDependency here, `>=13` as an
-  **optional** peer per `package.json`) depends on for its own markdown plugin. It is _not_,
-  however, currently part of this package's own runtime dependency graph — `textlint` is optional,
-  so an installer of `textlint-rule-preset-ste-ai` alone does not necessarily get it. Depending on it
-  directly in `dependencies` is a real, new cost, not a free ride; I want to be honest about that
-  rather than claim it costs nothing because it happens to already be on disk in this dev tree.
-- What it buys: its `TxtNode` shape (`@textlint/ast-node-types`, already a genuine transitive
-  runtime dependency via `sentence-splitter`) is `{ range: readonly [number, number], loc: {...}, ... }`
-  — exactly the AST the textlint kernel itself builds and, per the paragraph above this section,
-  currently discards at `src/textlint/adapter.ts:168-172`. Adopting it means the reader produces the
-  same node shape the rest of this codebase's textlint integration already type-checks against,
-  rather than a second, unrelated AST convention (mdast) existing alongside it for no reason.
-- The version pinned inside `markdown-to-ast` is old — `unified@9.2.2`, `remark-parse@9.0.0`,
-  `mdast-util-from-markdown@0.8.5` — versus current `remark`'s `unified@11`. I checked whether this
-  matters for what this reader needs (offsets, node kinds, determinism) and it does not: the position
-  contract (`node.range`) has been stable across that whole range of versions, and a parse is pure —
-  no I/O, no clock, no locale dependence. It would matter if this project wanted streaming/plugin
-  composition from the modern `unified` ecosystem; it does not need that for a reader that just walks
-  a tree once.
-- **Determinism, checked, not assumed:** two `parse()` calls over the same string produced
-  byte-identical `JSON.stringify` output in a direct run against this tree's installed copy. No
-  further verification of this claim should be needed before relying on it, but I did not want to
-  assert it from documentation.
+- `@textlint/markdown-to-ast` is already resolved in `node_modules`. It is a dependency of `@textlint/textlint-plugin-markdown`. The `textlint` package depends on that plugin for its own Markdown support. Here `textlint` is a devDependency. Its range is `>=13`. It is an **optional** peer per `package.json`. So `@textlint/markdown-to-ast` is _not_ currently part of the runtime dependency graph of this package. `textlint` is optional. So an installer of `textlint-rule-preset-ste-ai` alone does not necessarily get it. Depending on it directly in `dependencies` is a real, new cost. It is not a free ride. I want to be honest about that. I will not claim that it costs nothing because it happens to be on disk in this dev tree.
+- What it buys: a reader built on it uses the `TxtNode` shape from `@textlint/ast-node-types`. That package is already a real transitive runtime dependency, through `sentence-splitter`. A node carries `range: readonly [number, number]` and `loc`. The textlint kernel builds this same tree. The adapter throws it away today, as the paragraph above this section says. So the reader and the textlint integration share one node shape. There is no second tree convention (mdast) next to it.
+- The version pinned inside `markdown-to-ast` is old. It uses `unified@9.2.2`, `remark-parse@9.0.0` and `mdast-util-from-markdown@0.8.5`. Current `remark` uses `unified@11`. I checked whether this matters for what this reader needs. The needs are offsets, node kinds and determinism. It does not matter. The position contract (`node.range`) has been stable across that whole range of versions. A parse is pure. It has no input or output. It has no clock. It has no locale dependence. The age would matter if this project wanted streaming or plugin composition from the modern `unified` ecosystem. It does not need that. The reader just walks a tree once.
+- **Determinism, checked and not assumed:** two `parse()` calls over the same string produced byte-identical `JSON.stringify` output. I ran them directly against the installed copy in this tree. No further verification should be needed before relying on this claim. But I did not want to assert it from documentation.
 
-The runner-up is a direct `unified` + `remark-parse` + `remark-gfm` install (current major versions).
-It gives the same offset guarantee and a more actively maintained toolchain, at the cost of a second,
-unrelated AST convention living next to the one `@textlint/kernel` already builds, and a larger,
-independent set of transitive packages. I would switch the recommendation to this if `@textlint/markdown-to-ast`'s
-tie to `textlint`'s own release cadence turns out to be a problem in practice — it hasn't been
-checked against that risk yet, only against the offset and determinism requirements above.
+The runner-up is a direct install of `unified`, `remark-parse` and `remark-gfm` at current major versions. It gives the same offset guarantee. Its toolchain is more actively maintained. It has two costs. A second, unrelated AST convention would live next to the one that `@textlint/kernel` already builds. It also brings a larger, independent set of transitive packages. I would switch the recommendation to this option in one case. That case is if the tie between `@textlint/markdown-to-ast` and the release cadence of `textlint` turns out to be a problem in practice. I have not checked it against that risk yet. I only checked it against the offset and determinism requirements above.
 
-**Plain text** needs no parser at all. `format: 'text'` today already only splits on blank lines
-(`src/core/structure.ts`, the `options.format === 'text'` branch) — a `PlainTextReader` reproduces
-exactly that with a `String.split(/\n{2,}/)`-equivalent scan and real offsets, zero new dependencies.
-This is the "simplest reader that satisfies the interface" the task asked to keep working.
+**Plain text** needs no parser at all. Today `format: 'text'` only splits on blank lines. See the `options.format === 'text'` branch in `src/core/structure.ts`. A `PlainTextReader` reproduces exactly that. It uses a scan equivalent to `String.split(/\n{2,}/)`. It keeps real offsets. It adds zero new dependencies. This is the "simplest reader that satisfies the interface" that the task asked to keep working.
 
-**Policy, general and explicit, not just true of the Markdown choice above: every `DocumentReader` is
-built on an existing, mature parsing library for its format. None is ever hand-written.** This is the
-entire point of issue #25 — what is being replaced here is exactly a hand-rolled stand-in for a real
-parser, the regex scanner in `protected-regions.ts`/`structure.ts`. Writing a second one, for a
-different format, in this codebase, would be repeating the mistake in a new place rather than fixing
-it. This does not mean every future reader's library choice is settled — none of the following are
-decisions, they are leads for whoever picks up issue #31 or the RST/HTML/docx readers, to verify the
-same way `@textlint/markdown-to-ast` was verified above rather than assumed:
+**The policy is general and explicit. It is not just true of the Markdown choice above. Every `DocumentReader` is built on an existing, mature parsing library for its format. None is ever hand-written.** This is the entire point of issue #25. The work replaces a hand-rolled stand-in for a real parser. The stand-in is the regex scanner in `protected-regions.ts` and `structure.ts`. Writing a second one for a different format would repeat the mistake in a new place. It would not fix it.
 
-- **TypeScript/JavaScript** (docstrings and JSDoc/TSDoc comments in source): the TypeScript Compiler
-  API (the `typescript` package) — a full AST, exact character positions, and it already attaches
-  JSDoc to the nodes it documents.
-- **HTML**: `parse5` or `htmlparser2`, both with position tracking.
-- **Python** (docstrings): the real wrinkle. Python's own `ast` module is authoritative, but it is a
-  Python library, and this project has zero non-npm runtime dependencies today. Using it means either
-  a Python subprocess — a genuine new deployment dependency, not just a `package.json` line — or a
-  JS-native alternative. `tree-sitter` with a Python grammar is a credible candidate: it avoids the
-  subprocess and gives exact byte ranges by design. Unverified against this project; a lead, not a
-  choice.
-- **RST**: `docutils` is the reference implementation, also Python-only, the same subprocess question
-  as above. Whether a JS-native RST parser exists with the same fidelity is an open question, not
-  checked yet.
-- **docx is a genuinely different case, not just another format to pick a parser for.** It is a ZIP
-  archive of XML, not a linear text file, so "an offset into the original document" does not have an
-  obvious meaning the way it does for every format above — offset into `word/document.xml`? Into a
-  reconstructed paragraph view assembled from several XML parts? That question has to be answered
-  before the offset contract in §4 even applies to a docx reader, not after. Worth stating plainly so
-  docx does not read as "one more format on the list" when it is actually a different kind of problem
-  than RST, HTML, Python or TypeScript/JavaScript are.
+This does not mean that the library choice for every future reader is settled. None of the following are decisions. They are leads for whoever picks up issue #31 or the RST, HTML and docx readers. Verify each one the same way that `@textlint/markdown-to-ast` was verified above. Do not assume them.
 
-A source-code reader (TypeScript/JavaScript, Python) is also a different _shape_ of reader from the
-ones built here, worth naming so nobody designs against the wrong assumption: a Markdown, RST, HTML or
-docx reader treats the whole file as prose-shaped and walks its own tree directly, while a source-code
-reader must first parse the _host_ language, then select the small subset of nodes that are
-prose-bearing (a docstring literal, a JSDoc-shaped comment) rather than assume most of the tree is a
-unit — filtering, not a different mechanism. Whether interpreting a docstring's own internal
-convention (Google/NumPy/reST sections, JSDoc tags) into finer-grained units is worth doing is a real,
-separate, addable-later refinement, not a blocker to emitting one `TextUnit` per whole docstring first.
+- **TypeScript and JavaScript** (docstrings and JSDoc or TSDoc comments in source): use the TypeScript Compiler API (the `typescript` package). It gives a full AST and exact character positions. It already attaches JSDoc to the nodes it documents.
+- **HTML**: use `parse5` or `htmlparser2`. Both track positions.
+- **Python** (docstrings): this is the real wrinkle. The `ast` module of Python is authoritative. But it is a Python library. This project has zero non-npm runtime dependencies today. Using it means one of two things. One option is a Python subprocess. That is a genuine new deployment dependency. It is not just a `package.json` line. The other option is a JavaScript-native alternative. `tree-sitter` with a Python grammar is a credible candidate. It avoids the subprocess. It gives exact byte ranges by design. It is unverified against this project. It is a lead and not a choice.
+- **RST**: `docutils` is the reference implementation. It is also Python-only. It raises the same subprocess question as above. Whether a JavaScript-native RST parser exists with the same fidelity is an open question. Nobody has checked it yet.
+- **docx is a genuinely different case. It is not just another format to pick a parser for.** It is a zip archive of XML. It is not a linear text file. So "an offset into the original document" has no obvious meaning, as it does for every format above. Is it an offset into `word/document.xml`? Is it an offset into a reconstructed paragraph view assembled from several XML parts? Someone must answer that question before the offset contract in §4 even applies to a docx reader. The answer cannot come after. This is worth stating plainly. Then docx does not read as "one more format on the list". It is a different kind of problem than RST, HTML, Python or TypeScript and JavaScript.
 
-The offset contract still has to hold for a source-code reader, and it holds the same way it holds
-everywhere else in this codebase: by masking per-line noise (Python's leading indentation, JSDoc's
-leading `*`) at the same length, never by stripping it. This was checked against something concrete,
-not asserted from principle — while building `MarkdownReader` for this note, a real gap surfaced that
-is exactly this shape: a multi-line blockquote's _continuation_ line keeps its own `>` marker
-embedded verbatim inside the paragraph node's text (verified: `parse('> First line.\n> Second line.\n')`
-gives one `Paragraph` node whose text is `"First line.\n> Second line."` — the first line's marker is
-excluded, the second line's is not). The fix, deferred to whichever stage first builds masking for
-this reader, is to mask that embedded marker at the same length, not strip it — a single coordinate
-system survives exactly because nothing is ever deleted, only replaced, which is the same invariant
-`maskedText.length === text.length` already asserts for the pipeline this reader is replacing.
+A source-code reader (TypeScript, JavaScript or Python) is also a different _shape_ of reader from the ones built here. Name this so that nobody designs against the wrong assumption. A Markdown, RST, HTML or docx reader treats the whole file as prose-shaped. It walks its own tree directly. A source-code reader must first parse the _host_ language. Then it must select the small subset of nodes that carry prose. Examples are a docstring literal and a JSDoc-shaped comment. It must not assume that most of the tree is a unit. This is filtering. It is not a different mechanism. A docstring has its own internal convention. Examples are Google, NumPy or reST sections, and JSDoc tags. Interpreting that convention into finer-grained units is a real refinement. It is separate. Someone can add it later. It is not a blocker to emitting one `TextUnit` per whole docstring first.
+
+The offset contract still has to hold for a source-code reader. It holds the same way it holds everywhere else in this codebase. The reader masks per-line noise at the same length. Examples are the leading indentation of Python and the leading `*` of JSDoc. The reader never strips it. I checked this against something concrete. I did not assert it from principle. I was building `MarkdownReader` for this note. A real gap surfaced that has exactly this shape. The _continuation_ line of a multi-line blockquote keeps its own `>` marker. The marker sits embedded verbatim inside the text of the paragraph node. I verified it. `parse('> First line.\n> Second line.\n')` gives one `Paragraph` node. Its text is `"First line.\n> Second line."`. The marker of the first line is excluded. The marker of the second line is not.
+
+The fix is deferred to whichever stage first builds masking for this reader. The fix is to mask that embedded marker at the same length. It must not strip it. A single coordinate system survives for exactly one reason. Nothing is ever deleted. It is only replaced. This is the same invariant that `maskedText.length === text.length` already asserts for the pipeline that this reader replaces.
 
 ### 3. Where the module-boundary line sits
 
-**A new top-level module, `src/reader/`, that `core` does not import — not a change to what `core`
-is allowed to import.**
+**Add a new top-level module, `src/reader/`, that `core` does not import. Do not change what `core` is allowed to import.**
 
-The reasoning, checked against the actual enforcement rather than the prose description of it:
-`test/architecture/module-boundaries.test.ts` has a dedicated assertion, `'core imports no textlint
-package and performs no HTTP'` (line ~124), that greps every import specifier under `src/core` for the
-literal substring `textlint` and fails if it appears — an assertion built, by name, specifically to
-stop what this feature would otherwise do to `core`. `@textlint/markdown-to-ast` contains that
-substring in its own package name. Landing the reader in `core` does not "graze" this rule, it is
-exactly the case the rule's own name describes; changing it would mean deleting one of the three named
-prohibitions the module-boundaries section of this document calls out deliberately, not adjusting an
-incidental detail.
+Here is the reasoning. I checked it against the actual enforcement. I did not check it against the prose description of the enforcement. `test/architecture/module-boundaries.test.ts` has a dedicated assertion. Its name is `'core imports no textlint package and performs no HTTP'`. It greps every import specifier under `src/core` for the literal substring `textlint`. It fails if that substring appears. The assertion was built, by name, to stop exactly what this feature would otherwise do to `core`. The package name of `@textlint/markdown-to-ast` contains that substring. Landing the reader in `core` does not "graze" this rule. It is exactly the case that the name of the rule describes. Changing the rule would mean deleting one of the named prohibitions. The "Shape" section of this document calls them out deliberately. It would not be an adjustment to an incidental detail.
 
-A new `reader` module sidesteps that question entirely rather than answering it by weakening the
-rule:
+A new `reader` module sidesteps that question. It does not answer the question by weakening the rule.
 
 ```
 reader          → core                    DocumentReader interface, TextUnit, MarkdownReader,
                                           PlainTextReader
 ```
 
-- `reader` imports `core` for shared types (`SourceRange`, `TextMode`, `AdmonitionKind`, `SourceDocument`).
-- `analysis` and `cli` gain `reader` in their `ALLOWED` entries; `core` does not change at all — none
-  of its three existing prohibitions needs editing, and the "core depends on nothing internal"
-  assertion (`module-boundaries.test.ts`, the one that currently asserts `core`'s edge list is empty)
-  stays true and stays meaningful, rather than becoming a rule with a carved-out exception nobody
-  reads twice.
-- `textlint` (`src/textlint/`) is deliberately **not** given access to `reader` in this landing. The
-  adapter still calls `analysis`'s `analyseText`/`analyseTextDeterministic` on a raw string
-  (`src/textlint/adapter.ts`, `getAnalysis`), which is what lets the standalone CLI and the textlint
-  path share one analysis pipeline; `reader` is used _inside_ `analysis`, not spliced into the
-  adapter's own kernel-AST handling. A later change that lets the adapter hand its own already-built
-  kernel AST to the reader (avoiding a second parse of the same document) is a real, worthwhile
-  optimisation, but it is out of scope here and would touch the adapter's contract, which this note
-  is deliberately not proposing to change yet.
+- `reader` imports `core` for shared types. These are `SourceRange`, `TextMode`, `AdmonitionKind` and `SourceDocument`.
+- `analysis` and `cli` gain `reader` in their `ALLOWED` entries. `core` does not change at all. None of its existing prohibitions needs editing. The assertion that "core depends on nothing internal" stays true. It is in `module-boundaries.test.ts`. It currently asserts that the edge list of `core` is empty. It stays meaningful. It does not become a rule with a carved-out exception that nobody reads twice.
+- `textlint` (`src/textlint/`) is deliberately **not** given access to `reader` in this landing. The adapter still calls `analyseText` and `analyseTextDeterministic` of `analysis` on a raw string. See `getAnalysis` in `src/textlint/adapter.ts`. This lets the standalone CLI and the textlint path share one analysis pipeline. `reader` is used _inside_ `analysis`. It is not spliced into the kernel-AST handling of the adapter itself. A later change could let the adapter hand its own already-built kernel AST to the reader. That would avoid a second parse of the same document. It is a real and worthwhile optimisation. It is out of scope here. It would touch the contract of the adapter. This note deliberately does not propose to change that contract yet.
 
-This is the smaller, more reversible of the two options posed. It costs one new entry in `ALLOWED`
-and zero changes to `core`'s own rules; the alternative (loosen `core`) costs rewriting a rule that
-exists specifically to prevent this, with no way to partially un-rewrite it later if the choice turns
-out to be wrong.
+This is the smaller and more reversible of the two options posed. It costs one new entry in `ALLOWED`. It costs zero changes to the rules of `core` itself. The alternative is to loosen `core`. That costs rewriting a rule that exists specifically to prevent this. There would be no way to partly un-rewrite it later if the choice turns out to be wrong.
 
 ### 4. The offset contract, demonstrated
 
-The requirement: an index into a unit's `text` must be a valid offset into the _original_ source the
-author has open — the same guarantee `positionAt` (`src/core/text.ts:76`) and textlint's `locator`
-rely on today (`docs/architecture.md`, "The offset contract", above). This is checked here against a
-real parse, not asserted:
+The requirement is this. An index into the `text` of a unit must be a valid offset. It must point into the _original_ source that the author has open. `positionAt` in `src/core/text.ts` and the `locator` of textlint rely on the same guarantee today. See "The offset contract", above. I checked this here against a real parse. I did not assert it.
 
 ```js
 const { parse } = require('@textlint/markdown-to-ast');
@@ -493,138 +336,85 @@ Document        range=[0,116]
     Str         range=[94,115] " before you continue."
 ```
 
-`text.slice(47, 63) === 'Utilise the tool'` and `text.slice(94, 115) === ' before you continue.'`,
-both directly against the original `text` string — no translation table, no reparse. This is the
-exact defect class issue #11 names: a table cell (`TableCell`'s `Str` child isolates the cell's prose
-from its `|` markup automatically) and a link (`Str` after the `Link` node correctly resumes at offset
-94, past the whole `[text](dest)` construct, with nothing of the link's own syntax leaking into it).
-A `TextUnit` built from either of these nodes carries `range` values obtained by walking the AST, and
-every one of them is already an offset into `text` — the guarantee holds by construction, the same way
-it holds today by never rewriting, only masking.
+`text.slice(47, 63) === 'Utilise the tool'` is true. `text.slice(94, 115) === ' before you continue.'` is also true. Both compare directly against the original `text` string. There is no translation table. There is no reparse. This is the exact defect class that issue #11 names. The first case is a table cell. The `Str` child of `TableCell` isolates the prose of the cell from its `|` markup automatically. The second case is a link. The `Str` after the `Link` node resumes at offset 94. That is past the whole `[text](dest)` construct. Nothing of the syntax of the link leaks into it.
 
-Determinism was checked the same way: two `parse(text)` calls over the identical string, this run,
-produced byte-identical `JSON.stringify` output.
+A `TextUnit` built from either of these nodes carries `range` values that come from walking the AST. Every one of them is already an offset into `text`. The guarantee holds by construction. It holds the same way it holds today by never rewriting. Today the code only masks.
+
+I checked determinism the same way. Two `parse(text)` calls over the identical string, this run, produced byte-identical `JSON.stringify` output.
 
 ### 5. `src/core/protected-regions.ts` and `src/core/structure.ts`
 
-**Not a clean deletion of either file. Both split, and only part of each goes away.**
+**Neither file is a clean deletion. Both split. Only part of each goes away.**
 
-I checked every pass in both files against what the AST gives for free before writing this, rather
-than asserting the files are simply obsolete:
+I checked every pass in both files against what the AST gives for free. I did this before writing this. I did not assert that the files are simply obsolete.
 
-**Retired.** Fenced/indented code, front matter, HTML blocks/inline, reference definitions, link/image
-destinations, autolinks, tables, headings, lists, blockquotes, footnotes, emphasis markers —
-`frontMatterPass`, `fencedCodePass`, `htmlCommentPass`, `htmlBlockPass`, `indentedCodePass`,
-`referenceDefinitionPass`, `inlineCodePass`, `linkDestinationPass`, `autolinkPass`, `tableMarkupPass`,
-`headingMarkerPass`, `blockquoteMarkerPass`, `listMarkerPass`, `footnotePass`, `htmlInlinePass`,
-`emphasisMarkerPass` (`src/core/protected-regions.ts`). This is markdown structure; a real parser gives
-it as node types and exact ranges, which is the entire premise of this change.
+**Retired.** These are fenced and indented code. They are front matter, HTML blocks and inline HTML. They are reference definitions, link and image destinations and autolinks. They are tables, headings and lists. They are also blockquotes, footnotes and emphasis markers. The matching passes are:
 
-**Not retired — moved.** Credentials, quoted literals, approved terms, extra user patterns,
-placeholders, shell command lines, file paths, config-key/value fragments, code-shaped identifiers,
-quantities/units — `credentialPass`, `quotedLiteralPass`, `approvedTermPass`, `extraPatternPass`,
-`placeholderPass`, `shellCommandPass`, `filePathPass`, `configFragmentPass`, `identifierPass`,
-`numericPass`. These are plain regex over already-structurally-masked _prose text_, not markdown
-syntax — confirmed by reading each: `shellCommandPass`, for example, matches
-`/^[ \t]{0,3}[$#][ \t]+\S.*$/gm` against masked text, nothing about markdown. They apply identically
-to a table cell's text, a list item's text, or a plain-text document's paragraph, so they belong
-beside the checker, applied per `TextUnit.text`, not inside the reader.
+- `frontMatterPass`
+- `fencedCodePass`
+- `htmlCommentPass`
+- `htmlBlockPass`
+- `indentedCodePass`
+- `referenceDefinitionPass`
+- `inlineCodePass`
+- `linkDestinationPass`
+- `autolinkPass`
+- `tableMarkupPass`
+- `headingMarkerPass`
+- `blockquoteMarkerPass`
+- `listMarkerPass`
+- `footnotePass`
+- `htmlInlinePass`
+- `emphasisMarkerPass`
 
-Also in this bucket, but not interchangeable with the rest of it: `corroboratedConstantPass`
-(in `src/core/protected-regions.ts`), which protects a bare all-caps token (e.g. `LLVM`, `ON`)
-when it is corroborated elsewhere in the same document by a region a naming-shaped pass already
-recognised. Unlike the other passes named above, it is order-dependent — it consults
-`priorRegions`, the regions already produced by earlier naming-shaped passes (`configFragmentPass`,
-`identifierPass`, `quotedLiteralPass`, `approvedTermPass`, and the `product-identifier`-kind passes)
-within the same `extractProtectedRegions` call, so it cannot run standalone the way the rest of this
-bucket can. Its placement last in both `MARKDOWN_PASSES` and `PLAIN_TEXT_PASSES` is load-bearing,
-not incidental: it must run after every pass whose output it reads.
+All of them are in `src/core/protected-regions.ts`. This is Markdown structure. A real parser gives it as node types and exact ranges. That is the entire premise of this change.
 
-**Probably retired, not yet confirmed.** Bare URL/email in prose, outside markdown link syntax —
-`urlPass`, `emailPass`. `@textlint/markdown-to-ast` carries `remark-gfm` as a dependency, which
-recognises bare autolinks (GFM's autolink-literal extension) as `Link` nodes without `[]()` syntax.
-Whether that extension is actually wired on for this specific parser's default configuration, versus
-needing to stay as a prose pattern for plain-text documents at least, is exactly the kind of thing the
-implementation stage needs to verify against a real parse before this claim is trusted — flagged here,
-not asserted.
+**Not retired — moved.** These are credentials, quoted literals, approved terms and extra user patterns. They are placeholders and shell command lines. They are file paths and config-key or value fragments. They are also code-shaped identifiers and quantities with units. The matching passes are `credentialPass`, `quotedLiteralPass`, `approvedTermPass` and `extraPatternPass`. The others are `placeholderPass`, `shellCommandPass`, `filePathPass` and `configFragmentPass`. The last are `identifierPass` and `numericPass`. These are plain regex over _prose text_ that is already structurally masked. They are not Markdown syntax. I confirmed this by reading each one. Take `shellCommandPass` as an example. It matches `/^[ \t]{0,3}[$#][ \t]+\S.*$/gm` against masked text. Nothing in it is about Markdown. These passes apply identically to three kinds of text. One is the text of a table cell. Another is the text of a list item. The third is the paragraph of a plain-text document. So they belong beside the checker. They apply per `TextUnit.text`. They do not belong inside the reader.
 
-**Not addressed by this parser at all.** Math — `mathPass`. Math has no standard commonmark
-representation; `mathPass` may need to stay as a prose pattern regardless of parser, unless a math
-extension is added deliberately. Not verified either way yet.
+One pass is also in this bucket but is not interchangeable with the rest. It is `corroboratedConstantPass` in `src/core/protected-regions.ts`. It protects a bare all-caps token, such as `LLVM` or `ON`. It does so under one condition. A naming-shaped pass must already have recognised a region elsewhere in the same document. That region corroborates the token. Unlike the other passes named above, it depends on order. It consults `priorRegions`. These are the regions that earlier naming-shaped passes already produced within the same `extractProtectedRegions` call. Those passes are `configFragmentPass`, `identifierPass`, `quotedLiteralPass` and `approvedTermPass`. The passes of kind `product-identifier` also count. So it cannot run standalone the way the rest of this bucket can. It is last in both `MARKDOWN_PASSES` and `PLAIN_TEXT_PASSES`. That placement is load-bearing. It is not incidental. The pass must run after every pass whose output it reads.
 
-The corollary: this is not "delete two files, add one dependency." It is "delete the markdown-structural
-half of `protected-regions.ts` and all of `structure.ts`'s block-scanning, and move the prose-pattern
-half of `protected-regions.ts` to run over `TextUnit.text` wherever the checker layer ends up living."
-`docs/architecture.md`'s own claim above — "the checker layer is CLOSER to reader-agnostic than the
-reader is" — already anticipated this; it undersold it slightly, because the prose-pattern passes
-were never reader logic in the first place, just filed in the same source file as the passes that are.
+**Probably retired, not yet confirmed.** These are bare URLs and emails in prose, outside Markdown link syntax. The passes are `urlPass` and `emailPass`. `@textlint/markdown-to-ast` carries `remark-gfm` as a dependency. That package recognises bare autolinks as `Link` nodes without `[]()` syntax. The autolink-literal extension of GitHub Flavored Markdown (GFM) does this. Two outcomes are possible. The extension may be wired on in the default configuration of this specific parser. Or the passes may need to stay as a prose pattern, at least for plain-text documents. The implementation stage needs to verify this against a real parse before anyone trusts the claim. I flag it here. I do not assert it.
 
-**One concrete interaction with the suppression feature, found while checking the above, not asked
-for but worth flagging now rather than at implementation time:** `src/core/suppressions.ts` currently
-distinguishes an HTML _comment_ from other raw HTML via a dedicated protected-region kind, `'comment'`
-(`htmlCommentPass`, `src/core/protected-regions.ts`), which `isLiveDirectiveComment` matches on
-exactly. `@textlint/markdown-to-ast` does not produce a distinct comment node — I parsed
-`<!-- a comment -->\n\nProse.\n` and got a single `Html` node covering the comment, with no `Html`
-node distinguishing it from an HTML block that is not a comment. This is a small, containable gap —
-the AST still gives the exact byte range, and `/^<!--[\s\S]*-->$/`-testing that range's raw slice
-recovers "is this Html node a comment" without needing a new node kind — but it is a real seam between
-this work and the suppression feature just finished, and worth a test in whichever stage first touches
-`isLiveDirectiveComment`'s assumptions, not an assumption that the migration is comment-shape-neutral.
+**Not addressed by this parser at all.** This is math, with `mathPass`. Math has no standard CommonMark representation. `mathPass` may need to stay as a prose pattern whatever the parser, unless someone deliberately adds a math extension. I have not verified this either way yet.
+
+The corollary is this. The work is not "delete two files, add one dependency". It is a split in three steps. Delete the Markdown-structural half of `protected-regions.ts`. Delete all of the block scanning in `structure.ts`. Move the prose-pattern half of `protected-regions.ts` so that it runs over `TextUnit.text`. It runs wherever the checker layer ends up living. The earlier claim in this document said the checker layer is closer to reader-agnostic than the reader is. That claim already anticipated this. It undersold it slightly. The prose-pattern passes were never reader logic in the first place. They were just filed in the same source file as the passes that are.
+
+**One concrete interaction with the suppression feature turned up while checking the above. Nobody asked for it. It is worth flagging now and not at implementation time.** `src/core/suppressions.ts` must tell an HTML _comment_ from other raw HTML. Today it uses a dedicated protected-region kind, `'comment'`. That is `htmlCommentPass` in `src/core/protected-regions.ts`. `isLiveDirectiveComment` matches on it exactly. `@textlint/markdown-to-ast` does not produce a distinct comment node. I parsed `<!-- a comment -->\n\nProse.\n`. I got a single `Html` node that covers the comment. The node looks the same as any HTML block that is not a comment.
+
+This is a small gap, and it is containable. The AST still gives the exact byte range. Testing the raw slice of that range against `/^<!--[\s\S]*-->$/` recovers whether the `Html` node is a comment. It needs no new node kind. But it is a real seam between this work and the suppression feature just finished. It is worth a test in whichever stage first touches the assumptions of `isLiveDirectiveComment`. Do not assume that the migration is neutral about comment shape.
 
 ### 6. Issue #11's ground truth (`fixtures/verdicts/`)
 
-Checked, not assumed: 4 reviewer files, 18 source documents in `fixtures/original/`, verdicts keyed by
-`(ruleId, span, quote)` exactly as described — e.g.
-`{"passageId":"passive-voice-candidate:s3:399","span":{"start":399,"end":409},"quote":"is deleted",...}`
-in `fixtures/verdicts/reviewer-d.json`.
+I checked this and did not assume it. There are 4 reviewer files. There are 18 source documents in `fixtures/original/`. Verdicts are keyed by `(ruleId, span, quote)`, exactly as described. One example is `{"passageId":"passive-voice-candidate:s3:399","span":{"start":399,"end":409},"quote":"is deleted",...}` in `fixtures/verdicts/reviewer-d.json`.
 
-**If migrating a document to the new reader moves any span the corpus already covers, that is a
-re-review trigger for every verdict keyed against that document — not something a span-remapping
-script should paper over.** A verdict is a judgement about a specific quoted passage, recorded by the
-reviewer named on the record (agent runs, per `reviewerKind`; see
-[`fixtures.md`](./fixtures.md#how-the-adjudication-was-run)); if the
-new reader reports the "same" finding two characters to the left because a table cell's leading
-space is now excluded from its `Str` child where the old regex scanner included it, the quote the
-reviewer judged may no longer be the quote the tool now reports, and silently rewriting `span` to match
-would be asserting the reviewer verified something they did not look at. The concrete plan, if this is
-approved: before switching a fixture document's family over, run both readers against it, diff every
-`(ruleId, range)` pair the deterministic rules produce, and for every document where a span changed,
-treat every verdict keyed to that document as needing re-review rather than auto-remapping it. This
-should surface as a small number of documents (only ones containing the structures issue #11 named —
-tables, links, directive-plus-title constructs) rather than all 18, but that is a claim to verify
-against the real diff when the migration actually runs, not to state now.
+**Suppose migrating a document to the new reader moves any span that the corpus already covers. That is a trigger to re-review every verdict keyed against that document. A span-remapping script should not paper over it.** A verdict is a judgement about one specific quoted passage. The reviewer named on the record recorded it. These are agent runs, per `reviewerKind`. See [`fixtures.md`](./fixtures.md#how-the-adjudication-was-run). Suppose the new reader reports the "same" finding two characters to the left. A cause could be that the leading space of a table cell is now excluded from its `Str` child. The old regex scanner included it. Then the quote that the reviewer judged may no longer be the quote that the tool now reports. Silently rewriting `span` to match would assert something false. It would claim that the reviewer verified something they did not look at.
+
+Here is the concrete plan, if this is approved:
+
+1. Before switching the family of a fixture document over, run both readers against it.
+2. Diff every `(ruleId, range)` pair that the deterministic rules produce.
+3. Treat every verdict keyed to a document with a changed span as needing re-review, and never auto-remap it.
+
+This should surface as a small number of documents. Only the documents with the structures that issue #11 named should be affected. Those are tables, links and directive-plus-title constructs. It should not affect all 18 documents. But that is a claim to verify against the real diff when the migration actually runs. It is not a claim to state now.
 
 ### 7. Explicit v1 scope
 
 **In scope for a first landing:**
 
-- `DocumentReader` interface and `TextUnit` type in `src/reader/`.
-- `MarkdownReader` on `@textlint/markdown-to-ast` (or the `unified`/`remark` runner-up, if §2's
-  concern is resolved against it instead).
-- `PlainTextReader`, dependency-free.
-- `analysis` wired to select a reader by `DocumentFormat` and iterate its units.
-- Migrating the markdown-structural half of `protected-regions.ts` and all of `structure.ts`'s block
-  scanning off; the prose-pattern half moves, not deletes.
-- The suppression-comment seam in §5, tested explicitly rather than discovered by a failing test.
-- The fixture re-review process in §6, run against the real corpus, with its actual result reported —
-  not "no spans moved" asserted in advance.
+- The `DocumentReader` interface and the `TextUnit` type in `src/reader/`.
+- A `MarkdownReader` on `@textlint/markdown-to-ast`. The `unified` and `remark` runner-up applies instead if the concern in §2 is resolved against it.
+- A `PlainTextReader` with no dependencies.
+- The `analysis` module wired to select a reader by `DocumentFormat` and iterate its units.
+- The migration of the Markdown-structural half of `protected-regions.ts` off. The same for all of the block scanning in `structure.ts`. The prose-pattern half moves. It is not deleted.
+- The suppression-comment seam in §5, tested explicitly. A failing test must not be how anyone discovers it.
+- The fixture re-review process in §6, run against the real corpus. Report its actual result. Do not assert in advance that no spans moved.
 
 **Explicitly out of scope, stubbed behind the same interface:**
 
-- RST, HTML, and docx readers. The interface is shaped so that adding one later means implementing
-  `DocumentReader` and registering it by `DocumentFormat` — no change below that line — but none of
-  the three is implemented, and `DocumentFormat` itself (`src/core/types.ts:176`, currently
-  `'markdown' | 'text'`) is not extended for them in this landing. A reader that isn't backed by a
-  real parser yet is not stubbed as a fake pass-through either — better to leave the format
-  unsupported than to ship a reader that silently mis-reports positions for a format nobody has
-  actually implemented.
-- The adapter optimisation in §3 (reusing textlint's own kernel-built AST instead of a second parse).
-- Any change to `DiagnosticCategory`, the suppression directive syntax, or the rule contract's public
-  shape (`meta`, `optionsSchema`, `run`) — this is a reader change, not a rule-contract change, and
-  the existing 434 tests passing unmodified is exactly what would demonstrate that boundary held.
+- RST, HTML and docx readers. The interface is shaped so that adding one later means implementing `DocumentReader` and registering it by `DocumentFormat`. It needs no change below that line. None of the three is implemented. `DocumentFormat` itself is not extended for them in this landing. It is in `src/core/types.ts` and is currently `'markdown' | 'text'`. A reader that is not backed by a real parser yet is not stubbed as a fake pass-through either. It is better to leave the format unsupported. A reader that silently reports wrong positions for an unimplemented format is worse.
+- The adapter optimisation in §3. It would reuse the AST that the textlint kernel builds. A second parse would not be needed.
+- Any change to `DiagnosticCategory`. Any change to the suppression directive syntax. Any change to the public shape of the rule contract (`meta`, `optionsSchema`, `run`). This is a reader change. It is not a rule-contract change. The existing test suite passing unmodified is exactly what would show that this boundary held.
 
 ### Gate
 
-No implementation starts from this note alone. The reviewing party reads this against the real
-source and replies "proceed" or with specific pushback, the same as any other change on this branch —
-this section makes no claim to have settled that already.
+No implementation starts from this note alone. The reviewing party reads this against the real source. It replies "proceed" or with specific pushback. This is the same as for any other change on this branch. This section makes no claim to have settled that already.

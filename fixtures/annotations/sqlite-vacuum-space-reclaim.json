@@ -388,21 +388,6 @@
       "reviewer": "reviewer-d",
       "reviewerKind": "agent",
       "reviewerConfidence": 0.85
-    },
-    {
-      "passageId": "noun-cluster-candidate:s11:1388",
-      "ruleId": "noun-cluster-candidate",
-      "evaluatorId": "noun-cluster-comprehension",
-      "quote": "deleted content, thus preventing",
-      "span": {
-        "start": 1388,
-        "end": 1420
-      },
-      "verdict": "non-violation",
-      "reason": "The run spans a comma and a clause boundary, joining the object of one clause to the participle opening the next; it is not a noun cluster anyone would try to parse as a unit.",
-      "reviewer": "reviewer-d",
-      "reviewerKind": "agent",
-      "reviewerConfidence": 0.95
     }
   ]
 }

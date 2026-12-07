@@ -5,8 +5,9 @@ on:
     # Feature branches are verified by the pull_request event below. Restricting push to main
     # prevents the same commit from running this matrix twice while its pull request is open.
     branches: [main]
+  # Every pull request, whatever its base. A stacked pull request targets another branch, and it
+  # still needs CI before review.
   pull_request:
-    branches: [main]
 
 # Every step invokes a script or an npm script. No logic is inlined in this file: inline YAML code
 # is not linted, not type-checked, not syntax-highlighted and not runnable locally. Anything a step
@@ -82,7 +83,7 @@ jobs:
 
       - uses: voidzero-dev/setup-vp@68f39c78aaf39be468cabd2afb09c162574c84af # v1.21.2
         with:
-          node-version: 24
+          node-version: 26
           cache: true
 
       - name: Install dependencies

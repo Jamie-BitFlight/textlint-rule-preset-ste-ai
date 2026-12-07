@@ -197,7 +197,13 @@ async function coordinatedAnalysis(
   baseDir: string | undefined,
 ): Promise<AnalysisResult> {
   let run = documentRuns.get(node);
-  if (run === undefined) {
+  // Fix mode runs fixable rules one at a time. Since textlint 16 it hands the next rule the same
+  // Document node whenever the previous rule fixed nothing, so a node can already carry a finished
+  // run that this rule never joined. Start a fresh run for it rather than reading a missing entry.
+  if (
+    run === undefined ||
+    (run.analyses !== undefined && !run.registrations.has(registration.ruleId))
+  ) {
     run = { registrations: new Map() };
     documentRuns.set(node, run);
   }

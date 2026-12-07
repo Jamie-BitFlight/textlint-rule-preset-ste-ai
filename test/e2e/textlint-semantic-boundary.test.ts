@@ -1,4 +1,5 @@
-import { TextlintKernel, type TextlintPluginCreator } from '@textlint/kernel';
+import { TextlintKernel } from '@textlint/kernel';
+import type { TextlintPluginCreator } from '@textlint/types';
 import markdownPluginModule from '@textlint/textlint-plugin-markdown';
 import type { TextlintRuleModule } from '@textlint/types';
 import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';

@@ -13,7 +13,7 @@ import { analyseText, analyseTextDeterministic } from '../../src/analysis/analys
  * `analyseTextDeterministic` said "This passage needs semantic adjudication, which did not run, so
  * it was not decided[...]"; the broker's disabled path said "Semantic adjudication did not run, so
  * this candidate was not decided[...]". A comparison of `dist/cli/main.js lint` against the real
- * `textlint --config .textlintrc.json` on the same file (`docs/implementation-report.md`) surfaced
+ * `textlint --config .textlintrc.json` on the same Markdown file surfaced
  * dozens of findings that looked unique to one side purely because of this wording split, though the
  * same candidate was reported, undecided, on both.
  *

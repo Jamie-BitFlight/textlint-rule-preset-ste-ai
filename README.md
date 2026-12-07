@@ -371,25 +371,24 @@ Run `vp pack` first. The self-link needs a built `dist/` to resolve into. Then
 config and `examples/.textlintrc.json`. See [`examples/README.md`](examples/README.md) to try
 either one yourself.
 
-| Document                                                         | Contents                                                       |
-| ---------------------------------------------------------------- | -------------------------------------------------------------- |
-| [`docs/DISCLAIMER.md`](docs/DISCLAIMER.md)                       | why this is not ASD-STE100                                     |
-| [`docs/architecture.md`](docs/architecture.md)                   | modules, the offset contract, the rule contract                |
-| [`docs/provisional-rules.md`](docs/provisional-rules.md)         | every rule, with its observed failure modes                    |
-| [`docs/rule-authoring.md`](docs/rule-authoring.md)               | writing a rule                                                 |
-| [`docs/prompt-authoring.md`](docs/prompt-authoring.md)           | writing or editing a prompt asset                              |
-| [`docs/publishing.md`](docs/publishing.md)                       | publishing releases to npm, with trusted OpenID Connect (OIDC) |
-| [`docs/semantic-evaluators.md`](docs/semantic-evaluators.md)     | evaluators, prompt contract, measurement                       |
-| [`docs/diagnostic-policy.md`](docs/diagnostic-policy.md)         | categories, outage policy, autofix policy                      |
-| [`docs/suppression.md`](docs/suppression.md)                     | inline directives, and what they record                        |
-| [`docs/configuration.md`](docs/configuration.md)                 | every option                                                   |
-| [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md)           | wiring this into `pre-commit`, `prek`, or Husky                |
-| [`docs/rule-pack-import.md`](docs/rule-pack-import.md)           | supplying licensed material                                    |
-| [`docs/llama-cpp-setup.md`](docs/llama-cpp-setup.md)             | running the model service                                      |
-| [`docs/fixtures.md`](docs/fixtures.md)                           | the corpus and its provenance                                  |
-| [`docs/implementation-report.md`](docs/implementation-report.md) | what was built and verified                                    |
-| [`docs/extension-roadmap.md`](docs/extension-roadmap.md)         | where this goes next, and what is blocked                      |
-| [`PLUGIN.md`](PLUGIN.md)                                         | this repository as a Claude Code plugin                        |
+| Document                                                     | Contents                                                       |
+| ------------------------------------------------------------ | -------------------------------------------------------------- |
+| [`docs/DISCLAIMER.md`](docs/DISCLAIMER.md)                   | why this is not ASD-STE100                                     |
+| [`docs/architecture.md`](docs/architecture.md)               | modules, the offset contract, the rule contract                |
+| [`docs/provisional-rules.md`](docs/provisional-rules.md)     | every rule, with its observed failure modes                    |
+| [`docs/rule-authoring.md`](docs/rule-authoring.md)           | writing a rule                                                 |
+| [`docs/prompt-authoring.md`](docs/prompt-authoring.md)       | writing or editing a prompt asset                              |
+| [`docs/publishing.md`](docs/publishing.md)                   | publishing releases to npm, with trusted OpenID Connect (OIDC) |
+| [`docs/semantic-evaluators.md`](docs/semantic-evaluators.md) | evaluators, prompt contract, measurement                       |
+| [`docs/diagnostic-policy.md`](docs/diagnostic-policy.md)     | categories, outage policy, autofix policy                      |
+| [`docs/suppression.md`](docs/suppression.md)                 | inline directives, and what they record                        |
+| [`docs/configuration.md`](docs/configuration.md)             | every option                                                   |
+| [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md)       | wiring this into `pre-commit`, `prek`, or Husky                |
+| [`docs/rule-pack-import.md`](docs/rule-pack-import.md)       | supplying licensed material                                    |
+| [`docs/llama-cpp-setup.md`](docs/llama-cpp-setup.md)         | running the model service                                      |
+| [`docs/fixtures.md`](docs/fixtures.md)                       | the corpus and its provenance                                  |
+| [`docs/extension-roadmap.md`](docs/extension-roadmap.md)     | where this goes next, and what is blocked                      |
+| [`PLUGIN.md`](PLUGIN.md)                                     | this repository as a Claude Code plugin                        |
 
 ## Licence
 

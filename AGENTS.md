@@ -28,6 +28,8 @@ Prose-style rules for this repository live in `.claude/skills/ste-ai-prose-style
 
 Never hard-wrap prose in Markdown or other text files. Put each paragraph on one line. Hard-wrapped lines break copy and paste and every layout except a terminal.
 
+The pstack skills in `.claude/skills/` are installed from Cursor's plugins repository with `npx skills`. Run `npx skills install` to restore them from `skills-lock.json`. `.claude/rules/pstack.md` maps their Cursor names to Claude Code and sets the model for each role.
+
 ## A doc that describes runtime behaviour needs an executable pin
 
 A careful sentence is not enough, when a change touches a doc that describes behaviour:

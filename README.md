@@ -159,15 +159,16 @@ A fix needs one of two things to exist at all:
 - a closed, deterministic substitution that cannot change meaning
 - a model rewrite that passed an **independent** meaning-preservation gate
 
+Content in a warning, caution, danger, or note admonition is not autofixed by default. The finding and its suggestion are still reported. Set `autofix.allowInAdmonitions: true` to allow the fix, for all files or per file with `overrides`.
+
 Several things are never autofixed:
 
-- content in a warning, caution, danger, or note admonition
 - anything that changes a digit, a negation, a modal verb, or an ordering word
 - anything overlapping a protected region
 
 When two rules propose overlapping edits, both are refused.
 
-When a fix is withheld, the diagnostic says why: `(No automatic fix: content in a warning admonition is never autofixed.)` See [`docs/diagnostic-policy.md`](docs/diagnostic-policy.md#autofix-policy).
+When a fix is withheld, the diagnostic says why: `(No automatic fix: content in a warning admonition is not autofixed by default.)` See [`docs/diagnostic-policy.md`](docs/diagnostic-policy.md#autofix-policy).
 
 ## Optional semantic adjudication
 

@@ -185,7 +185,7 @@ There are two gates. Both are mandatory.
 
 `checkFixSafety` first normalises negative contractions. It also normalises register variants of ordering words, such as `whilst` and `while`, or `prior to` and `before`. So the check compares _relations_ and not spellings.
 
-`autofix.allowInAdmonitions` is typed `z.literal(false)`. The refusal is explicit and testable. It is not implicit.
+`autofix.allowInAdmonitions` defaults to false. When it is false, `gateFix` refuses every fix inside an admonition and names the admonition in the reason.
 
 A semantic rewrite needs more than that. It needs an **independent** `rewrite-equivalence` request. The evaluator's own `meaningPreserved` flag is not enough. That flag comes from the same call that proposed the change. Every protected literal in the span must also survive verbatim.
 

@@ -88,7 +88,9 @@ The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base di
     // Accept model-proposed rewrites that passed an independent equivalence gate.
     // Off by default: enabling it trusts a model verdict to authorise a source edit.
     "allowSemanticFixes": false,
-    // "allowInAdmonitions" cannot be set to true.
+    // Apply fixes inside note, caution, warning and danger admonitions.
+    // Off by default. Findings and suggestions are reported either way.
+    "allowInAdmonitions": false,
   },
 
   // Inline `ste-ai-ignore-*` directives. See docs/suppression.md.

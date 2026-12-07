@@ -56,10 +56,12 @@ export const autofixPolicySchema = z.strictObject({
    */
   allowSemanticFixes: z.boolean().default(false),
   /**
-   * Never true. Present so that the refusal is explicit and testable rather than implicit.
-   * Warnings, cautions and danger notices are not autofixed by this package.
+   * Apply fixes inside `note`, `caution`, `warning` and `danger` admonitions. Off by default: a
+   * safety notice should change only with a person reading the edit. The finding and its
+   * suggestion are reported either way; only the automatic edit is withheld. Set it per file with
+   * `overrides`.
    */
-  allowInAdmonitions: z.literal(false).default(false),
+  allowInAdmonitions: z.boolean().default(false),
   /**
    * Minimum model-reported confidence from the independent rewrite-equivalence gate before a
    * semantic fix may be attached. Deliberately stricter than the diagnostic threshold: reporting a

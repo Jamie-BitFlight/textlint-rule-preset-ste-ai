@@ -48,7 +48,7 @@ An inline `ste-ai-ignore-*` directive does not delete a finding. The directive r
 
 The rule above governs suppression too. A withheld finding leaves `diagnostics`, but it does not leave the result. It appears in `AnalysisResult.suppressions`, in `ste-ai lint --json`, and in the CLI's `suppressed` lines. It also appears in a `suppressions-applied` notice carrying the count. A file that is clean because of six suppressions is not the same as a file that needs no suppressions at all. The output states which kind of clean a given file is.
 
-Inside a `danger`, `warning` or `caution` admonition, a claim is **refused** by default. The diagnostic is kept, and `suppression-refused-in-admonition` is emitted at `warning`. Setting `suppressions.allowInAdmonitions: true` permits it. That option exists for a reason. `autofix.allowInAdmonitions` is typed `z.literal(false)`, so it cannot be set the same way. Rewriting the source of a safety notice, and withholding a report about one, are different acts. The first act changes what a reader in front of the equipment is told. The second act is an operator's decision about the linter's own output, permitted when taken explicitly and always recorded.
+Inside a `danger`, `warning` or `caution` admonition, a claim is **refused** by default. The diagnostic is kept, and `suppression-refused-in-admonition` is emitted at `warning`. Setting `suppressions.allowInAdmonitions: true` permits it. `autofix.allowInAdmonitions` is a separate option, also off by default. Rewriting the source of a safety notice, and withholding a report about one, are different acts. The first act changes what a reader in front of the equipment is told. The second act is a decision about the linter's own output. Each act needs its own explicit opt-in.
 
 Suppression is applied to candidates, as well as to diagnostics, before adjudication. A suppressed passage is never sent to a semantic service. Full syntax and semantics are in [`suppression.md`](./suppression.md).
 
@@ -67,9 +67,10 @@ The evaluator's own `meaningPreserved` flag is **not** enough for case 2, becaus
 
 ### Never autofixed
 
+By default, nothing inside a `danger`, `warning`, `caution` or `note` admonition is autofixed. Set `autofix.allowInAdmonitions: true` to allow it, for all files or per file with `overrides`. The finding and its suggestion are reported either way.
+
 Regardless of rule or configuration:
 
-- Anything inside a `danger`, `warning`, `caution` or `note` admonition.
 - Anything that changes a digit.
   - a quantity, a tolerance, a range
   - a version, a part number
@@ -87,7 +88,7 @@ Regardless of rule or configuration:
   - URLs, placeholders, quoted literals
 - Anything a rule did not declare `fixable`.
 
-`autofix.allowInAdmonitions` is typed `z.literal(false)`. Setting it to `true` is a schema error, so the refusal is explicit and testable rather than implicit.
+`autofix.allowInAdmonitions` defaults to false. The admonition refusal applies only while it is false.
 
 ### Normalisation before comparison
 

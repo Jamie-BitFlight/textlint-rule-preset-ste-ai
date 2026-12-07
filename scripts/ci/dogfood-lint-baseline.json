@@ -765,8 +765,9 @@
     }
   },
   "docs/extension-roadmap.md": {
-    "total": 3,
+    "total": 4,
     "findings": {
+      "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"AI\" is used before it is introduced. Write the full term followed by \"(AI)\" at the first use.\n### 3.1 An \"AI-writing tells\" rule pack — small, blo\n# Extension roadmap > ## 3. What transfers, and what it costs > ### 3.1 An \"AI-writing tells\" rule pack — small, blocked on licensing\n1": 1,
       "ste-ai/no-contractions\n[deterministic-violation][provisional] Do not use the contraction \"it's\". Write \"it is\". Ambiguous: \"it is\" or \"it has\".\n- `copy-antithesis`, for the pattern \"it's not just X, it's Y\".\n# Extension roadmap > ## 1. What humanizer-stack actually is\n1": 1,
       "ste-ai/no-contractions\n[deterministic-violation][provisional] Do not use the contraction \"it's\". Write \"it is\". Ambiguous: \"it is\" or \"it has\".\nsis`, for the pattern \"it's not just X, it's Y\".\n# Extension roadmap > ## 1. What humanizer-stack actually is\n1": 1,
       "ste-ai/number-unit-format\n[deterministic-violation][provisional] A comma as a decimal separator is ambiguous in documentation read across locales. Use a full stop.\nThe StoryScope study classified 61,608 stories using discourse features\n# Extension roadmap > ## 1. What humanizer-stack actually is\n1": 1
@@ -900,10 +901,15 @@
     }
   },
   "docs/provisional-rules.md": {
-    "total": 3,
+    "total": 8,
     "findings": {
       "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"FULL\" is used before it is introduced. Write the full term followed by \"(FULL)\" at the first use.\ns: - `FULL` in \"Plain VACUUM (without FULL)\" (`postgres-vacuum-overview`).\n# Provisional rules > ## Deciding rules > ### abbreviation-introduction\n1": 1,
+      "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"PPE\" is used before it is introduced. Write the full term followed by \"(PPE)\" at the first use.\nach affected employee use, the types of PPE…\".\n# Provisional rules > ## The procedural or descriptive classifier\n1": 1,
+      "ste-ai/number-unit-format\n[deterministic-violation][provisional] Put a space between the number and the unit: \"2 –6\".\nt_ use of an abbreviation-shaped token (2–6 upper-case letters).\n# Provisional rules > ## Deciding rules > ### abbreviation-introduction\n1": 1,
       "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] A slash between words is ambiguous. Write \"or\", \"and\", or two sentences.\nThe reviewer wrote \"a stated property/limitation of the directive\".\n# Provisional rules > ## Candidate-only rules > ### passive-voice-candidate\n1": 1,
+      "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] Do not use an ellipsis. Write the complete statement.\naffected employee use, the types of PPE…\".\n# Provisional rules > ## The procedural or descriptive classifier\n1": 1,
+      "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] Do not use an ellipsis. Write the complete statement.\nLite library **is code** that implements…\" (`sqlite-cli-description.md`).\n# Provisional rules > ## Candidate-only rules > ### passive-voice-candidate\n1": 1,
+      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 8.3 (22 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nA reader still has to read them, even if\n# Provisional rules > ## Deciding rules > ### sentence-length-procedural\n1": 1,
       "ste-ai/unapproved-vocabulary\n[deterministic-violation][provisional] \"terminate\" is not approved general vocabulary. Use \"stop\" or \"end\".\nIn \"terminate the cable\", the word `terminat\n# Provisional rules > ## Deciding rules > ### unapproved-vocabulary\n1": 1
     }
   },

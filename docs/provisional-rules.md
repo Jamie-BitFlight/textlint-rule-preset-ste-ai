@@ -274,12 +274,13 @@ named semantic evaluator; with semantic analysis disabled they degrade to `revie
 
 ### Measured precision of the candidate heuristics
 
-The rule set emits **102 candidate passages** across the 18 fixtures. Reviewers judged each one
-against the rule intent below, and nothing else. The verdicts are in `fixtures/verdicts/` and are merged
+Reviewers judged **every candidate passage** the rule set emits across the fixtures. They judged
+each one against the rule intent below, and nothing else. The verdicts are in `fixtures/verdicts/` and are merged
 into `candidateAdjudications` in each annotation record, where every record names what produced it.
 How the adjudication was run, and what that method does and does not establish, is in
 [`fixtures.md`](./fixtures.md#how-the-adjudication-was-run) — read it before treating the table below
-as an independent measurement.
+as an independent measurement. `test/architecture/corpus-figures.test.ts` derives the table from the
+annotations. Quote the table, not a copy of it.
 
 | Rule                           | Candidates | Confirmed defects | Non-defects |
 | ------------------------------ | ---------: | ----------------: | ----------: |
@@ -289,23 +290,23 @@ as an independent measurement.
 | `one-instruction-per-sentence` |          1 |                 1 |           0 |
 | **Total**                      |    **102** |             **5** |      **97** |
 
-**Read this before quoting any figure from the semantic evaluation.** Only 5 of 102 flagged
-passages are real defects. That is the headline result of this corpus. It has three consequences:
+**Read this before quoting any figure from the semantic evaluation.** Few flagged passages are
+real defects. That is the headline result of this corpus. It has three consequences:
 
 1. **These heuristics have a very high false-positive rate on well-edited technical documentation.**
    That is why they are candidate-only, why they default to `info` severity, and why they must never
    be promoted to hard violations on this evidence.
-2. **`noun-cluster-candidate` has no observed true positive at all.** It fired 21 times and every
-   verdict was a non-defect. Reviewers reported that most of its spans are not noun runs: they
+2. **`noun-cluster-candidate` has no observed true positive at all.** Every one of its
+   verdicts was a non-defect. Reviewers reported that most of its spans are not noun runs: they
    straddle a finite verb, a parenthetical, a table cell or a title line, or they name a real
    product (`SSL/TLS Protocol Engine`, `Graphical User Interface (GUI)`). This is a segmentation
    defect as much as a comprehension one, and the rule should be treated as unvalidated.
 3. **Recall is not measurable on this corpus.** With five positives, any recall or F1 number is
    noise. `formatEvaluationReport` therefore withholds recall and F1 below ten gold positives and
-   prints the positive count instead. Precision over 100 negatives is informative; recall is not.
+   prints the positive count instead. Precision over the negatives is informative, but recall is not.
 
-The figures quoted above are transcribed from the reviewer run described below, so derive them
-from the corpus rather than trusting this page:
+`test/architecture/corpus-figures.test.ts` fails when the table drifts from the corpus. This
+command prints the raw counts:
 
 ```bash
 node -e "const fs = require('fs'); \
@@ -315,7 +316,7 @@ node -e "const fs = require('fs'); \
   console.log('adjudications', a.length); console.log('class', by('verdict')); console.log('rule', by('ruleId'))"
 ```
 
-What the suite guards is the record behind each figure, not the figure itself.
+The suite also guards the record behind each figure.
 `test/fixtures/corpus.test.ts` compares every committed adjudication field by field against the
 reviewer run in `fixtures/verdicts/` that recorded it, so a promotion cannot be balanced against a
 demotion to leave a total looking untouched, and `scripts/ci/check-annotation-provenance.sh` pins
@@ -425,10 +426,10 @@ conventional pair; `engine oil pressure warning lamp test procedure` is genuinel
 are identical. `noun-cluster-comprehension` decides, and is instructed that component identity
 outranks simplification.
 
-**Known failure modes — this rule is unvalidated.** Measured: **0 confirmed defects in 21
-candidates.** Reviewers found that most spans are not noun runs at all — they cross a finite verb
-(`allows`, `include`, `named`), a parenthetical, a table cell, a `See [` link, or a title line
-immediately below a directive name — and that the remainder name real components. Treat any finding
+**Known failure modes — this rule is unvalidated.** Measured: **no confirmed defects** (see
+the precision table above). Reviewers found that most spans are not noun runs at all. A span can cross a finite verb such as
+`allows`, `include` or `named`. Or it crosses a parenthetical, a table cell or a `See [` link. Some
+spans run into the title line under a directive. The remaining spans name real components. Treat any finding
 from this rule as unsubstantiated until the span detection is corrected and the corpus re-reviewed.
 The architectural cause — hand-written regex scanning rather than a real parser — and the proposed
 fix are tracked in [issue #25](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/25).
@@ -588,12 +589,12 @@ independent one-word verbs.
 
 **Measured corpus effect** (`fixtures/original/*.md`, all 18 documents, before/after this change):
 
-| Rule                           | Before | After | Note                                                                                                                                                                                           |
-| ------------------------------ | -----: | ----: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `list-instruction-structure`   |      3 |     3 | Unaffected — does not depend on imperative/function-word detection.                                                                                                                            |
-| `one-instruction-per-sentence` |      6 |     6 | Same count; composition unchanged after the auxiliary-verb fix above.                                                                                                                          |
-| `noun-cluster-candidate`       |     35 |    24 | −11. This rule has **zero** confirmed true positives in 24 reviewed candidates (below); every removed candidate is a reduction of an already-100%-false-positive heuristic, not a recall loss. |
-| `ambiguous-pronoun-candidate`  |     34 |    30 | −4. Both of the rule's 2 confirmed true positives (`httpd-mod-ssl-directive-config`, `postgres-vacuum-overview`) were checked directly and are still generated as candidates.                  |
+| Rule                           | Before | After | Note                                                                                                                                                                                               |
+| ------------------------------ | -----: | ----: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list-instruction-structure`   |      3 |     3 | Unaffected — does not depend on imperative/function-word detection.                                                                                                                                |
+| `one-instruction-per-sentence` |      6 |     6 | Same count; composition unchanged after the auxiliary-verb fix above.                                                                                                                              |
+| `noun-cluster-candidate`       |     35 |    24 | −11. This rule has **zero** confirmed true positives among its reviewed candidates (below). Every removed candidate is a reduction of an already-100%-false-positive heuristic, not a recall loss. |
+| `ambiguous-pronoun-candidate`  |     34 |    30 | −4. Both of the rule's 2 confirmed true positives (`httpd-mod-ssl-directive-config`, `postgres-vacuum-overview`) were checked directly and are still generated as candidates.                      |
 
 The one confirmed `one-instruction-per-sentence` true positive (`osha-ppe-requirements`) was also
 checked directly and is still generated as a candidate, not a hard violation.

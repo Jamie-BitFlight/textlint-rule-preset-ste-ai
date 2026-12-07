@@ -175,8 +175,10 @@ they are inside the trust boundary I own.
    `resolveRulePack`, `loadRulePackFromFile`, `parseRulePack` and `verifiedAuthority` directly. This
    spec still lacks one thing: coverage of the _layered_ trust model below. That model does not exist
    yet.
-4. **Config overrides pack limits with no record:** `maxSentencesPerStep` and its peers hide the
-   pack limit.
+4. **Config overrides pack limits with no record:** layers will turn this local gap into a supply-chain
+   risk.
+
+   `maxSentencesPerStep` and its peers already hide a normative pack limit and leave no record.
 
 ---
 

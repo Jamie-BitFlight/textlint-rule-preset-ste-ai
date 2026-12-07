@@ -552,7 +552,7 @@ baseline commit.
 
 - `docs/fixtures.md` — no pack-dependent claim (verified by grep: the only "pack" hits are
   unrelated). No change.
-- `docs/provisional-rules.md:262-268` (the 105/5/100 table) — annotation-derived, not linter-derived.
+- `docs/provisional-rules.md`'s measured-precision table — annotation-derived, not linter-derived.
   No change.
 - `docs/diagnostic-policy.md`, `docs/suppression.md`, `docs/semantic-evaluators.md`,
   `docs/llama-cpp-setup.md` — no single-pack claim.

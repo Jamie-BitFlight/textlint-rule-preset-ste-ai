@@ -47,12 +47,12 @@ it.
 The diagram below is what `src/core/document.ts` runs today — regex passes over progressively masked
 text, selected by a two-value `format: 'markdown' | 'text'` flag (`src/core/types.ts:176`) — and it is
 not the intended permanent design. [Issue #25](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/25)
-records the cost: `noun-cluster-candidate` measured 0 confirmed defects in 21 reviewer-adjudicated
-candidates ([issue #11](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/11)), with the false
-positives traced to a line scanner disagreeing with a table cell, a `See [` link, and a directive name
-followed by its title line — constructs a real parser reads correctly and a line scanner reliably does
-not. `src/textlint/adapter.ts:168-172` already builds a markdown AST via the textlint kernel and
-discards it, calling `getSource(node)` and re-scanning the string with this same regex machinery.
+records the cost. `noun-cluster-candidate` has no confirmed defects among its reviewed candidates
+([issue #11](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/11)). Its false positives come
+from a line scanner. The scanner misreads a table cell, a `See [` link, and a directive name followed
+by its title line. A real parser reads all three correctly. The textlint kernel already parses the markdown into an abstract syntax tree (AST).
+See the `Document` handler in `src/textlint/adapter.ts`'s `createSteTextlintRule`. It discards the
+parsed tree. It calls `getSource(node)` and re-scans the string with this same regex machinery.
 Prose is not part of that defect: the same three sentences written as one line or as six
 soft-wrapped ones already produce byte-identical diagnostics, because segmentation works over blocks,
 not physical lines — the weakness is specifically structured constructs, not prose in general.
@@ -330,12 +330,11 @@ This was checked against the real package tree rather than assumed:
   so an installer of `textlint-rule-preset-ste-ai` alone does not necessarily get it. Depending on it
   directly in `dependencies` is a real, new cost, not a free ride; I want to be honest about that
   rather than claim it costs nothing because it happens to already be on disk in this dev tree.
-- What it buys: its `TxtNode` shape (`@textlint/ast-node-types`, already a genuine transitive
-  runtime dependency via `sentence-splitter`) is `{ range: readonly [number, number], loc: {...}, ... }`
-  — exactly the AST the textlint kernel itself builds and, per the paragraph above this section,
-  currently discards at `src/textlint/adapter.ts:168-172`. Adopting it means the reader produces the
-  same node shape the rest of this codebase's textlint integration already type-checks against,
-  rather than a second, unrelated AST convention (mdast) existing alongside it for no reason.
+- What it buys: a reader built on it uses the `TxtNode` shape from `@textlint/ast-node-types`.
+  That package is already a real transitive runtime dependency, via `sentence-splitter`. A node
+  carries `range: readonly [number, number]` and `loc`. The textlint kernel builds this same tree.
+  The adapter throws it away today, as the paragraph above this section says. So the reader and the
+  textlint integration share one node shape. There is no second tree convention (mdast) next to it.
 - The version pinned inside `markdown-to-ast` is old — `unified@9.2.2`, `remark-parse@9.0.0`,
   `mdast-util-from-markdown@0.8.5` — versus current `remark`'s `unified@11`. I checked whether this
   matters for what this reader needs (offsets, node kinds, determinism) and it does not: the position

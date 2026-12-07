@@ -77,8 +77,8 @@ They are read once from a shared file, resolved in this order (first hit wins):
 
 The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base directory" of its
 own. It follows this same order starting from step 1, using `process.cwd()` for step 3. So a bare
-`ste-ai lint` applies the same `.ste-ai.json` as the project's own textlint run. This holds for a
-pre-commit or Husky hook too.
+`ste-ai lint` applies the same `.ste-ai.json` as `textlint --config .textlintrc.json` does. This
+holds for a pre-commit or Husky hook too.
 The CLI's own `--config <path>` flag is a separate override. It takes precedence over all four
 steps above when given.
 

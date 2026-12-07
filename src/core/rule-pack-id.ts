@@ -4,8 +4,8 @@
  * `id` is a match key — compared by exact string membership against `trustedRulePackIds`
  * (`src/rule-pack/loader.ts`) and, for the one bundled pack, by object identity
  * (`src/core/runner.ts`) — never prose meant to be read. Allows a leading `@` alongside
- * alphanumerics so an npm-scope-style id (`@acme/std`, the convention `docs/design/
- * 64-layered-rule-packs/02-authority-trust.md` already documents for a future layered pack) is
+ * alphanumerics so an npm-scope-style id (`@acme/std`, the convention the
+ * issue #64 layered-pack design proposes) is
  * not rejected on its first character while every other character stays restricted.
  *
  * Defined in `core` rather than `rule-pack/schema.ts` so `core/runner.ts` can enforce it directly

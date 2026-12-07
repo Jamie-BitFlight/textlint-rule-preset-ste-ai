@@ -177,8 +177,7 @@ refused too. The answer a reader gets from the bytes is the answer every consume
 parse. `reviewer` (one of `reviewer-a` through `reviewer-d`) is a label for which run produced a
 verdict, never a person.
 
-**`changes` — the 70 rewrite records** behind the 32 accepted / 36 disputed / 2 deferred figures in
-`implementation-report.md`. These carry the same required `reviewer` and `reviewerKind` as the
+**`changes` — the rewrite records.** Each has a `status` of accepted, disputed or deferred. These carry the same required `reviewer` and `reviewerKind` as the
 adjudications. They did not at first, and the gap was not cosmetic. The only trace of who wrote a
 rewrite used to be the annotation's `reviewers` array. That array was an assertion no record pointed
 into. So a name could be added to it, or removed from it, without contradicting anything else in the

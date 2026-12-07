@@ -4,14 +4,14 @@ Design record for [issue #64](https://github.com/Jamie-BitFlight/textlint-rule-p
 Three specs were produced independently against commit `9d78a8b`. Each spec had a scope boundary, so
 they would not design across each other:
 
-| Spec                                                             | Scope                                                                                     |
-| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [`01-merge-core.md`](./01-merge-core.md)                         | Config shape<br>Per-field merge algorithm<br>Retraction<br>Conflict detection<br>Ordering |
-| [`02-authority-trust.md`](./02-authority-trust.md)               | Per-entry authority, the trust boundary under composition, provenance                     |
-| [`03-migration-verification.md`](./03-migration-verification.md) | Blast radius, back-compatibility, test strategy, staged rollout                           |
+| Spec                                                                                                                                                                         | Scope                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [`01-merge-core.md`](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/blob/c47bdd3/docs/design/64-layered-rule-packs/01-merge-core.md)                         | Config shape<br>Per-field merge algorithm<br>Retraction<br>Conflict detection<br>Ordering |
+| [`02-authority-trust.md`](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/blob/c47bdd3/docs/design/64-layered-rule-packs/02-authority-trust.md)               | Per-entry authority, the trust boundary under composition, provenance                     |
+| [`03-migration-verification.md`](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/blob/c47bdd3/docs/design/64-layered-rule-packs/03-migration-verification.md) | Blast radius, back-compatibility, test strategy, staged rollout                           |
 
 This file records what the three agree on, where two of them disagreed, and what remains for a human
-to decide. The specs hold the detail and the citations. They are **not** rewritten to match this record. Where
+to decide. The specs hold the detail and the citations. They are no longer in the tree. The links above open them at the commit where they were last kept. They are **not** rewritten to match this record. Where
 the two differ, this file wins. Four things it overturns, each still asserted
 unqualified in the spec that proposed it:
 
@@ -227,7 +227,7 @@ this repository ships today:
   proved nothing about the data. Identity does. Layering still leaves one gap open: attributing a
   claim to _which_ layer supplied
   it, once several
-  packs stack. See attack 5 in `02-authority-trust.md`.
+  packs stack. See attack 5 in [`02-authority-trust.md`](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/blob/c47bdd3/docs/design/64-layered-rule-packs/02-authority-trust.md).
 - **The rule-pack loader had no test coverage (#67, fixed).** `test/integration/rule-pack.test.ts`
   and `test/unit/rule-pack-loader.test.ts` now cover it directly, as above.
 

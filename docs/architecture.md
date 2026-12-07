@@ -77,10 +77,10 @@ Masking replaces characters with `U+FFFD` and **preserves length exactly**. Newl
 
 Two mask levels exist because they answer different questions:
 
-| Mask       | Masks                | Used for                                     | Why                                                          |
-| ---------- | -------------------- | -------------------------------------------- | ------------------------------------------------------------ |
-| structural | content regions only | block scanning                               | the scanner needs `#`, `-`, `1.`, `\|` to find blocks at all |
-| full       | every opaque region  | segmentation, word tokenising, rule matching | a rule must never read a literal as prose                    |
+| Mask | Masks | Used for | Why |
+| --- | --- | --- | --- |
+| structural | content regions only | block scanning | the scanner needs `#`, `-`, `1.`, `\|` to find blocks at all |
+| full | every opaque region | segmentation, word tokenising, rule matching | a rule must never read a literal as prose |
 
 ### Words versus literals
 
@@ -123,13 +123,13 @@ The runner applies these after the rule returns. So a rule cannot opt out of the
 
 There are five categories. They are deliberately distinct. A reader can then see how much weight a finding carries.
 
-| Category                      | Meaning                                                                                                                     |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `deterministic-violation`     | an exact trigger fired, with no inference                                                                                   |
-| `probable-semantic-violation` | a model returned `violation` at or above the operator's threshold                                                           |
-| `review-required`             | undecidable: a heuristic hit that was not adjudicated, or an `uncertain` verdict, or a passage the service could not decide |
-| `suppressed-low-confidence`   | a `violation` below threshold, discarded (reportable)                                                                       |
-| `infrastructure-failure`      | the tooling failed, so it is never a statement about the document                                                           |
+| Category | Meaning |
+| --- | --- |
+| `deterministic-violation` | an exact trigger fired, with no inference |
+| `probable-semantic-violation` | a model returned `violation` at or above the operator's threshold |
+| `review-required` | undecidable: a heuristic hit that was not adjudicated, or an `uncertain` verdict, or a passage the service could not decide |
+| `suppressed-low-confidence` | a `violation` below threshold, discarded (reportable) |
+| `infrastructure-failure` | the tooling failed, so it is never a statement about the document |
 
 ## Semantic subsystem
 

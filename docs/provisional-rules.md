@@ -58,8 +58,8 @@ comparison used a sentence of 21 words that enumerates identifiers. It measured 
 of 2.0 against a raw-text grade of 17 on the same sentence. Masking removes that effect. It leaves
 ordinary prose untouched, because ordinary prose contains no protected regions. Protected tokens
 still count towards the word-count floor. They counted towards the old word limit in the same way. A
-reader still has to read them, even if their internal spelling should not be scored as if it were
-English prose.
+reader still has to read them. This holds even though their internal spelling should not be scored
+as if it were English prose.
 
 **Why there is a word-count floor at all.** This is the granularity problem. Readability formulas
 are normed on passages of a paragraph or longer. They are not normed on single sentences. The

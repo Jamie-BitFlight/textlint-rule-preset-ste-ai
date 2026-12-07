@@ -84,7 +84,8 @@ diagnostic shape already supports suggestions.
 ## 3. What transfers, and what it costs
 
 Ranked by value over effort. The taxonomies are the cheap part. The architecture underneath them is
-where the work is.
+where the work is. Section 3.1 covers a rule pack for the tells of artificial intelligence (AI)
+writing.
 
 ### 3.1 An "AI-writing tells" rule pack — small, blocked on licensing
 

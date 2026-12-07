@@ -94,4 +94,23 @@ describe('codeBlocks.scanLanguages', () => {
     }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
     expect(hit?.fix).toBeDefined();
   });
+
+  it('reads a listed fence inside nested blockquotes as prose, not as indented code', () => {
+    const text = '> > ~~~markdown\n> > Utilise the valve.\n> > ~~~\n';
+    const result = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    });
+    const hits = result.diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+  });
+
+  it('ends an unclosed fence inside a blockquote where the blockquote ends', () => {
+    for (const fence of ['```', '~~~']) {
+      const text = `> ${fence}sh\n> echo ok\n\nUtilise the valve.\n`;
+      const hits = analyseTextDeterministic(text).diagnostics.filter((d) =>
+        d.ruleId.endsWith('unapproved-vocabulary'),
+      );
+      expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+    }
+  });
 });

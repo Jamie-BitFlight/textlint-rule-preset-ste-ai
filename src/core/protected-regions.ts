@@ -217,6 +217,20 @@ export function fenceLanguageIsScanned(infoString: string, languages: readonly s
   return languages.some((entry) => entry === '*' || entry.toLowerCase() === language);
 }
 
+/** Where a blockquote of `depth` levels that contains `from` ends: the start of its first line that has fewer `>` markers. */
+function quotedRegionEnd(text: string, from: number, depth: number): number {
+  if (depth === 0) return text.length;
+  const prefix = new RegExp(`^(?:[ \\t]{0,3}>[ \\t]?){${depth}}`);
+  let lineStart = from;
+  while (lineStart < text.length) {
+    const newline = text.indexOf('\n', lineStart);
+    const lineEnd = newline < 0 ? text.length : newline;
+    if (!prefix.test(text.slice(lineStart, lineEnd))) return lineStart;
+    lineStart = lineEnd + 1;
+  }
+  return text.length;
+}
+
 function findFences(
   masked: string,
   offset: number,
@@ -237,10 +251,13 @@ function findFences(
       `^(?:[ \\t]{0,3}>[ \\t]?)*[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
       'm',
     );
-    const rest = masked.slice(bodyStart);
+    // A fence inside a blockquote ends where the blockquote ends: at the first line without the
+    // same number of `>` markers.
+    const regionEnd = quotedRegionEnd(masked, bodyStart, (open[1] ?? '').split('>').length - 1);
+    const rest = masked.slice(bodyStart, regionEnd);
     const close = closeRe.exec(rest);
-    const closeStart = close === null ? masked.length : bodyStart + close.index;
-    const end = close === null ? masked.length : closeStart + (close?.[0].length ?? 0);
+    const closeStart = close === null ? regionEnd : bodyStart + close.index;
+    const end = close === null ? regionEnd : closeStart + (close?.[0].length ?? 0);
     if (fenceLanguageIsScanned(open[3] ?? '', languages)) {
       // Only the fence lines stay protected, so the info string is never read as prose. The body
       // is scanned. A fence nested inside it stays fully protected, whatever its language.

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Adjudication record for one original/compliant fixture pair.
+ * Adjudication record for one original fixture.
  *
  * The record is the audit trail for a rewrite: what changed, which rule motivated it, where the
  * violation was in the original, what the linter is expected to report, why the change is safe, and
@@ -124,7 +124,6 @@ export const annotationSchema = z
   .object({
     fixtureId: z.string().min(1),
     original: z.string().min(1),
-    compliant: z.string().min(1),
     split: z.enum(['dev', 'heldout']),
     changes: z.array(annotationChangeSchema),
     /** Verdicts on heuristic candidates that produced no rewrite. */

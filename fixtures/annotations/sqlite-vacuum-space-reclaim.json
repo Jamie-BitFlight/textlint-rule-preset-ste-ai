@@ -1,7 +1,6 @@
 {
   "fixtureId": "sqlite-vacuum-space-reclaim",
   "original": "original/sqlite-vacuum-space-reclaim.md",
-  "compliant": "compliant/sqlite-vacuum-space-reclaim.md",
   "split": "dev",
   "changes": [
     {

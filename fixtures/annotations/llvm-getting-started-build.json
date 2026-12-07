@@ -1,7 +1,6 @@
 {
   "fixtureId": "llvm-getting-started-build",
   "original": "original/llvm-getting-started-build.md",
-  "compliant": "compliant/llvm-getting-started-build.md",
   "split": "dev",
   "changes": [
     {

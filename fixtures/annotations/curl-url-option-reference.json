@@ -1,7 +1,6 @@
 {
   "fixtureId": "curl-url-option-reference",
   "original": "original/curl-url-option-reference.md",
-  "compliant": "compliant/curl-url-option-reference.md",
   "split": "heldout",
   "changes": [
     {

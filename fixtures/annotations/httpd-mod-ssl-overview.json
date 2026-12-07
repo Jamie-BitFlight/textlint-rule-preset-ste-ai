@@ -1,7 +1,6 @@
 {
   "fixtureId": "httpd-mod-ssl-overview",
   "original": "original/httpd-mod-ssl-overview.md",
-  "compliant": "compliant/httpd-mod-ssl-overview.md",
   "split": "heldout",
   "changes": [
     {

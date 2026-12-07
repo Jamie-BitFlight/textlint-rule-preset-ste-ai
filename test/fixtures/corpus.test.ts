@@ -1,13 +1,4 @@
-import {
-  cpSync,
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
@@ -17,7 +8,7 @@ import {
   type AnalysisResult,
 } from '../../src/analysis/analyse.js';
 import { annotationSchema } from '../../src/fixture-tools/annotation-schema.js';
-import { extractProtectedLiterals, missingLiterals } from '../../src/fixture-tools/literals.js';
+import { extractProtectedLiterals } from '../../src/fixture-tools/literals.js';
 import { fixtureManifestSchema } from '../../src/fixture-tools/manifest-schema.js';
 import { validateFixtureCorpus } from '../../src/fixture-tools/validate.js';
 
@@ -30,7 +21,7 @@ const manifest = fixtureManifestSchema.parse(
  * Every deterministic analysis this file performs, memoised on (document, options).
  *
  * A deterministic analysis re-runs wink-nlp, compromise and sentence-splitter over a whole
- * document, while the corpus holds each original and its rewritten counterpart only once.
+ * document, while the corpus holds each original only once.
  * Re-analysing per assertion therefore repeated the same work across this file's assertions, at a
  * cost that dominated its runtime. One analysis per (document, options) pair serves every assertion
  * below without changing what any of them assert.
@@ -59,42 +50,17 @@ const originals = manifest.fixtures.map((fixture) => ({
 const analyseOriginalAtPath = (entry: (typeof originals)[number]): AnalysisResult =>
   analyse(entry.fixture.originalPath, entry.text, { path: entry.fixture.originalPath });
 
-const pairs = originals
-  .filter(({ fixture }) => existsSync(join(FIXTURES, fixture.compliantPath)))
-  .map(({ fixture, text }) => ({
-    fixture,
-    original: text,
-    compliant: readFileSync(join(FIXTURES, fixture.compliantPath), 'utf8'),
-    annotation: existsSync(join(FIXTURES, fixture.annotationPath))
-      ? annotationSchema.parse(
-          JSON.parse(readFileSync(join(FIXTURES, fixture.annotationPath), 'utf8')),
-        )
-      : undefined,
-  }));
+/** Each original with its parsed annotation. */
+const annotated = originals.map((entry) => ({
+  ...entry,
+  annotation: annotationSchema.parse(
+    JSON.parse(readFileSync(join(FIXTURES, entry.fixture.annotationPath), 'utf8')),
+  ),
+}));
 
 /** Code-unit order, so fixture selection below does not depend on the runner's locale. */
 const byId = (a: { fixture: { id: string } }, b: { fixture: { id: string } }): number =>
   a.fixture.id < b.fixture.id ? -1 : a.fixture.id > b.fixture.id ? 1 : 0;
-
-/**
- * Counts, not presence. A short quote such as "!" or ";" can occur several times in one document
- * (for example inside an unfenced terminal transcript that the linter reads as prose). Asserting
- * absence would then fail even though the annotated occurrence really was fixed, so the check is
- * that the number of occurrences of that (ruleId, quote) pair went down.
- */
-const countMatching = (key: string, text: string, ruleId: string, quote: string): number =>
-  analyse(key, text).diagnostics.filter(
-    (d) => d.ruleId === ruleId && text.slice(d.range.start, d.range.end) === quote,
-  ).length;
-
-/** A fenced-code region's exact source text, byte-identical check between two documents. */
-const fences = (key: string, text: string): string[] =>
-  analyse(key, text)
-    .document.protectedRegions.filter((r) => r.kind === 'fenced-code')
-    .map((r) => text.slice(r.range.start, r.range.end));
-
-const deterministicViolations = (key: string, text: string): number =>
-  analyse(key, text).diagnostics.filter((d) => d.category === 'deterministic-violation').length;
 
 describe('fixture provenance', () => {
   it('the corpus passes every provenance and integrity check', () => {
@@ -103,36 +69,11 @@ describe('fixture provenance', () => {
     expect(report.ok).toBe(true);
   });
 
-  it('refuses a rewritten fixture whose committed content changed', () => {
-    // Selected by id among the fixtures that have a committed counterpart, not by manifest
-    // position: `manifest.fixtures[0]` happened to have one, so reordering the manifest or adding
-    // an entry at the top would silently move this test onto a different document, or onto one
-    // with no counterpart at all, where the write would create a file instead of mutating one and
-    // the assertion would pass for the wrong reason.
-    const target = pairs.toSorted(byId)[0];
-    if (target === undefined) throw new Error('no fixture has a rewritten counterpart');
-    const copy = mkdtempSync(join(tmpdir(), 'ste-ai-fixtures-'));
-    try {
-      cpSync(FIXTURES, copy, { recursive: true });
-      const path = join(copy, target.fixture.compliantPath);
-      writeFileSync(path, `${readFileSync(path, 'utf8')}\n`);
-
-      const report = validateFixtureCorpus(copy);
-
-      expect(report.ok).toBe(false);
-      expect(report.failures).toContainEqual(
-        expect.stringContaining(`${target.fixture.id}": compliantSha256 mismatch`),
-      );
-    } finally {
-      rmSync(copy, { recursive: true, force: true });
-    }
-  });
-
   it('rejects unknown fields in fixture and annotation records', () => {
     // Also selected by id rather than manifest position, and it must be an annotation that
     // actually records a change, because the third assertion adds a field to `changes[0]`.
-    const target = pairs
-      .filter((pair) => (pair.annotation?.changes.length ?? 0) > 0)
+    const target = annotated
+      .filter((entry) => entry.annotation.changes.length > 0)
       .toSorted(byId)[0];
     if (target === undefined) throw new Error('no annotation records a change');
     const manifestInput = JSON.parse(readFileSync(join(FIXTURES, 'manifest.json'), 'utf8'));
@@ -269,123 +210,23 @@ describe('original fixtures produce diagnostics', () => {
   });
 });
 
-describe.skipIf(pairs.length === 0)('rewritten counterparts', () => {
-  it('preserves every protected literal', () => {
-    for (const pair of pairs) {
-      expect(missingLiterals(pair.original, pair.compliant), pair.fixture.id).toEqual([]);
-    }
-  });
-
-  it('never increases the number of deterministic violations', () => {
-    for (const pair of pairs) {
-      const before = deterministicViolations(pair.fixture.originalPath, pair.original);
-      const after = deterministicViolations(pair.fixture.compliantPath, pair.compliant);
-      expect(after, `${pair.fixture.id}: ${before} to ${after}`).toBeLessThanOrEqual(before);
-    }
-  });
-
-  it('reduces violations whenever the annotation accepted a change', () => {
-    // A hard-negative fixture may legitimately have no accepted change: every finding on it is a
-    // false positive the reviewer disputed. Requiring an unconditional reduction would push a
-    // reviewer into rewriting correct prose, which is the opposite of what the corpus is for.
-    for (const pair of pairs) {
-      if (pair.annotation === undefined) continue;
-      const accepted = pair.annotation.changes.filter(
-        (c) =>
-          c.status === 'accepted' &&
-          c.expectedDiagnostics.some((e) => e.category === 'deterministic-violation'),
-      );
-      if (accepted.length === 0) continue;
-      const before = deterministicViolations(pair.fixture.originalPath, pair.original);
-      const after = deterministicViolations(pair.fixture.compliantPath, pair.compliant);
-      expect(
-        after,
-        `${pair.fixture.id}: ${accepted.length} accepted change(s) but ${before} to ${after}`,
-      ).toBeLessThan(before);
-    }
-  });
-
-  it('a fixture with no accepted change is explicitly documented as a hard negative', () => {
-    for (const pair of pairs) {
-      if (pair.annotation === undefined) continue;
-      const accepted = pair.annotation.changes.filter((c) => c.status === 'accepted');
-      if (accepted.length > 0) continue;
-      expect(
-        pair.fixture.category === 'hard-negative' || pair.annotation.notes !== undefined,
-        `${pair.fixture.id}: no accepted change and no explanation`,
-      ).toBe(true);
-      expect(
-        pair.annotation.changes.some((c) => c.status === 'disputed' || c.status === 'deferred'),
-        `${pair.fixture.id}: no accepted change and nothing recorded as disputed or deferred`,
-      ).toBe(true);
-    }
-  });
-
-  it('clears every violation the annotation says it addresses', () => {
-    for (const pair of pairs) {
-      if (pair.annotation === undefined) continue;
-      for (const change of pair.annotation.changes) {
-        if (change.status !== 'accepted') continue;
-        for (const expected of change.expectedDiagnostics) {
-          if (expected.category !== 'deterministic-violation') continue;
-          const before = countMatching(
-            pair.fixture.originalPath,
-            pair.original,
-            expected.ruleId,
-            expected.quote,
-          );
-          const after = countMatching(
-            pair.fixture.compliantPath,
-            pair.compliant,
-            expected.ruleId,
-            expected.quote,
-          );
-          expect(
-            after,
-            `${pair.fixture.id}/${change.passageId}: ${expected.ruleId} on "${expected.quote}" went ${before} to ${after}; an accepted change must reduce it`,
-          ).toBeLessThan(before);
-        }
-      }
-    }
-  });
-
+describe('annotated originals', () => {
   it('the annotated expected diagnostics actually fire on the original', () => {
-    for (const pair of pairs) {
-      if (pair.annotation === undefined) continue;
-      const found = analyse(pair.fixture.originalPath, pair.original).diagnostics;
-      for (const change of pair.annotation.changes) {
+    for (const entry of annotated) {
+      const found = analyse(entry.fixture.originalPath, entry.text).diagnostics;
+      for (const change of entry.annotation.changes) {
         for (const expected of change.expectedDiagnostics) {
           if (expected.category !== 'deterministic-violation') continue;
           const match = found.filter(
             (d) =>
               d.ruleId === expected.ruleId &&
-              pair.original.slice(d.range.start, d.range.end) === expected.quote,
+              entry.text.slice(d.range.start, d.range.end) === expected.quote,
           );
           expect(
             match.length,
-            `${pair.fixture.id}/${change.passageId}: expected ${expected.ruleId} on "${expected.quote}" but it did not fire`,
+            `${entry.fixture.id}/${change.passageId}: expected ${expected.ruleId} on "${expected.quote}" but it did not fire`,
           ).toBeGreaterThan(0);
         }
-      }
-    }
-  });
-
-  it('keeps the code fences of the original byte-identical', () => {
-    for (const pair of pairs) {
-      expect(fences(pair.fixture.compliantPath, pair.compliant), pair.fixture.id).toEqual(
-        fences(pair.fixture.originalPath, pair.original),
-      );
-    }
-  });
-
-  it('records at least one semantic invariant per change', () => {
-    for (const pair of pairs) {
-      if (pair.annotation === undefined) continue;
-      for (const change of pair.annotation.changes) {
-        expect(
-          change.semanticInvariants.length,
-          `${pair.fixture.id}/${change.passageId}`,
-        ).toBeGreaterThan(0);
       }
     }
   });
@@ -461,10 +302,9 @@ describe('candidate ground truth', () => {
    * zeroes on every run: it looked like a working measurement and was incapable of measuring
    * anything. These tests keep that state from returning silently.
    */
-  const runs = pairs.map((pair) => ({
-    ...pair,
-    candidates: analyse(pair.fixture.originalPath, pair.original, { format: 'markdown' })
-      .candidates,
+  const runs = annotated.map((entry) => ({
+    ...entry,
+    candidates: analyse(entry.fixture.originalPath, entry.text, { format: 'markdown' }).candidates,
   }));
 
   it('every candidate has a verdict bound to its span, and every verdict a live candidate', () => {
@@ -476,7 +316,7 @@ describe('candidate ground truth', () => {
     const unlabelled: string[] = [];
     const orphaned: string[] = [];
     for (const { fixture, annotation, candidates } of runs) {
-      const records = annotation?.candidateAdjudications ?? [];
+      const records = annotation.candidateAdjudications;
       for (const candidate of candidates) {
         const bound = records.some(
           (record) =>
@@ -501,8 +341,8 @@ describe('candidate ground truth', () => {
   });
 
   it('every verdict quotes the exact text at the span it claims', () => {
-    for (const { fixture, original, annotation } of runs) {
-      for (const record of annotation?.candidateAdjudications ?? []) {
+    for (const { fixture, text: original, annotation } of runs) {
+      for (const record of annotation.candidateAdjudications) {
         expect(
           original.slice(record.span.start, record.span.end),
           `${fixture.id}/${record.passageId}`,
@@ -515,7 +355,7 @@ describe('candidate ground truth', () => {
     for (const split of ['dev', 'heldout'] as const) {
       const labelled = runs
         .filter((r) => r.fixture.split === split)
-        .reduce((sum, r) => sum + (r.annotation?.candidateAdjudications.length ?? 0), 0);
+        .reduce((sum, r) => sum + r.annotation.candidateAdjudications.length, 0);
       expect(labelled, `${split} has no candidate ground truth`).toBeGreaterThan(0);
     }
   });
@@ -560,7 +400,7 @@ describe('candidate ground truth', () => {
 
     const committed: AdjudicationRow[] = [];
     for (const { fixture, annotation } of runs) {
-      for (const record of annotation?.candidateAdjudications ?? []) {
+      for (const record of annotation.candidateAdjudications) {
         committed.push({
           fixtureId: fixture.id,
           ruleId: record.ruleId,

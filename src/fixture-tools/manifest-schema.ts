@@ -48,11 +48,6 @@ export const fixtureEntrySchema = z
      * `adapted`    — wording changed by this project.
      */
     reproduction: z.enum(['reproduced', 'excerpted', 'adapted']),
-    /**
-     * Licence that governs this repository's rewritten counterpart. Share-alike sources propagate
-     * their licence to the adaptation; permissive and public-domain sources do not.
-     */
-    derivativeLicence: z.string().min(2),
     category: fixtureCategorySchema,
     /** Expected dominant classification of the passage. */
     expectedClassification: z.enum(['procedural', 'descriptive', 'mixed']),
@@ -81,7 +76,6 @@ export const fixtureEntrySchema = z
       .default([]),
     /** Path relative to `fixtures/`. */
     originalPath: z.string().min(1),
-    compliantPath: z.string().min(1),
     annotationPath: z.string().min(1),
     /**
      * Corpus split. `dev` fixtures may be used while tuning rules and prompts; `heldout` fixtures
@@ -90,8 +84,6 @@ export const fixtureEntrySchema = z
     split: z.enum(['dev', 'heldout']),
     /** SHA-256 of the original fixture file as committed, lower-case hex. */
     originalSha256: z.string().regex(/^[0-9a-f]{64}$/),
-    /** SHA-256 of the rewritten fixture file as committed, lower-case hex. */
-    compliantSha256: z.string().regex(/^[0-9a-f]{64}$/),
     /** Key in `provenance.lock.json` proving the upstream fetch. */
     provenanceKey: z.string().min(1),
     notes: z.string().optional(),

@@ -522,10 +522,9 @@ export interface FixtureAnnotationChange {
 export interface FixtureAnnotation {
   readonly fixtureId: string;
   readonly original: string;
-  readonly compliant: string;
   readonly split: 'dev' | 'heldout';
   readonly changes: readonly FixtureAnnotationChange[];
-  /** Literal strings that must be byte-identical in both files. */
+  /** Literal strings a reviewer asserts must stay byte-identical. */
   readonly protectedLiterals: readonly string[];
   readonly reviewers: readonly string[];
   readonly notes?: string;

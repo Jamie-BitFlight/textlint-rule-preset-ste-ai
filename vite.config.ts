@@ -71,7 +71,7 @@ export default defineConfig({
         cache: false,
       },
       verify: {
-        command: ['vp check', 'vp test', 'vp run fixtures:validate'],
+        command: ['vp check', 'vp pack', 'vp test', 'vp run fixtures:validate'],
         cache: false,
       },
     },

@@ -299,11 +299,11 @@ Then address the findings, the same as for a human or Codex review.
 
 Use `npx tsx` for ad hoc TypeScript checks. Bare `tsx` is not a project dependency. Or rebuild
 `dist/` immediately before using it. Never run stale `dist/` output with plain `node`.
-Run `vp pack` before `vp test` on a fresh clone. `test/integration/pre-write-compliance-hook.test.ts`
-fails fast with a clear error when `dist/` is missing.
 
 **Use the repository-pinned Vite+ toolchain.** Do not use a standalone formatter, linter, compiler,
 or test command. Once `node_modules/.bin/vp` exists, use `vp check`, `vp test`, and `vp pack`.
+Run `vp pack` before `vp test` on a fresh clone. The tests that run the real textlint CLI fail with
+a clear error when `dist/` is missing.
 Never use a bare `vitest`, `oxlint`, or `tsc`. Never use `npm test` — this repository has no such
 script. Bare `vitest` can also discover `vite.config.ts` and run the suite. But `vp` is the
 supported wrapper the toolchain is pinned around. Going around it forfeits what `vp` adds on top.

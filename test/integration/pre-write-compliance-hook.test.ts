@@ -73,8 +73,8 @@ function runHookRaw(stdin: string): HookResult {
 function requireBuiltPreset(): void {
   if (!existsSync(builtPresetPath)) {
     throw new Error(
-      `${builtPresetPath} is missing. This test runs the real textlint CLI against the built ` +
-        'preset. Run `vp pack` first.',
+      `${builtPresetPath} is missing. Tests that run the real textlint CLI need the built preset. ` +
+        'Run `vp pack` first.',
     );
   }
 }
@@ -433,7 +433,8 @@ describe('block-noncompliant-prose hook', () => {
     () => {
       requireBuiltPreset();
       const filePath = join(repoRoot, 'docs/.ste-ai-real-first-write-test.md');
-      expect(existsSync(filePath)).toBe(false);
+      // A run interrupted before its `finally` can leave this file behind; start from a clean slate.
+      rmSync(filePath, { force: true });
       try {
         const result = runHook({
           tool_name: 'Write',

@@ -52,14 +52,14 @@ Each diagnostic carries one severity. The adapter maps it onto textlint's own se
 a result, `error`, `warning`, and `info` findings are distinguishable in textlint output and to
 `--max-warnings`.
 
-For a diagnostic that a rule emits directly, the severity comes from the first of these sources that
-has a value. The list runs from highest to lowest precedence.
+A diagnostic that a rule emits directly takes its severity from the first source below that has a
+value. The list runs from highest to lowest precedence.
 
 1. The per-rule `severity` in the user's own configuration.
 2. The per-rule `severity` in a [rule pack](rule-pack-import.md).
 3. The user's `diagnostics.severity` entry for the diagnostic's category, when the user set one.
-4. The rule's `defaultSeverity`. This applies to a `deterministic-violation` finding only.
-5. The built-in default of the category. See [diagnostic-policy.md](diagnostic-policy.md).
+4. The rule's `defaultSeverity`, for a `deterministic-violation` finding only.
+5. The built-in default of the category, listed in [diagnostic-policy.md](diagnostic-policy.md).
 
 The `defaultSeverity` that `ste-ai rules --json` lists for a rule is therefore its runtime severity.
 That holds when nothing above it is set. A `review-required` finding never takes it. That

@@ -113,4 +113,20 @@ describe('codeBlocks.scanLanguages', () => {
       expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
     }
   });
+
+  it('gives a pending opener to a listed fence and not to the prose after it', () => {
+    const text = '[WARNING]\n\n```markdown\nUse the valve.\n```\n\nUtilise the valve.\n';
+    const [hit] = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hit?.fix).toBeDefined();
+  });
+
+  it('does not close a top-level fence at a quoted fence line inside it', () => {
+    const text = '```sh\n> ```\necho a\n```\n\nUtilise the valve.\n';
+    const hits = analyseTextDeterministic(text).diagnostics.filter((d) =>
+      d.ruleId.endsWith('unapproved-vocabulary'),
+    );
+    expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+  });
 });

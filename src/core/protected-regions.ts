@@ -247,13 +247,15 @@ function findFences(
     const fence = open[2] ?? '';
     const marker = fence[0] ?? '`';
     const bodyStart = open.index + open[0].length;
+    // The closing fence must have the same number of `>` markers as the opening fence.
+    const depth = (open[1] ?? '').split('>').length - 1;
     const closeRe = new RegExp(
-      `^(?:[ \\t]{0,3}>[ \\t]?)*[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
+      `^(?:[ \\t]{0,3}>[ \\t]?){${depth}}[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
       'm',
     );
     // A fence inside a blockquote ends where the blockquote ends: at the first line without the
     // same number of `>` markers.
-    const regionEnd = quotedRegionEnd(masked, bodyStart, (open[1] ?? '').split('>').length - 1);
+    const regionEnd = quotedRegionEnd(masked, bodyStart, depth);
     const rest = masked.slice(bodyStart, regionEnd);
     const close = closeRe.exec(rest);
     const closeStart = close === null ? regionEnd : bodyStart + close.index;

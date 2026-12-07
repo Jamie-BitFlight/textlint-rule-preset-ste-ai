@@ -406,6 +406,8 @@ function* walkChildren(children: readonly AnyTxtNode[], ctx: WalkContext): Gener
           fenceOpen !== null &&
           fenceLanguageIsScanned(fenceOpen[2] ?? '', ctx.scanCodeBlockLanguages)
         ) {
+          // The fence uses the pending opener, so the prose after the fence does not get it.
+          ctx.pending.value = 'none';
           yield* walkFencedBody(codeBlock, fenceOpen[0].length, active, ctx);
           break;
         }

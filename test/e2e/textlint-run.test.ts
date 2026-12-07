@@ -4,6 +4,7 @@ import markdownPluginModule from '@textlint/textlint-plugin-markdown';
 import textPluginModule from '@textlint/textlint-plugin-text';
 import type { TextlintRuleModule } from '@textlint/types';
 import { describe, expect, it, beforeEach } from 'vite-plus/test';
+import { z } from 'zod';
 
 /**
  * Whether `value` is really `TextlintPluginCreator`-shaped: an object with a constructable
@@ -306,6 +307,55 @@ describe('textlint lint run', () => {
     const message = result.messages[0] as { suggestions?: { message: string }[] } | undefined;
     expect(message?.suggestions?.[0]?.message).toContain('start');
   });
+
+  // A suggestion replaces the whole diagnostic range, so for a range with a decimal end
+  // (`5-10.5mm`) it must carry the range's first number too, not only the unit's quantity.
+  it.each([
+    ['required', 'The range is 5-10.5mm wide here.\n', 'The range is 5-10.5 mm wide here.\n'],
+    [
+      'required',
+      'The range is 5\u201310.5mm wide here.\n',
+      'The range is 5\u201310.5 mm wide here.\n',
+    ],
+    ['forbidden', 'The range is 5-10.5 mm wide here.\n', 'The range is 5-10.5mm wide here.\n'],
+  ])(
+    'applying the %s-spacing suggestion keeps the whole range: %s',
+    async (spacing, text, expected) => {
+      const result = await kernel.lintText(text, {
+        ext: '.md',
+        plugins: [{ pluginId: 'markdown', plugin: markdownPlugin }],
+        rules: [
+          {
+            ruleId: 'number-unit-format',
+            rule: mustGetRule('number-unit-format'),
+            options: { shared: { rules: { 'number-unit-format': { unitSpacing: spacing } } } },
+          },
+        ],
+      });
+      const message: unknown = result.messages[0];
+      const suggestion: unknown =
+        typeof message === 'object' && message !== null && 'suggestions' in message
+          ? (Array.isArray(message.suggestions) ? message.suggestions : [])[0]
+          : undefined;
+      const fix: unknown =
+        typeof suggestion === 'object' && suggestion !== null && 'fix' in suggestion
+          ? suggestion.fix
+          : undefined;
+      if (
+        typeof fix !== 'object' ||
+        fix === null ||
+        !('range' in fix) ||
+        !Array.isArray(fix.range) ||
+        !('text' in fix) ||
+        typeof fix.text !== 'string'
+      ) {
+        throw new Error('expected a suggestion with a fix');
+      }
+      const [from, to] = z.tuple([z.number(), z.number()]).parse(fix.range);
+      const applied = text.slice(0, from) + fix.text + text.slice(to);
+      expect(applied).toBe(expected);
+    },
+  );
 
   it('sanitizes a rule-pack-controlled alternative in the rendered suggestion message (#123)', async () => {
     // `diagnostic.suggestions` (`src/deterministic/rules/vocabulary.ts`) can carry

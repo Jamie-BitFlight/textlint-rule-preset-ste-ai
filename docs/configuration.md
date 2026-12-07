@@ -163,6 +163,8 @@ Configuration names rule "sentance-length-procedural", which is not a known rule
 so those options were not applied
 ```
 
+A project `additional` entry can match a rule pack term without regard to case. If its value disagrees with the pack's entry, the run gets a `warning`-level `additional-term-shadowed` notice (`detail: { ruleId }`). This applies to `unapproved-vocabulary` and `preferred-terminology`. The rule keeps running. The pack's entry applies, and the project entry is skipped. An entry that agrees with the pack raises no notice. Remove the project entry to clear the notice. Listing the term in the rule's `allow` option also clears it, because `allow` switches off both entries.
+
 ### Protected patterns are screened before they run
 
 Every `extraProtectedPatterns` entry is checked once per run, before any of them is matched against a document. An entry that fails the check does not run. Each failure produces an `invalid-protected-pattern` run notice at `error` level. That notice is reported in `--json`, in the CLI's text output, and in `AnalysisResult.notices`. It is also reported by the textlint adapter, anchored at the document start. `detail.reason` names the specific ground:

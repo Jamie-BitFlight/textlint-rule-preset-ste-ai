@@ -1,5 +1,5 @@
 import { proseWords } from '../core/document.js';
-import type { Sentence, SourceRange, TextBlock, Word } from '../core/types.js';
+import type { RunNotice, Sentence, SourceRange, TextBlock, Word } from '../core/types.js';
 
 /**
  * Unicode bidirectional-control code points: the ones actually capable of reordering how
@@ -422,6 +422,127 @@ export function findCaseConflicts<T>(
  */
 export interface IssueReporter {
   addIssue(issue: { code: 'custom'; path: PropertyKey[]; message: string }): void;
+}
+
+/** One project `additional` key that collides with a pack term. */
+export interface ShadowedTerm {
+  readonly additionalKey: string;
+  readonly packTerm: string;
+}
+
+/**
+ * Split a rule's project `additional` entries into those that apply and those a pack term shadows.
+ *
+ * `findCaseConflicts` covers keys within `additional`. This covers the other side of #131: an
+ * `additional` key and a pack entry are matched by the same `termPattern`, so a key that
+ * case-folds onto a pack term claims the same span, and the pack's entry used to win silently.
+ * `optionsSchema` cannot see the pack, so this runs from the rule's own `run()`.
+ *
+ * An entry is shadowed only when it collides with a pack term **and** disagrees with it
+ * (`valuesEqual`). An agreeing entry is redundant, not contradictory, and is kept. The pack's entry
+ * wins, which keeps the behaviour that was already in effect. Collision is decided by
+ * {@link sameTermSpan}, the real matcher, confirming only the hits of a {@link termFoldKey} index. A
+ * term whose pattern the engine cannot compile counts as no collision, as in {@link findTerm}.
+ *
+ * Both inputs must already have the rule's `allow` filter applied: a disabled term claims no span.
+ */
+export function splitShadowedAdditional<T, V>(
+  packEntries: readonly { readonly term: string; readonly value: V }[],
+  additional: readonly (readonly [key: string, value: T])[],
+  valuesEqual: (additionalValue: T, packValue: V) => boolean,
+): { readonly kept: [key: string, value: T][]; readonly shadowed: ShadowedTerm[] } {
+  // Nothing to check: do no work on the pack at all.
+  if (additional.length === 0) return { kept: [], shadowed: [] };
+  // Index pack terms by `termFoldKey`. The key is only a necessary condition, and it can merge
+  // spellings `/iu` keeps apart (`ß` and `ss`), so a bucket can hold many terms that are not one
+  // span. Each additional key is therefore compared with each member of its own bucket directly:
+  // the cost is bounded by additional keys x bucket size, never bucket size squared.
+  const buckets = new Map<string, { term: string; value: V }[]>();
+  for (const entry of packEntries) {
+    const fold = termFoldKey(entry.term);
+    const bucket = buckets.get(fold);
+    if (bucket === undefined) buckets.set(fold, [{ term: entry.term, value: entry.value }]);
+    else bucket.push({ term: entry.term, value: entry.value });
+  }
+  // A global budget on confirmations, as in `findCaseConflicts`. An adversarial pack can make one
+  // bucket large and `additional` can be large too. Past the budget a key is kept unconfirmed: the
+  // pack's entry still wins at match time, as it did before this check existed, only the warning
+  // is lost.
+  let budget = MAX_SHADOW_CONFIRMATIONS;
+  const kept: [key: string, value: T][] = [];
+  const shadowed: ShadowedTerm[] = [];
+  for (const [key, value] of additional) {
+    let hit: string | undefined;
+    for (const candidate of buckets.get(termFoldKey(key)) ?? []) {
+      if (budget <= 0) break;
+      budget -= 1;
+      if (spansEqual(candidate.term, key) && !valuesEqual(value, candidate.value)) {
+        hit = candidate.term;
+        break;
+      }
+    }
+    if (hit === undefined) kept.push([key, value]);
+    else shadowed.push({ additionalKey: key, packTerm: hit });
+  }
+  return { kept, shadowed };
+}
+
+/** Most `sameTermSpan` confirmations {@link splitShadowedAdditional} will make in one call. */
+const MAX_SHADOW_CONFIRMATIONS = 200_000;
+
+/** {@link sameTermSpan}, with a term the engine cannot compile counting as no match. */
+function spansEqual(a: string, b: string): boolean {
+  try {
+    return sameTermSpan(a, b);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A hash key that every {@link sameTermSpan}-equal pair shares, so it can index terms. It is a
+ * necessary condition only: equal keys are candidates, and {@link sameTermSpan} still decides.
+ *
+ * Whitespace is trimmed and collapsed as `escapeForMatching` does. Case goes
+ * lower-upper-lower: `/iu` uses simple case folding, which `toLowerCase()` alone misses (`s` and
+ * the long s `ſ`, `ß` and capital sharp s `ẞ`). Checked exhaustively over every code point pair
+ * with a case mapping: every pair the `/iu` matcher equates shares this key.
+ */
+function termFoldKey(term: string): string {
+  return term.trim().replace(/\s+/g, ' ').toLowerCase().toUpperCase().toLowerCase();
+}
+
+/**
+ * Build the `additional-term-shadowed` notice for one rule, or `undefined` when nothing collides.
+ *
+ * Both names are display text from supplier-controlled sources (`options.additional` also arrives
+ * through an untrusted pack's own `rules[].options`, and the pack term through its dictionary), so
+ * they go through {@link sanitizeQuotedValue}, as {@link reportCaseConflict} does. A warning, not
+ * `rule-options-invalid`: that code skips the whole rule, which would also discard the pack's
+ * entries and the rest of `additional`.
+ */
+export function shadowedTermNotice(
+  ruleId: string,
+  shadowed: readonly ShadowedTerm[],
+): RunNotice | undefined {
+  if (shadowed.length === 0) return undefined;
+  const pairs = shadowed
+    .map(
+      (s) =>
+        `"${sanitizeQuotedValue(s.additionalKey)}" (the rule pack lists ` +
+        `"${sanitizeQuotedValue(s.packTerm)}")`,
+    )
+    .join(', ');
+  return {
+    code: 'additional-term-shadowed',
+    level: 'warning',
+    message:
+      `Rule "${ruleId}" skipped ${shadowed.length} "additional" ` +
+      `${shadowed.length === 1 ? 'entry that disagrees' : 'entries that disagree'} with the rule pack's own ` +
+      `entry for the same term, matched without regard to case: ${pairs}. The rule pack's entry ` +
+      'applies. Remove the project entry, or list the term in "allow" to switch off both.',
+    detail: { ruleId },
+  };
 }
 
 /**

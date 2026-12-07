@@ -66,6 +66,8 @@ Register it in `src/deterministic/index.ts`. **Append** the entry. Do not sort t
 
 The runner validates a rule's options with `optionsSchema.safeParse` before calling `run`. A failure is reported as a `rule-options-invalid` notice that skips only that rule. Nothing wraps `run` itself. A constraint the schema does not express becomes an exception. That exception aborts the analysis of the whole document.
 
+A constraint that needs the active rule pack cannot go in the schema, because the schema does not see the pack. Check it in `run` and return the finding in `RuleOutput.notices`. The runner appends those to the run's notices. Use a warning for a condition that leaves the rule able to run. The `additional-term-shadowed` notice from `src/deterministic/rules/vocabulary.ts` is the example.
+
 Per-field `min`/`max` does not cover a constraint that holds _between_ two fields. A pair of bounds combined into a range needs a `.refine()` on the object as well. So does a regular-expression `{min,max}` quantifier, a slice, or an index. `abbreviation-introduction` in `src/deterministic/rules/mechanics.ts` is the worked example. Its options `{ minLength: 8, maxLength: 3 }` satisfy both fields' individual ranges. Before the refinement existed, those options still parsed. Then they threw `numbers out of order in {} quantifier` from the `RegExp` constructor (issue #6). Give the refinement a `path` so the notice names the offending option.
 
 ## Rules you do not implement yourself

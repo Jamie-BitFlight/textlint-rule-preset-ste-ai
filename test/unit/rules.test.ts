@@ -8,6 +8,8 @@ import {
   findCaseConflicts,
   findTerm,
   reportUncheckedGroup,
+  shadowedTermNotice,
+  splitShadowedAdditional,
   type IssueReporter,
 } from '../../src/deterministic/helpers.js';
 import { provisionalRulePack } from '../../src/rule-pack/provisional-pack.js';
@@ -760,6 +762,227 @@ describe('case-equivalent "additional" keys are rejected, not silently order-dep
   });
 });
 
+function runDoc(config: SteAiConfigInput, text: string) {
+  const resolved = resolveConfig(config);
+  const doc = analyseDocument({ id: 't', format: 'markdown', text });
+  return runDeterministicRules({
+    doc,
+    rules: deterministicRules,
+    config: resolved,
+    pack: provisionalRulePack,
+  });
+}
+
+/**
+ * An `additional` key is matched case-insensitively against the same text as the pack's own
+ * dictionary entries, so a key that case-folds onto a pack term claims the same span. The pack's
+ * entry used to win silently. See issue #131. The conflict is reported as a warning notice, not
+ * as `rule-options-invalid`: that code skips the whole rule, which would also discard the pack's
+ * entries and the rest of `additional`.
+ */
+describe('an "additional" key that collides with a pack term is reported (#131)', () => {
+  it('warns for unapproved-vocabulary, and keeps the rule and the other entries running', () => {
+    const result = runDoc(
+      {
+        rules: {
+          'unapproved-vocabulary': { additional: { UTILISE: ['deploy'], leverage: ['use'] } },
+        },
+      },
+      'Utilise the bracket. Leverage the bracket.\n',
+    );
+    const notice = result.notices.find((n) => n.code === 'additional-term-shadowed');
+    expect(notice?.level).toBe('warning');
+    expect(notice?.detail).toEqual({ ruleId: 'unapproved-vocabulary' });
+    expect(notice?.message).toContain('"UTILISE"');
+    expect(notice?.message).toContain('"utilise"');
+    expect(result.notices.some((n) => n.code === 'rule-options-invalid')).toBe(false);
+    const diagnostics = result.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary');
+    // The pack's entry still applies once, and the unrelated project entry still fires.
+    expect(diagnostics.map((d) => d.suggestions)).toEqual([['use'], ['use']]);
+  });
+
+  it('warns for preferred-terminology', () => {
+    const result = runDoc(
+      { rules: { 'preferred-terminology': { additional: { 'Web Site': 'web page' } } } },
+      'Open the web site.\n',
+    );
+    const notice = result.notices.find((n) => n.code === 'additional-term-shadowed');
+    expect(notice?.detail).toEqual({ ruleId: 'preferred-terminology' });
+    expect(notice?.message).toContain('"Web Site"');
+    const diagnostics = result.diagnostics.filter((d) => d.ruleId === 'preferred-terminology');
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]?.suggestions).toEqual(['website']);
+  });
+
+  it('stays silent when the project entry agrees with the pack', () => {
+    const result = runDoc(
+      { rules: { 'unapproved-vocabulary': { additional: { UTILISE: ['use'] } } } },
+      'Utilise the bracket.\n',
+    );
+    expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
+    expect(result.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary')).toHaveLength(1);
+  });
+
+  it('stays silent when `allow` disables the colliding term', () => {
+    const result = runDoc(
+      {
+        rules: {
+          'unapproved-vocabulary': { additional: { UTILISE: ['deploy'] }, allow: ['utilise'] },
+        },
+      },
+      'Utilise the bracket.\n',
+    );
+    // `allow` removes every entry of that spelling, the pack's and the project's, so there is no
+    // collision left to report.
+    expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
+  });
+
+  it('`allow` also switches off the project entry of the same spelling', () => {
+    const text = 'Utilise the bracket.\n';
+    const without = runDoc(
+      { rules: { 'unapproved-vocabulary': { additional: { UTILISE: ['deploy'] } } } },
+      text,
+    );
+    // Control: without `allow`, the pack's entry fires and the project entry is the shadowed one.
+    expect(
+      without.diagnostics
+        .filter((d) => d.ruleId === 'unapproved-vocabulary')
+        .map((d) => d.suggestions),
+    ).toEqual([['use']]);
+
+    const withAllow = runDoc(
+      {
+        rules: {
+          'unapproved-vocabulary': { additional: { UTILISE: ['deploy'] }, allow: ['utilise'] },
+        },
+      },
+      text,
+    );
+    // Neither the pack's `use` nor the project's `deploy` is offered: both entries are off.
+    expect(withAllow.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary')).toEqual([]);
+  });
+
+  it('stays silent for a key that does not collide with any pack term', () => {
+    const result = runDoc(
+      { rules: { 'unapproved-vocabulary': { additional: { leverage: ['use'] } } } },
+      'Leverage the bracket.\n',
+    );
+    expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
+  });
+});
+
+const pair = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({ additionalKey: `Key${i}`, packTerm: `key${i}` }));
+
+describe('shadowedTermNotice wording', () => {
+  it('uses the singular verb for one entry', () => {
+    const message = shadowedTermNotice('unapproved-vocabulary', pair(1))?.message;
+    expect(message).toContain('skipped 1 "additional" entry that disagrees with');
+  });
+
+  it('uses the plural verb for several entries', () => {
+    const message = shadowedTermNotice('unapproved-vocabulary', pair(2))?.message;
+    expect(message).toContain('skipped 2 "additional" entries that disagree with');
+  });
+
+  it('reports nothing when nothing is shadowed', () => {
+    expect(shadowedTermNotice('unapproved-vocabulary', [])).toBeUndefined();
+  });
+});
+
+const equal = (a: string, b: string) => a === b;
+
+describe('splitShadowedAdditional', () => {
+  it('matches through whitespace runs, trimming and full Unicode case folding', () => {
+    const pack = [
+      { term: 'foo bar', value: 'p' },
+      { term: 's', value: 'p' },
+      { term: '\u00df', value: 'p' },
+      { term: 'kelvin k', value: 'p' },
+    ];
+    const additional: [string, string][] = [
+      ['  FOO \t bar ', 'a'],
+      ['\u017f', 'a'],
+      ['\u1e9e', 'a'],
+      ['kelvin \u212a', 'a'],
+      ['unrelated', 'a'],
+    ];
+    const { kept, shadowed } = splitShadowedAdditional(pack, additional, equal);
+    expect(shadowed.map((s) => s.additionalKey)).toEqual([
+      '  FOO \t bar ',
+      '\u017f',
+      '\u1e9e',
+      'kelvin \u212a',
+    ]);
+    expect(kept).toEqual([['unrelated', 'a']]);
+  });
+
+  it('keeps an agreeing entry and reports the first disagreeing pack term', () => {
+    const pack = [
+      { term: 'Dup', value: 'same' },
+      { term: 'dup', value: 'other' },
+    ];
+    expect(splitShadowedAdditional(pack, [['DUP', 'same']], equal).shadowed).toEqual([
+      { additionalKey: 'DUP', packTerm: 'dup' },
+    ]);
+    expect(
+      splitShadowedAdditional([{ term: 'Dup', value: 'same' }], [['DUP', 'same']], equal).kept,
+    ).toEqual([['DUP', 'same']]);
+  });
+
+  // `ß` and `ss` share a fold key but `/iu` keeps them apart, so 13 positions of either give 8,192
+  // distinct terms in one bucket. Grouping that bucket pairwise cost about 33.5M regex builds.
+  const foldBlowup = Array.from({ length: 8_192 }, (_, n) => ({
+    term: Array.from({ length: 13 }, (_unused, bit) => (n & (1 << bit) ? '\u00df' : 'ss')).join(''),
+    value: 'p',
+  }));
+
+  it('does no pack work when `additional` is empty, even for a one-bucket pack', () => {
+    const started = Date.now();
+    const result = splitShadowedAdditional(foldBlowup, [], equal);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(result).toEqual({ kept: [], shadowed: [] });
+  });
+
+  it('bounds the cost of a one-bucket pack when a key hits it', () => {
+    const started = Date.now();
+    const result = splitShadowedAdditional(
+      foldBlowup,
+      [
+        ['S'.repeat(26), 'a'],
+        ['s'.repeat(25), 'a'],
+      ],
+      equal,
+    );
+    expect(Date.now() - started).toBeLessThan(2_000);
+    // 26 upper-case S matches the pack term of 13 x `ss`; 25 letters match no term.
+    expect(result.shadowed.map((s) => s.additionalKey)).toEqual(['S'.repeat(26)]);
+    expect(result.kept).toHaveLength(1);
+  });
+
+  it('bounds total cost for a large same-length pack and many additional keys', () => {
+    // 10,000 pack terms of one length against 1,000 additional keys used to compile one regex per
+    // pair (about 4.7 s). An untrusted pack can supply `additional`.
+    const pack = Array.from({ length: 10_000 }, (_, i) => ({
+      term: `term${String(i).padStart(5, '0')}`,
+      value: 'p',
+    }));
+    const additional: [string, string][] = Array.from({ length: 1_000 }, (_, i) => [
+      `other${String(i).padStart(4, '0')}`,
+      'a',
+    ]);
+    additional.push(['TERM00042', 'a'], ['Term00042', 'a']);
+
+    const started = Date.now();
+    const { kept, shadowed } = splitShadowedAdditional(pack, additional, equal);
+    const elapsedMs = Date.now() - started;
+
+    expect(elapsedMs).toBeLessThan(1_500);
+    expect(kept).toHaveLength(1_000);
+    expect(shadowed.map((s) => s.packTerm)).toEqual(['term00042', 'term00042']);
+  });
+});
+
 describe('no-contractions', () => {
   const id = 'no-contractions';
 
@@ -1031,6 +1254,60 @@ describe('number-unit-format', () => {
 
   it('accepts a correctly spaced decimal quantity', () => {
     expect(run('The file is 5.6 MB in size.\n').forRule(id)).toHaveLength(0);
+  });
+
+  // A hyphen between digits is a date, a version segment or a range, never a unit. The unit used
+  // to start at the hyphen, which reported `2021-06` as `2021` + `-06` and suggested `2021 -06`.
+  // See issue #148. A range's own trailing unit stays checked: see the next test.
+  it.each([
+    ['a hyphenated year-month date', 'The release shipped in 2021-06 without issue.\n'],
+    ['a spaced hyphen range with a unit', 'The range is 5-10 mm wide here.\n'],
+    ['a hyphen range with no unit', 'Read grade 8-10 material first.\n'],
+    ['an en dash range', 'Read pages 21\u201326 first.\n'],
+    ['a version with a pre-release suffix', 'Install 1.2.3-beta now.\n'],
+  ])('accepts %s with no unit after the hyphen', (_label, text) => {
+    expect(run(text).forRule(id)).toHaveLength(0);
+  });
+
+  it('still checks the spacing of the unit that follows a range', () => {
+    const result = run('The range is 5-10mm wide here.\n');
+    expect(result.forRule(id)).toHaveLength(1);
+    expect(result.forRule(id)[0]?.suggestions).toEqual(['-10 mm']);
+  });
+
+  // With a decimal end the range and the quantity are one protected region (`5-10.5mm`), so the
+  // leading-dash exclusion used to hide the missing space. The unit after the range is checked.
+  it.each([
+    ['a hyphen range with a decimal end', 'The range is 5-10.5mm wide here.\n', ['5-10.5 mm']],
+    [
+      'an en dash range with a decimal end',
+      'The range is 5\u201310.5mm wide here.\n',
+      ['5\u201310.5 mm'],
+    ],
+    ['a range with two decimal ends', 'The range is 5.5-10.5mm wide here.\n', ['5.5-10.5 mm']],
+    ['a negative quantity', 'The offset is -5mm here.\n', ['-5 mm']],
+  ])('flags a missing space after %s', (_label, text, suggestions) => {
+    const found = run(text).forRule(id);
+    expect(found).toHaveLength(1);
+    expect(found[0]?.suggestions).toEqual(suggestions);
+  });
+
+  it.each([
+    ['a spaced en dash range with a unit', 'The range is 5\u201310 mm wide here.\n'],
+    ['a spaced range with a decimal end', 'The range is 5-10.5 mm wide here.\n'],
+    ['an en dash range with no unit', 'Read steps 2\u20136 first.\n'],
+    ['a full date', 'It shipped on 2021-06-15 without issue.\n'],
+    ['a hyphenated number and word', 'Use the 10-mm socket here.\n'],
+    ['a version with a numbered pre-release', 'Install 1.2.3-beta2 now.\n'],
+    ['a spaced negative quantity', 'The offset is -5 mm here.\n'],
+  ])('accepts %s', (_label, text) => {
+    expect(run(text).forRule(id)).toHaveLength(0);
+  });
+
+  it('still flags a missing space on a unit after a plain number', () => {
+    const result = run('Torque the bolt to 25Nm now.\n');
+    expect(result.forRule(id)).toHaveLength(1);
+    expect(result.forRule(id)[0]?.suggestions).toEqual(['25 Nm']);
   });
 
   // The exclusion covers `,` as well as `.`, and only this case pins the comma half of it. Drop the

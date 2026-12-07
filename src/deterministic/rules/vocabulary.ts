@@ -16,6 +16,8 @@ import {
   reportCaseConflict,
   reportUncheckedGroup,
   sanitizeQuotedValue,
+  shadowedTermNotice,
+  splitShadowedAdditional,
   stripUnsafeCharacters,
 } from '../helpers.js';
 
@@ -102,15 +104,29 @@ export const unapprovedVocabularyRule: DeterministicRule<z.output<typeof unappro
       const candidates: CandidatePassage[] = [];
       const allow = new Set(options.allow.map((t) => t.toLowerCase()));
 
+      const packEntries = pack.dictionary.unapproved.filter(
+        (entry) => !allow.has(entry.term.toLowerCase()),
+      );
+      // A project entry that case-folds onto a pack term claims the same span, and the pack's
+      // entry would win silently. Drop it here and say so (#131). Compared on the same effective
+      // alternatives the rule acts on, so an entry that agrees with the pack is not reported.
+      const { kept, shadowed } = splitShadowedAdditional(
+        packEntries.map((entry) => ({ term: entry.term, value: entry.alternatives })),
+        Object.entries(options.additional).filter(([term]) => !allow.has(term.toLowerCase())),
+        (a, b) =>
+          JSON.stringify(effectiveAlternatives(a)) === JSON.stringify(effectiveAlternatives(b)),
+      );
+      const shadowedNotice = shadowedTermNotice(unapprovedMeta.id, shadowed);
+
       const entries = [
-        ...pack.dictionary.unapproved,
-        ...Object.entries(options.additional).map(([term, alternatives]) => ({
+        ...packEntries,
+        ...kept.map(([term, alternatives]) => ({
           term,
           alternatives,
           safeSubstitution: false,
           note: 'Supplied by project configuration.',
         })),
-      ].filter((entry) => !allow.has(entry.term.toLowerCase()));
+      ];
 
       // Longest term first so `prior to` wins over a hypothetical `prior`.
       entries.sort((a, b) => b.term.length - a.term.length);
@@ -202,7 +218,11 @@ export const unapprovedVocabularyRule: DeterministicRule<z.output<typeof unappro
           }
         }
       }
-      return { diagnostics, candidates };
+      return {
+        diagnostics,
+        candidates,
+        ...(shadowedNotice === undefined ? {} : { notices: [shadowedNotice] }),
+      };
     },
   };
 
@@ -265,15 +285,25 @@ export const preferredTerminologyRule: DeterministicRule<z.output<typeof preferr
     optionsSchema: preferredOptionsSchema,
     run({ doc, options, pack, policy }): RuleOutput {
       const allow = new Set(options.allow.map((t) => t.toLowerCase()));
+      const packEntries = pack.dictionary.preferred.filter(
+        (entry) => !allow.has(entry.from.toLowerCase()),
+      );
+      // Same pack-collision check as `unapproved-vocabulary` (#131), on the effective replacement.
+      const { kept, shadowed } = splitShadowedAdditional(
+        packEntries.map((entry) => ({ term: entry.from, value: entry.to })),
+        Object.entries(options.additional).filter(([from]) => !allow.has(from.toLowerCase())),
+        (a, b) => effectiveReplacement(a) === effectiveReplacement(b),
+      );
+      const shadowedNotice = shadowedTermNotice(preferredMeta.id, shadowed);
       const entries: PreferredTermEntry[] = [
-        ...pack.dictionary.preferred,
-        ...Object.entries(options.additional).map(([from, to]) => ({
+        ...packEntries,
+        ...kept.map(([from, to]) => ({
           from,
           to,
           safeSubstitution: false,
           note: 'Supplied by project configuration.',
         })),
-      ].filter((entry) => !allow.has(entry.from.toLowerCase()));
+      ];
       entries.sort((a, b) => b.from.length - a.from.length);
 
       const diagnostics: Diagnostic[] = [];
@@ -332,7 +362,11 @@ export const preferredTerminologyRule: DeterministicRule<z.output<typeof preferr
           }
         }
       }
-      return { diagnostics, candidates: [] };
+      return {
+        diagnostics,
+        candidates: [],
+        ...(shadowedNotice === undefined ? {} : { notices: [shadowedNotice] }),
+      };
     },
   };
 

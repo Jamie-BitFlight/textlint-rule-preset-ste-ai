@@ -19,6 +19,7 @@ import {
   isBareAdmonitionOpener,
   stripTrailingCR,
 } from '../core/structure.js';
+import { fenceLanguageIsScanned } from '../core/protected-regions.js';
 import type { AdmonitionKind, SourceDocument, SourceRange, TextMode } from '../core/types.js';
 import type { TextUnit } from './types.js';
 
@@ -42,7 +43,11 @@ import type { TextUnit } from './types.js';
  * its own; see `docs/architecture.md`, "Document reader", for the full history. Reintroduce an async
  * seam if and when a reader that genuinely needs real I/O (docx, a remotely-fetched document) lands.
  */
-export function readMarkdownUnitsSync(doc: SourceDocument, classifyMode = true): TextUnit[] {
+export function readMarkdownUnitsSync(
+  doc: SourceDocument,
+  classifyMode = true,
+  scanCodeBlockLanguages: readonly string[] = [],
+): TextUnit[] {
   const ast = parse(doc.text);
   const counter = new Counter();
   const ctx: WalkContext = {
@@ -68,6 +73,7 @@ export function readMarkdownUnitsSync(doc: SourceDocument, classifyMode = true):
     containerAdmonition: { value: 'none' },
     counter,
     classifyMode,
+    scanCodeBlockLanguages,
   };
   return [...walkChildren(ast.children, ctx)];
 }
@@ -105,6 +111,8 @@ interface WalkContext {
   readonly containerAdmonition: { value: AdmonitionKind };
   readonly counter: Counter;
   readonly classifyMode: boolean;
+  /** Fence languages whose body is read as Markdown prose. See `codeBlocks.scanLanguages`. */
+  readonly scanCodeBlockLanguages: readonly string[];
 }
 
 /**
@@ -392,7 +400,15 @@ function* walkChildren(children: readonly AnyTxtNode[], ctx: WalkContext): Gener
         const codeBlock = child;
         const pending = ctx.pending.value;
         const active = pending !== 'none' ? pending : ctx.containerAdmonition.value;
-        const isFenced = /^[ \t]*(`{3,}|~{3,})/.test(codeBlock.raw);
+        const fenceOpen = /^[ \t]*(`{3,}|~{3,})([^\n]*)\n/.exec(codeBlock.raw);
+        const isFenced = fenceOpen !== null || /^[ \t]*(`{3,}|~{3,})/.test(codeBlock.raw);
+        if (
+          fenceOpen !== null &&
+          fenceLanguageIsScanned(fenceOpen[2] ?? '', ctx.scanCodeBlockLanguages)
+        ) {
+          yield* walkFencedBody(codeBlock, fenceOpen[0].length, ctx);
+          break;
+        }
         if (active === 'none' || isFenced) break;
         ctx.pending.value = 'none';
         const leadingIndent = /^[ \t]+/.exec(codeBlock.raw)?.[0] ?? '';
@@ -414,6 +430,32 @@ function* walkChildren(children: readonly AnyTxtNode[], ctx: WalkContext): Gener
       }
     }
   }
+}
+
+/**
+ * Read the body of a fenced code block whose language is listed in `codeBlocks.scanLanguages`.
+ *
+ * The body is parsed as Markdown on its own, at its real source offset, so each unit points at the
+ * real source text. The closing fence line is not part of the body.
+ */
+function* walkFencedBody(
+  codeBlock: { readonly raw: string; readonly range: readonly [number, number] },
+  openLength: number,
+  ctx: WalkContext,
+): Generator<TextUnit> {
+  const afterOpen = codeBlock.raw.slice(openLength);
+  const closeMatch = /(?:^|\n)[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(afterOpen);
+  const body = closeMatch === null ? afterOpen : afterOpen.slice(0, closeMatch.index + 1);
+  const offset = codeBlock.range[0] + openLength;
+  // Everything before the body becomes blank lines of the same length, so the parser reports
+  // source offsets directly and no node has to be moved after parsing.
+  const padded = ctx.sourceText.slice(0, offset).replace(/[^\r\n]/g, ' ') + body;
+  yield* walkChildren(parse(padded).children, {
+    ...ctx,
+    containerKind: undefined,
+    listOrdinal: undefined,
+    containerAdmonition: { value: 'none' },
+  });
 }
 
 /**

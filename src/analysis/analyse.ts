@@ -74,10 +74,11 @@ function readerBlocksFor(
   sourceDoc: SourceDocument,
   structureOptions: StructureOptions,
   regions: ReturnType<typeof prepareDocument>['regions'],
+  scanCodeBlockLanguages: readonly string[],
 ): readonly TextBlock[] {
   const units: readonly TextUnit[] =
     sourceDoc.format === 'markdown'
-      ? readMarkdownUnitsSync(sourceDoc, false)
+      ? readMarkdownUnitsSync(sourceDoc, false, scanCodeBlockLanguages)
       : readPlainTextUnitsSync(sourceDoc);
 
   // Same extraction `analyseDocument` runs for its own `fullMask`, computed here too because a
@@ -259,12 +260,18 @@ function prepareRun(
   const protectedRegionOptions: Partial<ProtectedRegionOptions> = {
     approvedTerms: [...config.approvedTerms, ...pack.approvedTechnicalTerms],
     extraPatterns: screenedPatterns.accepted,
+    scanCodeBlockLanguages: config.codeBlocks.scanLanguages,
   };
   const preparation = prepareDocument(sourceDoc, protectedRegionOptions);
   const document = analyseDocument(sourceDoc, {
     protectedRegions: protectedRegionOptions,
     structure: structureOptions,
-    blocks: readerBlocksFor(sourceDoc, structureOptions, preparation.regions),
+    blocks: readerBlocksFor(
+      sourceDoc,
+      structureOptions,
+      preparation.regions,
+      config.codeBlocks.scanLanguages,
+    ),
     preparation,
   });
 

@@ -87,6 +87,19 @@ export const suppressionPolicySchema = z.strictObject({
 
 export type SuppressionPolicy = z.output<typeof suppressionPolicySchema>;
 
+/** Which fenced code blocks are read as prose. */
+export const codeBlockPolicySchema = z.strictObject({
+  /**
+   * Fence languages whose body is linted as prose, matched case-insensitively against the first
+   * word of the info string (```markdown → `markdown`). `*` matches every fence. Empty by default:
+   * fenced code is never read as prose unless a language is listed here. Set it per file with
+   * `overrides`.
+   */
+  scanLanguages: z.array(z.string().min(1)).default([]),
+});
+
+export type CodeBlockPolicy = z.output<typeof codeBlockPolicySchema>;
+
 export const semanticConfigSchema = z.strictObject({
   enabled: z.boolean().default(false),
   /** llama.cpp server base URL. The OpenAI-compatible `/v1/chat/completions` route is used. */
@@ -164,6 +177,7 @@ export const steAiConfigSchema = z.strictObject({
   extraProtectedPatterns: z.array(z.string()).default([]),
   extraImperativeVerbs: z.array(z.string()).default([]),
   autofix: autofixPolicySchema.prefault({}),
+  codeBlocks: codeBlockPolicySchema.prefault({}),
   semantic: semanticConfigSchema.prefault({}),
   diagnostics: diagnosticPolicySchema.prefault({}),
   suppressions: suppressionPolicySchema.prefault({}),

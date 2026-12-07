@@ -83,6 +83,10 @@ The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base di
   // Verbs that mark a passage as an instruction, added to the built-in list.
   "extraImperativeVerbs": ["torque", "safety-wire", "swage"],
 
+  // Fenced code block languages whose body is linted as prose. Empty by default.
+  // "*" matches every fence. The fence lines themselves stay protected.
+  "codeBlocks": { "scanLanguages": [] },
+
   "autofix": {
     "enabled": true,
     // Accept model-proposed rewrites that passed an independent equivalence gate.

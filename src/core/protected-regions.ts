@@ -11,12 +11,19 @@ export interface ProtectedRegionOptions {
   readonly approvedTerms: readonly string[];
   /** Additional user-supplied regular expressions, each protected as `identifier`. */
   readonly extraPatterns: readonly string[];
+  /**
+   * Fenced code block languages whose body is read as prose. Matched case-insensitively against the
+   * first word of the fence's info string. `*` matches every fence, including one with no
+   * language. Only the fence lines stay protected for a matching block.
+   */
+  readonly scanCodeBlockLanguages: readonly string[];
 }
 
 export const defaultProtectedRegionOptions: ProtectedRegionOptions = {
   format: 'markdown',
   approvedTerms: [],
   extraPatterns: [],
+  scanCodeBlockLanguages: [],
 };
 
 interface Pass {
@@ -203,31 +210,58 @@ const frontMatterPass: Pass = {
  * Fenced code blocks. The fence lines are protected together with the content so that a
  * language tag is never read as prose.
  */
+/** Whether a fence's info string names a language listed in `languages`. */
+export function fenceLanguageIsScanned(infoString: string, languages: readonly string[]): boolean {
+  if (languages.length === 0) return false;
+  const language = (infoString.trim().split(/[\s{]/)[0] ?? '').toLowerCase();
+  return languages.some((entry) => entry === '*' || entry.toLowerCase() === language);
+}
+
+function findFences(
+  masked: string,
+  offset: number,
+  languages: readonly string[],
+  out: SourceRange[],
+): void {
+  const re = /^([ \t]{0,3})(`{3,}|~{3,})([^\n]*)\n?/gm;
+  let searchFrom = 0;
+  while (searchFrom < masked.length) {
+    re.lastIndex = searchFrom;
+    const open = re.exec(masked);
+    if (open === null) break;
+    const fence = open[2] ?? '';
+    const marker = fence[0] ?? '`';
+    const bodyStart = open.index + open[0].length;
+    const closeRe = new RegExp(`^[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`, 'm');
+    const rest = masked.slice(bodyStart);
+    const close = closeRe.exec(rest);
+    const closeStart = close === null ? masked.length : bodyStart + close.index;
+    const end = close === null ? masked.length : closeStart + (close?.[0].length ?? 0);
+    if (fenceLanguageIsScanned(open[3] ?? '', languages)) {
+      // Only the fence lines stay protected, so the info string is never read as prose. The body
+      // is scanned, and a fence nested inside it is still found and protected on its own terms.
+      out.push({ start: offset + open.index, end: offset + bodyStart });
+      findFences(masked.slice(bodyStart, closeStart), offset + bodyStart, languages, out);
+      if (closeStart < end) out.push({ start: offset + closeStart, end: offset + end });
+    } else {
+      out.push({ start: offset + open.index, end: offset + end });
+    }
+    searchFrom = end;
+  }
+}
+
+/**
+ * Fenced code blocks. The fence lines are protected together with the content so that a
+ * language tag is never read as prose. A fence whose language is listed in
+ * `scanCodeBlockLanguages` keeps only its fence lines protected.
+ */
 const fencedCodePass: Pass = {
   kind: 'fenced-code',
   opaque: true,
   note: 'Fenced code must never be rewritten or lexically judged.',
-  find: (masked) => {
+  find: (masked, _raw, options) => {
     const out: SourceRange[] = [];
-    const re = /^([ \t]{0,3})(`{3,}|~{3,})[^\n]*\n?/gm;
-    let searchFrom = 0;
-    while (searchFrom < masked.length) {
-      re.lastIndex = searchFrom;
-      const open = re.exec(masked);
-      if (open === null) break;
-      const fence = open[2] ?? '';
-      const marker = fence[0] ?? '`';
-      const bodyStart = open.index + open[0].length;
-      const closeRe = new RegExp(
-        `^[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
-        'm',
-      );
-      const rest = masked.slice(bodyStart);
-      const close = closeRe.exec(rest);
-      const end = close === null ? masked.length : bodyStart + close.index + close[0].length;
-      out.push({ start: open.index, end });
-      searchFrom = end;
-    }
+    findFences(masked, 0, options.scanCodeBlockLanguages, out);
     return out;
   },
 };

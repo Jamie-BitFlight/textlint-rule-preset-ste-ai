@@ -1,3 +1,4 @@
+import * as nodePath from 'node:path';
 import { z } from 'zod';
 
 export const severitySchema = z.enum(['info', 'warning', 'error']);
@@ -156,6 +157,29 @@ export const ruleUserConfigSchema = z
   })
   .catchall(z.unknown());
 
+/**
+ * Settings for the files that match `files` and do not match `ignores`.
+ *
+ * Every other key is a top-level setting, merged over the base configuration for a matching file.
+ * Objects merge key by key; arrays and scalar values replace. Later entries win. `rulePack`,
+ * `trustedRulePackIds` and `overrides` cannot be set per file. The merged result is validated with
+ * the same strict schema as the base configuration, for every entry, whether or not a file matches
+ * it.
+ */
+export const configOverrideSchema = z
+  .object({
+    /** Glob patterns, matched against the file path relative to the config base directory. */
+    files: z.array(z.string().min(1)).min(1),
+    /** Glob patterns for files to leave out, even when `files` matches them. */
+    ignores: z.array(z.string().min(1)).default([]),
+  })
+  .catchall(z.unknown());
+
+export type ConfigOverride = z.output<typeof configOverrideSchema>;
+
+/** Keys an override may not set. A rule pack and its trust are decided once, for every file. */
+const NON_OVERRIDABLE_KEYS = ['rulePack', 'trustedRulePackIds', 'overrides'] as const;
+
 export const steAiConfigSchema = z.strictObject({
   /**
    * Path to an authorised rule pack JSON file, or an inline pack object. When absent the bundled
@@ -183,6 +207,8 @@ export const steAiConfigSchema = z.strictObject({
   suppressions: suppressionPolicySchema.prefault({}),
   /** Per-rule options, keyed by bare rule id (for example `sentence-length-procedural`). */
   rules: z.record(z.string(), ruleUserConfigSchema).prefault({}),
+  /** Per-file settings. See {@link configOverrideSchema}. */
+  overrides: z.array(configOverrideSchema).default([]),
 });
 
 export type SteAiConfig = z.output<typeof steAiConfigSchema>;
@@ -215,8 +241,92 @@ export function formatConfigIssues(
   }));
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Objects merge key by key; every other value, arrays included, replaces. */
+function mergeSettings(
+  base: Record<string, unknown>,
+  over: Record<string, unknown>,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...base };
+  for (const [key, value] of Object.entries(over)) {
+    const current = out[key];
+    out[key] =
+      isPlainObject(current) && isPlainObject(value) ? mergeSettings(current, value) : value;
+  }
+  return out;
+}
+
+function overrideSettings(override: Record<string, unknown>): Record<string, unknown> {
+  const { files: _files, ignores: _ignores, ...settings } = override;
+  return settings;
+}
+
+function withoutOverrides(input: Record<string, unknown>): Record<string, unknown> {
+  const { overrides: _overrides, ...rest } = input;
+  return rest;
+}
+
 export function resolveConfig(input: unknown): SteAiConfig {
   const result = steAiConfigSchema.safeParse(input ?? {});
   if (!result.success) throw new SteAiConfigError(formatConfigIssues(result.error));
+  // An override is checked whether or not any file matches it, so a mistake in one is reported on
+  // the first run, not on the first file that happens to match.
+  const base = isPlainObject(input) ? withoutOverrides(input) : {};
+  const issues: { readonly path: string; readonly message: string }[] = [];
+  result.data.overrides.forEach((override, index) => {
+    const settings = overrideSettings(override);
+    for (const key of NON_OVERRIDABLE_KEYS) {
+      if (key in settings) {
+        issues.push({ path: `overrides.${index}.${key}`, message: 'cannot be set per file' });
+      }
+    }
+    const merged = steAiConfigSchema.safeParse(mergeSettings(base, settings));
+    if (!merged.success) {
+      for (const issue of formatConfigIssues(merged.error)) {
+        issues.push({ path: `overrides.${index}.${issue.path}`, message: issue.message });
+      }
+    }
+  });
+  if (issues.length > 0) throw new SteAiConfigError(issues);
   return result.data;
+}
+
+/**
+ * The configuration for one file: the base configuration with every matching override merged over
+ * it, in order.
+ *
+ * `filePath` is matched relative to `baseDir`, with `/` separators. Without a path, or without
+ * overrides, the base configuration is returned unchanged.
+ */
+export function resolveConfigForFile(
+  input: unknown,
+  filePath: string | undefined,
+  baseDir: string,
+): SteAiConfig {
+  const config = resolveConfig(input);
+  if (filePath === undefined || config.overrides.length === 0) return config;
+  if (typeof nodePath.matchesGlob !== 'function') {
+    throw new SteAiConfigError([
+      { path: 'overrides', message: 'per-file overrides need Node.js 22.5 or later' },
+    ]);
+  }
+  const relative = nodePath
+    .relative(baseDir, nodePath.resolve(baseDir, filePath))
+    .split(nodePath.sep)
+    .join('/');
+  const matches = (patterns: readonly string[]): boolean =>
+    patterns.some((pattern) => nodePath.matchesGlob(relative, pattern));
+  const applicable = config.overrides.filter(
+    (override) => matches(override.files) && !matches(override.ignores),
+  );
+  if (applicable.length === 0) return config;
+  const base = isPlainObject(input) ? withoutOverrides(input) : {};
+  const merged = applicable.reduce(
+    (settings, override) => mergeSettings(settings, overrideSettings(override)),
+    base,
+  );
+  return { ...steAiConfigSchema.parse(merged), overrides: config.overrides };
 }

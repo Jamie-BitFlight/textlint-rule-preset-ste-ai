@@ -146,8 +146,31 @@ The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base di
     "unapproved-vocabulary": { "allow": ["terminate"], "adjudicateSense": true },
     "noun-cluster-candidate": { "maxClusterLength": 4 },
   },
+
+  // Settings for some files only. See "Per-file overrides" below.
+  "overrides": [
+    {
+      "files": ["docs/**/*.md"],
+      "ignores": ["docs/vendor/**"],
+      "codeBlocks": { "scanLanguages": ["markdown"] },
+    },
+  ],
 }
 ```
+
+### Per-file overrides
+
+An `overrides` entry applies its settings only to the files that it matches. Each entry has these keys:
+
+- The `files` key: one or more glob patterns. This key is necessary.
+- The `ignores` key: glob patterns for files that the entry does not apply to, even when `files` matches them.
+- The other keys: any setting from the shared file, with the same syntax as at the top level.
+
+The patterns match the file path relative to the textlint configuration base directory. The `ste-ai` CLI uses the working directory. The matcher is `path.matchesGlob` from Node.js, so this feature needs Node.js 22.5 or later.
+
+The linter applies the entries in their order, on top of the top-level settings. If two entries set the same key, the later entry wins. An object setting, for example `autofix`, merges key by key. An array setting, for example `approvedTerms`, replaces the array from the top level.
+
+You cannot set `rulePack`, `trustedRulePackIds` or `overrides` in an entry. The linter validates each entry when it loads the file, also when the entry matches no file. An incorrect key in an entry is an error, the same as at the top level.
 
 ### An unrecognised key is an error
 

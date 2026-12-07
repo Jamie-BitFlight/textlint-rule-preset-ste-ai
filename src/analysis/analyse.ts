@@ -1,4 +1,4 @@
-import { resolveConfig, type SteAiConfig, type SteAiConfigInput } from '../core/config.js';
+import { resolveConfigForFile, type SteAiConfig, type SteAiConfigInput } from '../core/config.js';
 import { analyseDocument, prepareDocument, STRUCTURAL_MARKER_KINDS } from '../core/document.js';
 import {
   type ProtectedPatternRejection,
@@ -241,8 +241,9 @@ function prepareRun(
   /** One per refused `extraProtectedPatterns` entry. Empty for a configuration with none. */
   readonly patternNotices: readonly RunNotice[];
 } {
-  const config = resolveConfig(options.config ?? {});
-  const pack = resolveRulePack(config.rulePack, options.baseDir ?? process.cwd());
+  const baseDir = options.baseDir ?? process.cwd();
+  const config = resolveConfigForFile(options.config ?? {}, options.path, baseDir);
+  const pack = resolveRulePack(config.rulePack, baseDir);
   const format = options.format ?? 'markdown';
 
   const sourceDoc: SourceDocument = {

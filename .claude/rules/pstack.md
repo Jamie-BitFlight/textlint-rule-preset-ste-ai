@@ -1,0 +1,44 @@
+# pstack in this repository
+
+The pstack skills in `.claude/skills/` and the two pstack agents in `.claude/agents/` use Cursor names. Use the mappings in this file when a pstack skill or agent tells you to do something.
+
+## Tools and agents
+
+| Cursor name | Claude Code equivalent |
+| --- | --- |
+| `Task` | `Agent` |
+| `AskQuestion` | `AskUserQuestion` |
+| `subagent_type: generalPurpose` | `subagent_type: "general-purpose"` |
+| `readonly: true` | `subagent_type: "Explore"`. Tell the agent not to edit files. Run `git status` after it finishes. |
+| `readonly: false` | `subagent_type: "general-purpose"` |
+| `environment: "cloud"` | `isolation: "worktree"`. Name the commit that the agent must check out. |
+| `environment: "local"` | Omit the field. |
+| `run_in_background: true` | Omit the field. Agents run in the background by default. |
+| `resume` | Start a new agent. Put the result of the earlier agent in the brief. |
+| `file_attachments` | Put the paths in the brief. |
+| An instruction to run another pstack skill | Read `.claude/skills/<name>/SKILL.md` and do its steps. |
+
+## Models
+
+The `model` field accepts only `haiku`, `sonnet`, `opus` and `fable`. The `effort` field sets the reasoning level.
+
+- A Cursor model name such as `claude-opus-5-5-high-fast` becomes `model: "opus"` and `effort: "high"`.
+- A `gemini-*` name or another model name that is not a Claude model means that you omit `model`. Tell the user that the role runs on the session model.
+- The two pstack agents name a Cursor model in their `model:` line. Always set `model` and `effort` when you start one of them.
+- Ask the user before you add `fable` to a panel. `AGENTS.md` has this rule.
+
+## Model for each role
+
+This list replaces `~/.cursor/rules/pstack-models.mdc`. Do not read or write that file. To change a role, edit this list.
+
+| Role | Model and effort |
+| --- | --- |
+| feature, refactoring | `opus`, `high` |
+| bug-fix | `opus`, `high` |
+| perf-issue | `opus`, `high` |
+| hillclimb | `opus`, `high` |
+| judgment and prose | `opus`, `high` |
+| arena runners | `opus` with `medium`, and `sonnet` with `high` |
+| arena cross-judge pool | None. No model from a different vendor is available. |
+| swarm workers | `sonnet`, `medium` |
+| interrogate reviewers | `opus` with `medium`, and `sonnet` with `high` |

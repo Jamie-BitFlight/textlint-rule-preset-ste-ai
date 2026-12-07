@@ -243,9 +243,9 @@ function findFences(
     const end = close === null ? masked.length : closeStart + (close?.[0].length ?? 0);
     if (fenceLanguageIsScanned(open[3] ?? '', languages)) {
       // Only the fence lines stay protected, so the info string is never read as prose. The body
-      // is scanned, and a fence nested inside it is still found and protected on its own terms.
+      // is scanned. A fence nested inside it stays fully protected, whatever its language.
       out.push({ start: offset + open.index, end: offset + bodyStart });
-      findFences(masked.slice(bodyStart, closeStart), offset + bodyStart, languages, out);
+      findFences(masked.slice(bodyStart, closeStart), offset + bodyStart, [], out);
       if (closeStart < end) out.push({ start: offset + closeStart, end: offset + end });
     } else {
       out.push({ start: offset + open.index, end: offset + end });

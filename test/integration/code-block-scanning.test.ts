@@ -76,4 +76,22 @@ describe('codeBlocks.scanLanguages', () => {
     expect(hits(false).map((d) => d.fix)).toEqual([undefined]);
     expect(hits(true).map((d) => d.fix !== undefined)).toEqual([true]);
   });
+
+  it('keeps a fence inside a listed fence protected, also when it has a listed language', () => {
+    const text = '````markdown\nUse the valve.\n\n```markdown\nUtilise the valve.\n```\n````\n';
+    const result = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    });
+    expect(result.diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'))).toEqual(
+      [],
+    );
+  });
+
+  it('does not let an admonition opener at the end of a listed fence reach the prose after it', () => {
+    const text = '```markdown\nUse the valve.\n\n[WARNING]\n```\n\nUtilise the valve.\n';
+    const [hit] = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hit?.fix).toBeDefined();
+  });
 });

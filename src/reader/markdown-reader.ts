@@ -461,6 +461,10 @@ function* walkFencedBody(
   const padded = ctx.sourceText.slice(0, offset).replace(/[^\r\n]/g, ' ') + body;
   yield* walkChildren(parse(padded).children, {
     ...ctx,
+    // A fence inside the body stays protected, whatever its language.
+    scanCodeBlockLanguages: [],
+    // An opener at the end of the body must not reach prose after the closing fence.
+    pending: { value: 'none' },
     containerKind: undefined,
     listOrdinal: undefined,
     // The body stays inside the admonition that contains the fence, so the autofix policy for

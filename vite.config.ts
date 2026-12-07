@@ -55,6 +55,8 @@ export default defineConfig({
     trailingComma: 'all',
     semi: true,
     arrowParens: 'always',
+    // One line per paragraph in Markdown. Hard-wrapped prose breaks copy and paste.
+    proseWrap: 'never',
   },
   run: {
     tasks: {

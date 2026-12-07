@@ -157,7 +157,7 @@ autofix gate also passes. The bundled pack marks just six entries safe:
 
 **Known failure modes**
 
-- Word-sense blind. In `terminate the cable`, the word `terminate` is a wiring operation. It is
+- Word-sense blind. In "terminate the cable", the word `terminate` is a wiring operation. It is
   not a synonym for "stop". Enable `adjudicateSense` to route flagged words to the
   `approved-word-sense` evaluator. Or add the term to `allow`.
 - The bundled list is deliberately small. It is not a controlled vocabulary and does not pretend to
@@ -232,8 +232,8 @@ applies when the token is not in the well-known list.
   another naming region in the same document corroborates it. What remains is the case that none
   of those mechanisms reach. It is a command or product name in running prose. Nothing nearby
   corroborates it. Three such findings survive on the corpus:
-  - `FULL` in `Plain VACUUM (without FULL)` (`postgres-vacuum-overview`).
-  - `LLVM` in `Building LLVM` (`llvm-getting-started-build`).
+  - `FULL` in "Plain VACUUM (without FULL)" (`postgres-vacuum-overview`).
+  - `LLVM` in "Building LLVM" (`llvm-getting-started-build`).
   - `ON` in the upper-case CMake assignment `LLVM_INSTALL_UTILS=ON`
     (`llvm-standalone-build-table`). Its key is upper-case. So it does not match the lower-case
     config-fragment pattern.
@@ -398,7 +398,8 @@ characterization. The distinction between the `VERB` and `ADJ` tags reproduces i
   that it "states a configuration state, adjectival rather than a passive action". The reviewer
   also wrote that it "describes the shipped default". `wink-nlp` tags `disabled` as `ADJ` here.
 - `httpd-mod-ssl-directive-config.json`, `"be configured"` (span 997 to 1010). The reviewer wrote
-  `"a stated property/limitation of the directive … not an instruction whose actor matters"`.
+  "a stated property/limitation of the directive". The reviewer also wrote "not an instruction
+  whose actor matters".
   `wink-nlp` tags `configured` as `ADJ` here.
 - `httpd-mod-ssl-overview.json`, `"be configured"` (span 474 to 487). The reviewer wrote that it is
   "a capability statement about the module in descriptive overview prose, not an instruction".
@@ -503,8 +504,6 @@ number as its unit. A version string such as `3.20.5` produced a finding. Its su
 not a number. The unit now may not start with a decimal separator. See the regression tests in
 `test/unit/rules.test.ts`.
 
-<a id="the-proceduraldescriptive-classifier"></a>
-
 ## The procedural or descriptive classifier
 
 Several rules depend on `detectMode()`. It decides whether a passage is an instruction. As of the
@@ -582,8 +581,8 @@ documented override rather than silently accepted:
   are also excluded: `do`, `does` and `did`. And `be`, `being` and `been`. And `get`, `gets` and
   `got`. And `go` and `goes`. The exclusion applies even though `compromise` correctly tags them as bare verbs. It was the one
   regression that corpus validation found against the annotated ground truth. Without the
-  exclusion, the sentence `Select, and have each affected employee use, the types of PPE…` went
-  from a `one-instruction-per-sentence` **candidate** to an immediate `deterministic-violation`.
+  exclusion, one sentence changed class. The sentence starts "Select, and have each affected
+  employee use, the types of". It went from a `one-instruction-per-sentence` **candidate** to an immediate `deterministic-violation`.
   It is in `fixtures/annotations/osha-ppe-requirements.json` and is a confirmed real defect. The
   candidate path is the candidate and adjudication architecture of this project working as
   intended. The immediate violation skipped semantic adjudication. The verdict was right. The

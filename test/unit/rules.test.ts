@@ -837,6 +837,31 @@ describe('an "additional" key that collides with a pack term is reported (#131)'
     expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
   });
 
+  it('`allow` also switches off the project entry of the same spelling', () => {
+    const text = 'Utilise the bracket.\n';
+    const without = runDoc(
+      { rules: { 'unapproved-vocabulary': { additional: { UTILISE: ['deploy'] } } } },
+      text,
+    );
+    // Control: without `allow`, the pack's entry fires and the project entry is the shadowed one.
+    expect(
+      without.diagnostics
+        .filter((d) => d.ruleId === 'unapproved-vocabulary')
+        .map((d) => d.suggestions),
+    ).toEqual([['use']]);
+
+    const withAllow = runDoc(
+      {
+        rules: {
+          'unapproved-vocabulary': { additional: { UTILISE: ['deploy'] }, allow: ['utilise'] },
+        },
+      },
+      text,
+    );
+    // Neither the pack's `use` nor the project's `deploy` is offered: both entries are off.
+    expect(withAllow.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary')).toEqual([]);
+  });
+
   it('stays silent for a key that does not collide with any pack term', () => {
     const result = runDoc(
       { rules: { 'unapproved-vocabulary': { additional: { leverage: ['use'] } } } },

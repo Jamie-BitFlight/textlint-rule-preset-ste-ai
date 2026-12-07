@@ -32,6 +32,10 @@ Before committing new prose to agent instructions, check the draft against this 
 
 Prose-style rules for this repository live in `.claude/skills/ste-ai-prose-style/SKILL.md`.
 
+The pstack skills in `.claude/skills/` are vendored from Cursor's plugins repository. Their per-role model
+choices for this repository live in `.cursor/rules/pstack-models.mdc`. Reinstall or update them with
+`npx skills install`, which reads `skills-lock.json`.
+
 ## A doc that describes runtime behaviour needs an executable pin
 
 A careful sentence is not enough, when a change touches a doc that describes behaviour:

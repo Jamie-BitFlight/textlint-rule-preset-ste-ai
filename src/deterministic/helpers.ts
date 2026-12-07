@@ -441,7 +441,7 @@ export interface ShadowedTerm {
  * An entry is shadowed only when it collides with a pack term **and** disagrees with it
  * (`valuesEqual`). An agreeing entry is redundant, not contradictory, and is kept. The pack's entry
  * wins, which keeps the behaviour that was already in effect. Collision is decided by
- * {@link sameTermSpan}, the real matcher, with {@link codePointLength} as a size-only pre-filter. A
+ * {@link sameTermSpan}, the real matcher, confirming only the hits of a {@link termFoldKey} index. A
  * term whose pattern the engine cannot compile counts as no collision, as in {@link findTerm}.
  *
  * Both inputs must already have the rule's `allow` filter applied: a disabled term claims no span.
@@ -451,26 +451,41 @@ export function splitShadowedAdditional<T, V>(
   additional: readonly (readonly [key: string, value: T])[],
   valuesEqual: (additionalValue: T, packValue: V) => boolean,
 ): { readonly kept: [key: string, value: T][]; readonly shadowed: ShadowedTerm[] } {
-  const byLength = new Map<number, { term: string; value: V }[]>();
+  // Index pack terms by `termFoldKey`, then group each bucket into classes of terms that
+  // `sameTermSpan` treats as one span. An additional key is then confirmed once per class
+  // representative rather than once per pack term, so the cost is not a pack x additional
+  // cross-product of compiled regexes.
+  const buckets = new Map<string, { rep: string; entries: { term: string; value: V }[] }[]>();
   for (const entry of packEntries) {
-    const length = codePointLength(entry.term);
-    const bucket = byLength.get(length);
-    if (bucket === undefined) byLength.set(length, [{ term: entry.term, value: entry.value }]);
-    else bucket.push({ term: entry.term, value: entry.value });
+    const fold = termFoldKey(entry.term);
+    let classes = buckets.get(fold);
+    if (classes === undefined) {
+      classes = [];
+      buckets.set(fold, classes);
+    }
+    let placed = false;
+    for (const cls of classes) {
+      if (spansEqual(cls.rep, entry.term)) {
+        cls.entries.push({ term: entry.term, value: entry.value });
+        placed = true;
+        break;
+      }
+    }
+    // A term the engine cannot compile never equals anything, so it starts a class of its own that
+    // no key can join, as in `findTerm`.
+    if (!placed) {
+      classes.push({ rep: entry.term, entries: [{ term: entry.term, value: entry.value }] });
+    }
   }
   const kept: [key: string, value: T][] = [];
   const shadowed: ShadowedTerm[] = [];
   for (const [key, value] of additional) {
     let hit: string | undefined;
-    for (const candidate of byLength.get(codePointLength(key)) ?? []) {
-      let same = false;
-      try {
-        same = sameTermSpan(candidate.term, key);
-      } catch {
-        same = false;
-      }
-      if (same && !valuesEqual(value, candidate.value)) {
-        hit = candidate.term;
+    for (const cls of buckets.get(termFoldKey(key)) ?? []) {
+      if (!spansEqual(cls.rep, key)) continue;
+      const disagreeing = cls.entries.find((e) => !valuesEqual(value, e.value));
+      if (disagreeing !== undefined) {
+        hit = disagreeing.term;
         break;
       }
     }
@@ -478,6 +493,28 @@ export function splitShadowedAdditional<T, V>(
     else shadowed.push({ additionalKey: key, packTerm: hit });
   }
   return { kept, shadowed };
+}
+
+/** {@link sameTermSpan}, with a term the engine cannot compile counting as no match. */
+function spansEqual(a: string, b: string): boolean {
+  try {
+    return sameTermSpan(a, b);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * A hash key that every {@link sameTermSpan}-equal pair shares, so it can index terms. It is a
+ * necessary condition only: equal keys are candidates, and {@link sameTermSpan} still decides.
+ *
+ * Whitespace is trimmed and collapsed as `escapeForMatching` does. Case goes
+ * lower-upper-lower: `/iu` uses simple case folding, which `toLowerCase()` alone misses (`s` and
+ * the long s `ſ`, `ß` and capital sharp s `ẞ`). Checked exhaustively over every code point pair
+ * with a case mapping: every pair the `/iu` matcher equates shares this key.
+ */
+function termFoldKey(term: string): string {
+  return term.trim().replace(/\s+/g, ' ').toLowerCase().toUpperCase().toLowerCase();
 }
 
 /**

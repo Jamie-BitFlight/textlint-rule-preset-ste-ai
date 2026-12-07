@@ -8,6 +8,7 @@ import {
   findCaseConflicts,
   findTerm,
   reportUncheckedGroup,
+  splitShadowedAdditional,
   type IssueReporter,
 } from '../../src/deterministic/helpers.js';
 import { provisionalRulePack } from '../../src/rule-pack/provisional-pack.js';
@@ -841,6 +842,69 @@ describe('an "additional" key that collides with a pack term is reported (#131)'
       'Leverage the bracket.\n',
     );
     expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
+  });
+});
+
+const equal = (a: string, b: string) => a === b;
+
+describe('splitShadowedAdditional', () => {
+  it('matches through whitespace runs, trimming and full Unicode case folding', () => {
+    const pack = [
+      { term: 'foo bar', value: 'p' },
+      { term: 's', value: 'p' },
+      { term: '\u00df', value: 'p' },
+      { term: 'kelvin k', value: 'p' },
+    ];
+    const additional: [string, string][] = [
+      ['  FOO \t bar ', 'a'],
+      ['\u017f', 'a'],
+      ['\u1e9e', 'a'],
+      ['kelvin \u212a', 'a'],
+      ['unrelated', 'a'],
+    ];
+    const { kept, shadowed } = splitShadowedAdditional(pack, additional, equal);
+    expect(shadowed.map((s) => s.additionalKey)).toEqual([
+      '  FOO \t bar ',
+      '\u017f',
+      '\u1e9e',
+      'kelvin \u212a',
+    ]);
+    expect(kept).toEqual([['unrelated', 'a']]);
+  });
+
+  it('keeps an agreeing entry and reports the first disagreeing pack term', () => {
+    const pack = [
+      { term: 'Dup', value: 'same' },
+      { term: 'dup', value: 'other' },
+    ];
+    expect(splitShadowedAdditional(pack, [['DUP', 'same']], equal).shadowed).toEqual([
+      { additionalKey: 'DUP', packTerm: 'dup' },
+    ]);
+    expect(
+      splitShadowedAdditional([{ term: 'Dup', value: 'same' }], [['DUP', 'same']], equal).kept,
+    ).toEqual([['DUP', 'same']]);
+  });
+
+  it('bounds total cost for a large same-length pack and many additional keys', () => {
+    // 10,000 pack terms of one length against 1,000 additional keys used to compile one regex per
+    // pair (about 4.7 s). An untrusted pack can supply `additional`.
+    const pack = Array.from({ length: 10_000 }, (_, i) => ({
+      term: `term${String(i).padStart(5, '0')}`,
+      value: 'p',
+    }));
+    const additional: [string, string][] = Array.from({ length: 1_000 }, (_, i) => [
+      `other${String(i).padStart(4, '0')}`,
+      'a',
+    ]);
+    additional.push(['TERM00042', 'a'], ['Term00042', 'a']);
+
+    const started = Date.now();
+    const { kept, shadowed } = splitShadowedAdditional(pack, additional, equal);
+    const elapsedMs = Date.now() - started;
+
+    expect(elapsedMs).toBeLessThan(1_500);
+    expect(kept).toHaveLength(1_000);
+    expect(shadowed.map((s) => s.packTerm)).toEqual(['term00042', 'term00042']);
   });
 });
 

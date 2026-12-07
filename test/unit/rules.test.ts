@@ -1248,9 +1248,13 @@ describe('number-unit-format', () => {
   // With a decimal end the range and the quantity are one protected region (`5-10.5mm`), so the
   // leading-dash exclusion used to hide the missing space. The unit after the range is checked.
   it.each([
-    ['a hyphen range with a decimal end', 'The range is 5-10.5mm wide here.\n', ['10.5 mm']],
-    ['an en dash range with a decimal end', 'The range is 5\u201310.5mm wide here.\n', ['10.5 mm']],
-    ['a range with two decimal ends', 'The range is 5.5-10.5mm wide here.\n', ['10.5 mm']],
+    ['a hyphen range with a decimal end', 'The range is 5-10.5mm wide here.\n', ['5-10.5 mm']],
+    [
+      'an en dash range with a decimal end',
+      'The range is 5\u201310.5mm wide here.\n',
+      ['5\u201310.5 mm'],
+    ],
+    ['a range with two decimal ends', 'The range is 5.5-10.5mm wide here.\n', ['5.5-10.5 mm']],
     ['a negative quantity', 'The offset is -5mm here.\n', ['-5 mm']],
   ])('flags a missing space after %s', (_label, text, suggestions) => {
     const found = run(text).forRule(id);

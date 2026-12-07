@@ -415,7 +415,10 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
         // are skipped, so the unit after the range is checked against the second number, as it is
         // for `5-10mm`.
         const rangeLead = /^[+±-]?\d+(?:[.,]\d+)?\s?[\u2013\u2014-]\s?(?=\d)/.exec(raw);
-        const body = rangeLead === null ? raw : raw.slice(rangeLead[0].length);
+        // The diagnostic spans the whole region, and a suggestion replaces that whole range, so
+        // the skipped lead is carried back into the message and the suggestion.
+        const lead = rangeLead === null ? '' : rangeLead[0];
+        const body = raw.slice(lead.length);
         const m = /^([+±-]?\d+(?:[.,]\d+)?)(\s*)([^\s\d.,\-\u2013\u2014].*)$/.exec(body);
         const unit = m?.[3];
         const gap = m?.[2];
@@ -432,10 +435,10 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
             diagnostics.push(
               buildDiagnostic(numberUnitMeta, policy, {
                 category: 'deterministic-violation',
-                message: `Put a space between the number and the unit: "${quantity} ${unit}".`,
+                message: `Put a space between the number and the unit: "${lead}${quantity} ${unit}".`,
                 range: region.range,
                 evidence: raw,
-                suggestions: [`${quantity} ${unit}`],
+                suggestions: [`${lead}${quantity} ${unit}`],
                 meta: { quantity: raw, expectedSpacing: 'required' },
               }),
             );
@@ -444,10 +447,10 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
             diagnostics.push(
               buildDiagnostic(numberUnitMeta, policy, {
                 category: 'deterministic-violation',
-                message: `Remove the space between the number and the unit: "${quantity}${unit}".`,
+                message: `Remove the space between the number and the unit: "${lead}${quantity}${unit}".`,
                 range: region.range,
                 evidence: raw,
-                suggestions: [`${quantity}${unit}`],
+                suggestions: [`${lead}${quantity}${unit}`],
                 meta: { quantity: raw, expectedSpacing: 'forbidden' },
               }),
             );

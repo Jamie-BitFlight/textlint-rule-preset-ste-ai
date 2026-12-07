@@ -30,7 +30,7 @@ Each pass pairs a deterministic scanner (the grep-able slice) with a prompt for 
 model (LLM). The prompt is the judgement slice. Scanners support `--json`, `--strict` (exit 1),
 stdin, and an inline `copy-ignore` suppression marker.
 
-Its structural pass is grounded in a cited result. The StoryScope study classified 61608
+Its structural pass is grounded in a cited result. The StoryScope study classified 61,608
 stories using discourse features only. Every style feature was withheld. The result was 93.2% F1.
 A professional span-level surface rewriter dropped detection by just 1.6 points. The argument of
 the repo follows from that. Surface tells are a decaying target. Structural tells are not.
@@ -39,7 +39,7 @@ The rule groups, verbatim from the source:
 
 - **Surface** rules:
   - `copy-em-dash`.
-  - `copy-antithesis`, for the pattern `it's not just X, it's Y`.
+  - `copy-antithesis`, for the pattern "it's not just X, it's Y".
   - `hype-copy`, a list of 17 marketing-cliché patterns.
   - `copy-servile`, for the phrases "Great question" and "In conclusion".
 - **Structural** rules:
@@ -181,72 +181,76 @@ Install the package before you start.
 const label = 'Setup — step one';
 run(label);
 ```
-````
 
 The value is `a — b` in the table.
-
 ````
 
-`copy_scan.py` reports an em-dash violation on the `const label` line — inside a fenced
+`copy_scan.py` reports an em-dash violation on the `const label` line. That line is inside a fenced
 JavaScript block, in a string literal. Its guard is a prefix test for comment markers
-(`^\s*(\*|//|/\*|<!--|#|>|\||```)`), which a line beginning `const` does not match. The
-inline-code case on the last line is correctly suppressed, by a separate pattern; the fenced
-block is not.
+(`^\s*(\*|//|/\*|<!--|#|>|\||```)`). A line beginning `const` does not match it. The inline-code
+case on the last line is correctly suppressed. A separate pattern does that. The fenced block is
+not suppressed.
 
-This is the entire class of defect that this repository's protected-region machinery exists
-to eliminate, and it is the argument for porting a taxonomy onto this engine rather than
-adopting their tool: 30 detection passes over progressively masked text, exact offset
-preservation, and a content-versus-structural distinction, all of which a new rule inherits
-for free.
+This is the entire class of defect that the protected-region machinery of this repository exists
+to eliminate. It is the argument for porting a taxonomy onto this engine rather than adopting
+their tool. The engine has 30 detection passes over progressively masked text. It has exact offset
+preservation. It has a content-versus-structural distinction. A new rule inherits all of these for
+free.
 
 The second thing not to copy is the unstructured judgement layer. Their audits are prose
-instructions to a model with no schema, no confidence, no calibrated threshold, and no
-ground truth — so a verdict cannot be validated, measured, or refused. Our broker rejects
-malformed, contradictory or out-of-range output, records model and prompt version, and
-separates model-reported confidence from operator-owned thresholds. Any taxonomy we import
-should route through that, not around it.
+instructions to a model. The instructions have no schema, no confidence and no calibrated
+threshold. They have no ground truth. So a verdict cannot be validated, measured or refused. Our
+broker rejects malformed, contradictory or out-of-range output. It records the model and the
+prompt version. It separates model-reported confidence from operator-owned thresholds. Any taxonomy
+we import should route through that, not around it.
 
 ---
 
 ## 5. Proposed sequence
 
 **Out of scope here:** replacing the regex-based protected-region and structure scanner with a
-real document parser is tracked separately in
-[issue #25](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/25), not sequenced in the
-list below. It carries different constraints — a possible new dependency for the deliberately thin
-`core` module, an offset-contract obligation to re-verify, and measured evidence
+real document parser. [Issue #25](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/25)
+tracks it separately. It is not sequenced in the list below. It carries different constraints. One
+is a possible new dependency for the deliberately thin `core` module. One is an offset-contract
+obligation to re-verify. One is measured evidence
 ([issue #11](https://github.com/Jamie-BitFlight/textlint-ASD-ai/issues/11)) about what the current
-scanner already gets wrong — so it is tracked on its own rather than competing for priority with
-steps 1–7, which take today's document-analysis layer as given.
+scanner already gets wrong. So it is tracked on its own. It does not compete for priority with
+steps 1 to 7. Those steps take the current document-analysis layer as given.
 
 Ordered so each step is independently useful and none depends on resolving the licence
 question.
 
-1. **Inline suppression in the core.** _Implemented._ Three `ste-ai-ignore-*` HTML-comment
-   directives, honoured in both `markdown` and `text` documents, with a required reason, a
-   refusal inside safety admonitions, and every withheld finding recorded in
-   `AnalysisResult.suppressions` rather than discarded. See [suppression.md](suppression.md).
-2. **Block position in `RuleInput`.** Small, enables position-sensitive rules of any kind.
-3. **The `observation` diagnostic category, plus the first document metrics** — sentence and
-   paragraph length distribution, and reading-level-adjacent counts. Directly useful for
-   STE: distribution drift is a controlled-language question we cannot currently express.
-4. **Measured precision into `RuleMetadata`**, sourced from the candidate adjudication
-   records so the numbers regenerate rather than rot.
-5. **Per-category thresholds in the CLI exit-code contract.**
-6. **Genre as a pack-declared applicability axis.**
-7. **`CorpusProfile`** — the cross-document input. Largest change; do it last, and only once
-   there are document metrics worth comparing.
+1. **Inline suppression in the core** is implemented.
+2. **Block position in `RuleInput`** is small and enables position-sensitive rules of any kind.
+3. **The `observation` diagnostic category** comes with the first document metrics.
+4. **Measured precision goes into `RuleMetadata`**, sourced from the candidate adjudication records
+   so the numbers regenerate rather than rot.
+5. **Per-category thresholds** go in the CLI exit-code contract.
+6. **Genre** becomes a pack-declared applicability axis.
+7. **`CorpusProfile`** is the cross-document input.
 
-A humanizing pack is deliberately absent from this list. Steps 1–6 are what such a pack
-would need to exist at all, and step 3 is what makes it more than a regex list. The
-licensing question should be settled before any of that taxonomy is written down here.
+Step 1 has three `ste-ai-ignore-*` HTML-comment directives. They are honoured in both `markdown`
+and `text` documents. They need a reason. They refuse to act inside safety admonitions. Every
+withheld finding is recorded in `AnalysisResult.suppressions` rather than discarded. See
+[suppression.md](suppression.md).
+
+Step 3 includes the first document metrics. These are the distribution of sentence and paragraph
+length, and reading-level-adjacent counts. They are directly useful for STE. Distribution drift is
+a controlled-language question that we cannot currently express.
+
+Step 7 is the largest change. Do it last. Do it only once there are document metrics worth
+comparing.
+
+A humanizing pack is deliberately absent from this list. Steps 1 to 6 are what such a pack would
+need to exist at all. Step 3 is what makes it more than a regex list. The licensing question should
+be settled before any of that taxonomy is written down here.
 
 ---
 
 ## Attribution
 
-humanizer-stack is MIT for its own work, with portions under CC BY-SA 4.0 (Wikipedia
-WikiProject AI Cleanup) and MIT (`@blader/humanizer`, `jcarterjohnson/vibecoded-design-tells`).
-No code or word list from it has been copied into this repository. The StoryScope figures
-quoted above are as stated in its README; they have not been independently verified here.
-````
+humanizer-stack is MIT for its own work. Portions are under CC BY-SA 4.0 (Wikipedia WikiProject AI
+Cleanup). Other portions are under MIT (`@blader/humanizer`,
+`jcarterjohnson/vibecoded-design-tells`). No code or word list from it has been copied into this
+repository. The StoryScope figures quoted above are as stated in its README. They have not been
+independently verified here.

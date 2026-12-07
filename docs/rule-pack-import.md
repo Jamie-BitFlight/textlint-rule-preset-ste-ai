@@ -9,7 +9,7 @@ Every behaviour this page describes has a passing assertion in [`test/integratio
 - the trust gate.
 - the status split between deterministic and candidate rules.
 - `limits`, `contractions`, and `approvedTechnicalTerms`.
-- per-rule `severity`, `enabled`, and `options` — each a default the user's own configuration outranks.
+- per-rule `severity`, `enabled`, and `options` — each a default the user's own per-rule configuration outranks.
 - relative-path resolution against `baseDir`.
 - pack validation.
 - the autofix gate's refusal of a pack-declared-safe fix.
@@ -66,7 +66,7 @@ A pack changes only what the schema exposes. Do not edit the table below by hand
 | `rules[].enabled` | Whether the rule runs at all. |
 | `rules[].options` | Default options, below anything the user configures. |
 | `rules[].ruleId` | Which registered rule the entry applies to. |
-| `rules[].severity` | Default severity, below anything the user configures. |
+| `rules[].severity` | Default severity, below a per-rule severity the user configures. |
 | `rules[].sourceRef` | The citation a deterministic diagnostic reports. |
 | `rules[].status` | The authority a deterministic diagnostic reports. |
 

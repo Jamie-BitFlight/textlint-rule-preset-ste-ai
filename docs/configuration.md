@@ -39,19 +39,38 @@ Or select and tune individual rules. Per-rule options are **nested under the pre
 
 ### Severity
 
-Each diagnostic carries the severity of its category (see [diagnostic-policy.md](diagnostic-policy.md)). The adapter maps that severity onto textlint's own severity levels. As a result, `error`, `warning`, and `info` findings are distinguishable in textlint output and to `--max-warnings`.
+Each diagnostic carries one severity. The adapter maps it onto textlint's own severity levels. As a result, `error`, `warning`, and `info` findings are distinguishable in textlint output and to `--max-warnings`.
 
-A per-rule `severity` overrides the category default for that rule:
+A diagnostic that a rule emits directly takes its severity from the first source below that has a value. The list runs from highest to lowest precedence.
+
+1. The per-rule `severity` in the user's own configuration.
+2. The per-rule `severity` in a [rule pack](rule-pack-import.md).
+3. The user's `diagnostics.severity` entry for the diagnostic's category, when the user set one.
+4. The rule's `defaultSeverity`, for a `deterministic-violation` finding only.
+5. The built-in default of the category, listed in [diagnostic-policy.md](diagnostic-policy.md).
+
+The `defaultSeverity` that `ste-ai rules --json` lists for a rule is therefore its runtime severity. That holds when nothing above it is set. A `review-required` finding never takes it. That finding records a case the tool could not decide, so it takes the category severity.
+
+A per-rule `severity` overrides every other source for that rule:
 
 ```json
 { "rules": { "preset-ste-ai": { "preferred-terminology": { "severity": "warning" } } } }
 ```
 
-To move a whole category, set it in the shared configuration file instead:
+To move a whole category, set it in the shared configuration file instead. A value set there outranks each rule's own `defaultSeverity`. This includes a value that repeats the built-in default:
 
 ```json
 { "diagnostics": { "severity": { "review-required": "warning" } } }
 ```
+
+Two kinds of finding do not follow this order. They read the category severity only, so neither a per-rule `severity` nor a rule pack's `severity` changes them:
+
+- A `review-required` finding for a candidate that no semantic evaluator decided. This is what a candidate rule such as `passive-voice-candidate` reports when semantic analysis is off.
+- A finding that semantic analysis produces. This covers `probable-semantic-violation`, `suppressed-low-confidence`, and the `review-required` findings for passages the evaluator could not decide.
+
+To move one of these, set the category in `diagnostics.severity`, as in the example above.
+
+`test/integration/severity-precedence.test.ts` pins this order, and it compares the `ste-ai rules --json` catalog with real diagnostics.
 
 ## Shared configuration file
 

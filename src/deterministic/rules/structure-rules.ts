@@ -22,7 +22,7 @@ const listMeta: RuleMetadata = {
   sourceRef: 'provisional:docs/provisional-rules.md#list-instruction-structure',
   kind: 'deterministic',
   appliesTo: ['procedural', 'descriptive'],
-  defaultSeverity: 'warning',
+  defaultSeverity: 'error',
   fixable: false,
   inspectsProtectedRegions: false,
   description:

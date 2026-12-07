@@ -77,7 +77,7 @@ Every integration above relies on the same [documented exit codes](configuration
 - `2` — a usage error
 - `3` — an infrastructure-level run notice
 
-A hook that drops `--fail-on-review` still blocks on `1`. It then blocks only for `error`-severity findings. See [`docs/diagnostic-policy.md`](diagnostic-policy.md) for what separates the two.
+A hook that drops `--fail-on-review` still blocks on `1`. It then blocks only for `error`-severity findings. See [`docs/diagnostic-policy.md`](diagnostic-policy.md) for what separates the two. A rule whose `defaultSeverity` is `warning` does not block a commit unless the configuration raises it. See [`docs/configuration.md`](configuration.md#severity) for the order of precedence.
 
 ## Troubleshooting
 

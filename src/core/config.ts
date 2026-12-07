@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { DiagnosticCategory, Severity } from './types.js';
 
 export const severitySchema = z.enum(['info', 'warning', 'error']);
 
@@ -22,13 +23,19 @@ export const diagnosticPolicySchema = z.strictObject({
    * reported as `review-required`. Deterministic violations are unaffected.
    */
   reportReviewRequired: z.boolean().default(true),
+  /**
+   * Per-category severity the user chose. A category left out is *unset*, not filled with its
+   * built-in default: an unset `deterministic-violation` lets each rule's own
+   * `RuleMetadata.defaultSeverity` apply, while a value the user wrote always wins over it. Read
+   * the effective value through {@link categorySeverity}, never straight off this object.
+   */
   severity: z
     .strictObject({
-      'deterministic-violation': severitySchema.default('error'),
-      'probable-semantic-violation': severitySchema.default('warning'),
-      'review-required': severitySchema.default('info'),
-      'suppressed-low-confidence': severitySchema.default('info'),
-      'infrastructure-failure': severitySchema.default('warning'),
+      'deterministic-violation': severitySchema.optional(),
+      'probable-semantic-violation': severitySchema.optional(),
+      'review-required': severitySchema.optional(),
+      'suppressed-low-confidence': severitySchema.optional(),
+      'infrastructure-failure': severitySchema.optional(),
     })
     .prefault({}),
   /** Report suppressed low-confidence verdicts. Off by default: they are noise for most runs. */
@@ -47,6 +54,24 @@ export const diagnosticPolicySchema = z.strictObject({
 });
 
 export type DiagnosticPolicy = z.output<typeof diagnosticPolicySchema>;
+
+/** The built-in severity of each category, used when the user set none. */
+export const CATEGORY_DEFAULT_SEVERITY: Readonly<Record<DiagnosticCategory, Severity>> = {
+  'deterministic-violation': 'error',
+  'probable-semantic-violation': 'warning',
+  'review-required': 'info',
+  'suppressed-low-confidence': 'info',
+  'infrastructure-failure': 'warning',
+};
+
+/**
+ * The severity of a category: the user's `diagnostics.severity` entry, else the built-in default.
+ *
+ * Rule diagnostics add one step in between, see `buildDiagnostic` in `./rule.ts`.
+ */
+export function categorySeverity(policy: DiagnosticPolicy, category: DiagnosticCategory): Severity {
+  return policy.severity[category] ?? CATEGORY_DEFAULT_SEVERITY[category];
+}
 
 export const autofixPolicySchema = z.strictObject({
   enabled: z.boolean().default(true),

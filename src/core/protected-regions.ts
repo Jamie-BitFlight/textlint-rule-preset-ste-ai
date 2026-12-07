@@ -217,18 +217,28 @@ export function fenceLanguageIsScanned(infoString: string, languages: readonly s
   return languages.some((entry) => entry === '*' || entry.toLowerCase() === language);
 }
 
-/** Where a blockquote of `depth` levels that contains `from` ends: the start of its first line that has fewer `>` markers. */
-function quotedRegionEnd(text: string, from: number, depth: number): number {
-  if (depth === 0) return text.length;
-  const prefix = new RegExp(`^(?:[ \\t]{0,3}>[ \\t]?){${depth}}`);
+/**
+ * Find where a fence ends, in one walk over the lines after its opening line. The fence ends at its
+ * closing line. Inside a blockquote, it also ends at the first line with fewer `>` markers, which
+ * ends the blockquote.
+ */
+function findFenceEnd(
+  text: string,
+  from: number,
+  depth: number,
+  closeLine: RegExp,
+): { readonly closeStart: number; readonly end: number } {
+  const quoted = new RegExp(`^(?:[ \\t]{0,3}>[ \\t]?){${depth}}`);
   let lineStart = from;
   while (lineStart < text.length) {
     const newline = text.indexOf('\n', lineStart);
     const lineEnd = newline < 0 ? text.length : newline;
-    if (!prefix.test(text.slice(lineStart, lineEnd))) return lineStart;
+    const line = text.slice(lineStart, lineEnd);
+    if (depth > 0 && !quoted.test(line)) return { closeStart: lineStart, end: lineStart };
+    if (closeLine.test(line)) return { closeStart: lineStart, end: lineEnd };
     lineStart = lineEnd + 1;
   }
-  return text.length;
+  return { closeStart: text.length, end: text.length };
 }
 
 function findFences(
@@ -249,17 +259,10 @@ function findFences(
     const bodyStart = open.index + open[0].length;
     // The closing fence must have the same number of `>` markers as the opening fence.
     const depth = (open[1] ?? '').split('>').length - 1;
-    const closeRe = new RegExp(
+    const closeLine = new RegExp(
       `^(?:[ \\t]{0,3}>[ \\t]?){${depth}}[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
-      'm',
     );
-    // A fence inside a blockquote ends where the blockquote ends: at the first line without the
-    // same number of `>` markers.
-    const regionEnd = quotedRegionEnd(masked, bodyStart, depth);
-    const rest = masked.slice(bodyStart, regionEnd);
-    const close = closeRe.exec(rest);
-    const closeStart = close === null ? regionEnd : bodyStart + close.index;
-    const end = close === null ? regionEnd : closeStart + (close?.[0].length ?? 0);
+    const { closeStart, end } = findFenceEnd(masked, bodyStart, depth, closeLine);
     if (fenceLanguageIsScanned(open[3] ?? '', languages)) {
       // Only the fence lines stay protected, so the info string is never read as prose. The body
       // is scanned. A fence nested inside it stays fully protected, whatever its language.

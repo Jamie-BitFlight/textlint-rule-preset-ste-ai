@@ -73,9 +73,9 @@ used and its authority is capped at `supplementary`.
 
 The human-readable output still ends with `Provisional rules only; no conformance claim.` in every
 run, including the trusted one. That line is unconditional today. See
-[`docs/DISCLAIMER.md`](../../docs/DISCLAIMER.md) and
-`docs/design/64-layered-rule-packs/02-authority-trust.md`, which record why it under-claims on
-purpose. Read the `--json` output when you need the authority the linter actually acted on.
+[`docs/DISCLAIMER.md`](../../docs/DISCLAIMER.md) and section B of
+[`docs/design/64-layered-rule-packs/00-decisions.md`](../../docs/design/64-layered-rule-packs/00-decisions.md).
+They record why it under-claims on purpose. Read the `--json` output when you need the authority the linter actually acted on.
 
 ## What to copy
 

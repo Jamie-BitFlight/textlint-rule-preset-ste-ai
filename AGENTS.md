@@ -32,9 +32,7 @@ Before committing new prose to agent instructions, check the draft against this 
 
 Prose-style rules for this repository live in `.claude/skills/ste-ai-prose-style/SKILL.md`.
 
-The pstack skills in `.claude/skills/` are vendored from Cursor's plugins repository. Their per-role model
-choices for this repository live in `.cursor/rules/pstack-models.mdc`. Reinstall or update them with
-`npx skills install`, which reads `skills-lock.json`.
+The pstack skills in `.claude/skills/` are installed from Cursor's plugins repository with `npx skills`. Run `npx skills install` to restore them from `skills-lock.json`. Where a pstack skill reads or writes `~/.cursor/rules/pstack-models.mdc`, use `.cursor/rules/pstack-models.mdc` in this repository instead. The file in the home directory applies only when the repository file is missing.
 
 ## A doc that describes runtime behaviour needs an executable pin
 

@@ -451,41 +451,33 @@ export function splitShadowedAdditional<T, V>(
   additional: readonly (readonly [key: string, value: T])[],
   valuesEqual: (additionalValue: T, packValue: V) => boolean,
 ): { readonly kept: [key: string, value: T][]; readonly shadowed: ShadowedTerm[] } {
-  // Index pack terms by `termFoldKey`, then group each bucket into classes of terms that
-  // `sameTermSpan` treats as one span. An additional key is then confirmed once per class
-  // representative rather than once per pack term, so the cost is not a pack x additional
-  // cross-product of compiled regexes.
-  const buckets = new Map<string, { rep: string; entries: { term: string; value: V }[] }[]>();
+  // Nothing to check: do no work on the pack at all.
+  if (additional.length === 0) return { kept: [], shadowed: [] };
+  // Index pack terms by `termFoldKey`. The key is only a necessary condition, and it can merge
+  // spellings `/iu` keeps apart (`ß` and `ss`), so a bucket can hold many terms that are not one
+  // span. Each additional key is therefore compared with each member of its own bucket directly:
+  // the cost is bounded by additional keys x bucket size, never bucket size squared.
+  const buckets = new Map<string, { term: string; value: V }[]>();
   for (const entry of packEntries) {
     const fold = termFoldKey(entry.term);
-    let classes = buckets.get(fold);
-    if (classes === undefined) {
-      classes = [];
-      buckets.set(fold, classes);
-    }
-    let placed = false;
-    for (const cls of classes) {
-      if (spansEqual(cls.rep, entry.term)) {
-        cls.entries.push({ term: entry.term, value: entry.value });
-        placed = true;
-        break;
-      }
-    }
-    // A term the engine cannot compile never equals anything, so it starts a class of its own that
-    // no key can join, as in `findTerm`.
-    if (!placed) {
-      classes.push({ rep: entry.term, entries: [{ term: entry.term, value: entry.value }] });
-    }
+    const bucket = buckets.get(fold);
+    if (bucket === undefined) buckets.set(fold, [{ term: entry.term, value: entry.value }]);
+    else bucket.push({ term: entry.term, value: entry.value });
   }
+  // A global budget on confirmations, as in `findCaseConflicts`. An adversarial pack can make one
+  // bucket large and `additional` can be large too. Past the budget a key is kept unconfirmed: the
+  // pack's entry still wins at match time, as it did before this check existed, only the warning
+  // is lost.
+  let budget = MAX_SHADOW_CONFIRMATIONS;
   const kept: [key: string, value: T][] = [];
   const shadowed: ShadowedTerm[] = [];
   for (const [key, value] of additional) {
     let hit: string | undefined;
-    for (const cls of buckets.get(termFoldKey(key)) ?? []) {
-      if (!spansEqual(cls.rep, key)) continue;
-      const disagreeing = cls.entries.find((e) => !valuesEqual(value, e.value));
-      if (disagreeing !== undefined) {
-        hit = disagreeing.term;
+    for (const candidate of buckets.get(termFoldKey(key)) ?? []) {
+      if (budget <= 0) break;
+      budget -= 1;
+      if (spansEqual(candidate.term, key) && !valuesEqual(value, candidate.value)) {
+        hit = candidate.term;
         break;
       }
     }
@@ -494,6 +486,9 @@ export function splitShadowedAdditional<T, V>(
   }
   return { kept, shadowed };
 }
+
+/** Most `sameTermSpan` confirmations {@link splitShadowedAdditional} will make in one call. */
+const MAX_SHADOW_CONFIRMATIONS = 200_000;
 
 /** {@link sameTermSpan}, with a term the engine cannot compile counting as no match. */
 function spansEqual(a: string, b: string): boolean {

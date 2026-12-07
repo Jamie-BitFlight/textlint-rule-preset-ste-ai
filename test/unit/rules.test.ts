@@ -930,6 +930,36 @@ describe('splitShadowedAdditional', () => {
     ).toEqual([['DUP', 'same']]);
   });
 
+  // `ß` and `ss` share a fold key but `/iu` keeps them apart, so 13 positions of either give 8,192
+  // distinct terms in one bucket. Grouping that bucket pairwise cost about 33.5M regex builds.
+  const foldBlowup = Array.from({ length: 8_192 }, (_, n) => ({
+    term: Array.from({ length: 13 }, (_unused, bit) => (n & (1 << bit) ? '\u00df' : 'ss')).join(''),
+    value: 'p',
+  }));
+
+  it('does no pack work when `additional` is empty, even for a one-bucket pack', () => {
+    const started = Date.now();
+    const result = splitShadowedAdditional(foldBlowup, [], equal);
+    expect(Date.now() - started).toBeLessThan(500);
+    expect(result).toEqual({ kept: [], shadowed: [] });
+  });
+
+  it('bounds the cost of a one-bucket pack when a key hits it', () => {
+    const started = Date.now();
+    const result = splitShadowedAdditional(
+      foldBlowup,
+      [
+        ['S'.repeat(26), 'a'],
+        ['s'.repeat(25), 'a'],
+      ],
+      equal,
+    );
+    expect(Date.now() - started).toBeLessThan(2_000);
+    // 26 upper-case S matches the pack term of 13 x `ss`; 25 letters match no term.
+    expect(result.shadowed.map((s) => s.additionalKey)).toEqual(['S'.repeat(26)]);
+    expect(result.kept).toHaveLength(1);
+  });
+
   it('bounds total cost for a large same-length pack and many additional keys', () => {
     // 10,000 pack terms of one length against 1,000 additional keys used to compile one regex per
     // pair (about 4.7 s). An untrusted pack can supply `additional`.

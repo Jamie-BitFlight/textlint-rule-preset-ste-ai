@@ -764,6 +764,14 @@
       "ste-ai/sentence-length-procedural\n[deterministic-violation][provisional] Procedural sentence has an estimated Flesch-Kincaid grade level of 9.1 (29 words); the configured limit is grade 7. Split it into shorter, simpler sentences.\n_Mitigation:_ merge must key `rules` by\n# Layered rule packs — migration, impact and verification > ## Silent-meaning-change risks\n1": 1
     }
   },
+  "docs/extension-roadmap.md": {
+    "total": 3,
+    "findings": {
+      "ste-ai/no-contractions\n[deterministic-violation][provisional] Do not use the contraction \"it's\". Write \"it is\". Ambiguous: \"it is\" or \"it has\".\n- `copy-antithesis`, for the pattern \"it's not just X, it's Y\".\n# Extension roadmap > ## 1. What humanizer-stack actually is\n1": 1,
+      "ste-ai/no-contractions\n[deterministic-violation][provisional] Do not use the contraction \"it's\". Write \"it is\". Ambiguous: \"it is\" or \"it has\".\nsis`, for the pattern \"it's not just X, it's Y\".\n# Extension roadmap > ## 1. What humanizer-stack actually is\n1": 1,
+      "ste-ai/number-unit-format\n[deterministic-violation][provisional] A comma as a decimal separator is ambiguous in documentation read across locales. Use a full stop.\nThe StoryScope study classified 61,608 stories using discourse features\n# Extension roadmap > ## 1. What humanizer-stack actually is\n1": 1
+    }
+  },
   "docs/implementation-report.md": {
     "total": 122,
     "findings": {
@@ -889,6 +897,14 @@
       "ste-ai/sentence-length-procedural\n[deterministic-violation][provisional] Procedural sentence has an estimated Flesch-Kincaid grade level of 24.0 (35 words); the configured limit is grade 7. Split it into shorter, simpler sentences.\nTest suite composition: 15 files — unit\n# Implementation report > ## Verification\n1": 1,
       "ste-ai/sentence-length-procedural\n[deterministic-violation][provisional] Procedural sentence has an estimated Flesch-Kincaid grade level of 27.5 (56 words); the configured limit is grade 7. Split it into shorter, simpler sentences.\n**Cut the remaining abbreviation and qua\n# Implementation report > ## Next highest-value work\n1": 1,
       "ste-ai/unapproved-vocabulary\n[deterministic-violation][provisional] \"Obtain\" is not approved general vocabulary. Use \"get\".\n**Obtain a licensed rule pack and exercise\n# Implementation report > ## Next highest-value work\n1": 1
+    }
+  },
+  "docs/provisional-rules.md": {
+    "total": 3,
+    "findings": {
+      "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"FULL\" is used before it is introduced. Write the full term followed by \"(FULL)\" at the first use.\ns: - `FULL` in \"Plain VACUUM (without FULL)\" (`postgres-vacuum-overview`).\n# Provisional rules > ## Deciding rules > ### abbreviation-introduction\n1": 1,
+      "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] A slash between words is ambiguous. Write \"or\", \"and\", or two sentences.\nThe reviewer wrote \"a stated property/limitation of the directive\".\n# Provisional rules > ## Candidate-only rules > ### passive-voice-candidate\n1": 1,
+      "ste-ai/unapproved-vocabulary\n[deterministic-violation][provisional] \"terminate\" is not approved general vocabulary. Use \"stop\" or \"end\".\nIn \"terminate the cable\", the word `terminat\n# Provisional rules > ## Deciding rules > ### unapproved-vocabulary\n1": 1
     }
   },
   "fixtures/LICENSES.md": {

@@ -111,18 +111,10 @@ most genuine sentences relative to a raw-text baseline.
   sentence structure is not the cause. This is a real regression relative to the much smaller
   false-positive surface of the old rule. It is not hypothetical. It is the main reason this change
   is not an unqualified improvement.
-- **Rewriting for word count does not reliably satisfy this rule.** The reverse also holds. Several
-  `compliant/` fixture counterparts of this project were written to bring a sentence under the old
-  word limit. They typically split a long sentence into two. This was measured against those same
-  counterparts. Splitting does not reliably lower the Flesch-Kincaid grade of the resulting
-  sentences. Legalistic or jargon-dense source prose can produce split sentences. Their _individual_
+- **Rewriting for word count does not reliably satisfy this rule.** The reverse also holds. Splitting a long sentence into two does not reliably lower the Flesch-Kincaid grade of the resulting sentences. Legalistic or jargon-dense source prose can produce split sentences. Their _individual_
   grade levels can be unchanged or higher than the original. Examples are safety language from the
   Occupational Safety and Health Administration (OSHA) and Node.js module resolution semantics. This
-  can happen even though the word count of each half dropped. The project-wide total count of
-  deterministic-violation diagnostics still decreases on the compliant counterpart of every fixture.
-  The fixes of other rules outweigh this. But the sentence-length count specifically increases on at
-  least two fixtures after their rewrite for word count. These are `node-cli-hard-negative` and
-  `osha-lockout-tagout-warning`.
+  can happen even though the word count of each half dropped.
 - A sentence that lists many identifiers is now measurably **less** likely to be falsely flagged.
   Pure word count flagged it more often. The reason is the masked-text scoring above. This was the
   original concern of the `hard-negative` fixtures. It measurably improved. See `docs/DISCLAIMER.md`

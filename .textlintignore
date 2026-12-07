@@ -14,8 +14,8 @@
 #      first-time user sees real findings. Scoring one as prose debt would be scoring a fixture
 #      against the thing it exists to demonstrate.
 #
-#   2. Content this repository does not author. `fixtures/original/` and `fixtures/compliant/`
-#      are verbatim (or licensed-rewrite) excerpts of other projects' documentation, tracked for
+#   2. Content this repository does not author. `fixtures/original/` holds
+#      verbatim excerpts of other projects' documentation, tracked for
 #      provenance in fixtures/manifest.json and fixtures/LICENSES.md — see docs/fixtures.md. They
 #      are the corpus the rule engine is tested against, not writing this project is responsible
 #      for. `scripts/ci/check-dogfood-lint.mjs` discovers every tracked `*.md` file rather than
@@ -28,4 +28,3 @@
 examples/sample.md
 examples/rule-pack/sample.md
 fixtures/original/**
-fixtures/compliant/**

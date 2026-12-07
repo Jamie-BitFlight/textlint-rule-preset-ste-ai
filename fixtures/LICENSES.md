@@ -1,6 +1,6 @@
 # Fixture Licences and Attributions
 
-This corpus (`fixtures/original/*.md`) is the ORIGINAL half of a technical-documentation
+This corpus (`fixtures/original/*.md`) is a technical-documentation
 fixture set built for evaluating a technical-writing linter. Every fixture is a short,
 verbatim excerpt copied from a real, publicly published piece of technical documentation, chosen
 because it exercises a specific linting-relevant feature (passive voice, nested conditions,
@@ -30,7 +30,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://sqlite.org/copyright.html> (licence-page)
 - **Licence statement (verbatim):** "All of the code and documentation in SQLite has been dedicated to the public domain by the authors."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** maintenance / dev
 - **Fixture file:** `fixtures/original/sqlite-vacuum-space-reclaim.md`
 
@@ -44,7 +43,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/postgres/postgres/master/COPYRIGHT> (repository-licence-file)
 - **Licence statement (verbatim):** "Permission to use, copy, modify, and distribute this software and its documentation for any purpose, without fee, and without a written agreement is hereby granted, provided that the above copyright notice and this paragraph and the following two paragraphs appear in all copies."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** maintenance / heldout
 - **Fixture file:** `fixtures/original/postgres-vacuum-overview.md`
 
@@ -58,7 +56,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/main/LICENSE> (repository-licence-file)
 - **Licence statement (verbatim):** ""License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** installation / dev
 - **Fixture file:** `fixtures/original/zephyr-dependency-setup.md`
 
@@ -72,7 +69,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/llvm/llvm-project/main/LICENSE.TXT> (repository-licence-file)
 - **Licence statement (verbatim):** "The LLVM Project is under the Apache License v2.0 with LLVM Exceptions:"
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** installation / dev
 - **Fixture file:** `fixtures/original/llvm-getting-started-build.md`
 
@@ -86,7 +82,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/kubernetes/website/main/LICENSE> (repository-licence-file)
 - **Licence statement (verbatim):** "Subject to the terms and conditions of this Public License, the Licensor hereby grants You a worldwide, royalty-free, non-sublicensable, non-exclusive, irrevocable license to exercise the Licensed Rights in the Licensed Material"
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** CC-BY-4.0
 - **Category / split:** troubleshooting / dev
 - **Fixture file:** `fixtures/original/k8s-debug-pod-troubleshooting.md`
 
@@ -100,7 +95,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/kubernetes/website/main/LICENSE> (repository-licence-file)
 - **Licence statement (verbatim):** "Subject to the terms and conditions of this Public License, the Licensor hereby grants You a worldwide, royalty-free, non-sublicensable, non-exclusive, irrevocable license to exercise the Licensed Rights in the Licensed Material"
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** CC-BY-4.0
 - **Category / split:** troubleshooting / heldout
 - **Fixture file:** `fixtures/original/k8s-audit-log-troubleshooting.md`
 
@@ -114,7 +108,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://www.copyright.gov/title17/92chap1.html> (statute)
 - **Licence statement (verbatim):** "Copyright protection under this title is not available for any work of the United States Government, but the United States Government is not precluded from receiving and holding copyrights transferred to it by assignment, bequest, or otherwise."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** safety-warning / dev
 - **Fixture file:** `fixtures/original/osha-lockout-tagout-warning.md`
 
@@ -128,7 +121,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://www.copyright.gov/title17/92chap1.html> (statute)
 - **Licence statement (verbatim):** "Copyright protection under this title is not available for any work of the United States Government, but the United States Government is not precluded from receiving and holding copyrights transferred to it by assignment, bequest, or otherwise."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** safety-warning / heldout
 - **Fixture file:** `fixtures/original/osha-ppe-requirements.md`
 
@@ -142,7 +134,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/apache/httpd/trunk/LICENSE> (repository-licence-file)
 - **Licence statement (verbatim):** ""License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** descriptive / dev
 - **Fixture file:** `fixtures/original/httpd-mod-ssl-overview.md`
 
@@ -156,7 +147,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://sqlite.org/copyright.html> (licence-page)
 - **Licence statement (verbatim):** "All of the code and documentation in SQLite has been dedicated to the public domain by the authors."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** descriptive / heldout
 - **Fixture file:** `fixtures/original/sqlite-cli-description.md`
 
@@ -170,7 +160,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/django/django/main/LICENSE> (repository-licence-file)
 - **Licence statement (verbatim):** "Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:"
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** api-configuration / dev
 - **Fixture file:** `fixtures/original/django-settings-configuration.md`
 
@@ -184,7 +173,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/apache/httpd/trunk/LICENSE> (repository-licence-file)
 - **Licence statement (verbatim):** ""License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** api-configuration / heldout
 - **Fixture file:** `fixtures/original/httpd-mod-ssl-directive-config.md`
 
@@ -198,7 +186,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/curl/curl/master/COPYING> (repository-licence-file)
 - **Licence statement (verbatim):** "Permission to use, copy, modify, and distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** cli-reference / dev
 - **Fixture file:** `fixtures/original/curl-url-option-reference.md`
 
@@ -212,7 +199,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://sqlite.org/copyright.html> (licence-page)
 - **Licence statement (verbatim):** "All of the code and documentation in SQLite has been dedicated to the public domain by the authors."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** cli-reference / dev
 - **Fixture file:** `fixtures/original/sqlite-cli-dot-commands.md`
 
@@ -226,7 +212,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/zephyrproject-rtos/zephyr/main/LICENSE> (repository-licence-file)
 - **Licence statement (verbatim):** ""License" shall mean the terms and conditions for use, reproduction, and distribution as defined by Sections 1 through 9 of this document."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** structured-content / dev
 - **Fixture file:** `fixtures/original/zephyr-dependency-table.md`
 
@@ -240,7 +225,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/llvm/llvm-project/main/LICENSE.TXT> (repository-licence-file)
 - **Licence statement (verbatim):** "The LLVM Project is under the Apache License v2.0 with LLVM Exceptions:"
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** structured-content / dev
 - **Fixture file:** `fixtures/original/llvm-standalone-build-table.md`
 
@@ -254,7 +238,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://sqlite.org/copyright.html> (licence-page)
 - **Licence statement (verbatim):** "All of the code and documentation in SQLite has been dedicated to the public domain by the authors."
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** hard-negative / dev
 - **Fixture file:** `fixtures/original/sqlite-pragma-hard-negative.md`
 
@@ -268,7 +251,6 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 - **Licence evidence URL:** <https://raw.githubusercontent.com/nodejs/node/main/LICENSE> (repository-licence-file)
 - **Licence statement (verbatim):** "Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction"
 - **Reproduction class:** excerpted
-- **Derivative licence (this repository):** MIT (this repository)
 - **Category / split:** hard-negative / heldout
 - **Fixture file:** `fixtures/original/node-cli-hard-negative.md`
 
@@ -289,6 +271,3 @@ count, timestamp) lives in `fixtures/provenance.lock.json`, produced by
 | MIT                                                   | node-cli-hard-negative                                                                                    |
 
 No GPL, LGPL, AGPL, GFDL, CC-BY-SA, or "all rights reserved" material is included in this corpus.
-CC-BY-4.0 sources retain their attribution requirement in this repository's own compliant
-counterparts (`derivativeLicence: "CC-BY-4.0"`); every other, permissive/public-domain source is
-re-licensed here as `derivativeLicence: "MIT (this repository)"`.

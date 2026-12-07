@@ -297,8 +297,7 @@ console.log(full.notices, full.traces, full.pack.metadata.conformanceClaim);
 
 ## Fixture corpus
 
-The corpus is real licensed documentation. Each excerpt has a rewritten counterpart and an
-adjudication record. `fixtures/manifest.json` is the source of truth for the excerpt count and the
+The corpus is real licensed documentation. Each excerpt has an adjudication record. `fixtures/manifest.json` is the source of truth for the excerpt count and the
 source organisations:
 
 ```bash

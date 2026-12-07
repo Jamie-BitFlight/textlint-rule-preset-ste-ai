@@ -5,3 +5,4 @@ node_modules/
 fixtures/
 package-lock.json
 .claude/
+prompts/

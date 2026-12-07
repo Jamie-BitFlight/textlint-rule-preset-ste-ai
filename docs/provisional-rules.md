@@ -485,7 +485,9 @@ A third defect was the hyphen. `number-unit-format` read `2021-06` as `2021` plu
 and `5-10` as `5` plus the unit `-10`. A hyphen between digits is a date, a version segment or a
 range. It is never a unit. The unit now may not start with a hyphen, an en dash or an em dash. The
 unit that follows a range stays checked. In `5-10mm`, the quantity is `-10`, so the rule still
-suggests `-10 mm`. The range `5-10 mm` has correct spacing and gets no finding. See issue #148.
+suggests `-10 mm`. With a decimal end, as in `5-10.5mm`, the range and the quantity form one
+region, and the rule checks the unit against `10.5`. The range `5-10 mm` has correct spacing and
+gets no finding. See issue #148.
 
 ## The procedural/descriptive classifier
 

@@ -409,7 +409,14 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
         // it joins two numbers, as a date or range, and is not a unit. No real unit starts with
         // any of these. A range's own unit stays checked: `5-10mm` yields the region `-10mm`,
         // whose number carries its own sign. See issues #141 and #148.
-        const m = /^([+±-]?\d+(?:[.,]\d+)?)(\s*)([^\s\d.,\-\u2013\u2014].*)$/.exec(raw);
+        //
+        // When the range has a decimal end (`5-10.5mm`), the range and the quantity form one
+        // region that starts with the range's first number. The leading number and its separator
+        // are skipped, so the unit after the range is checked against the second number, as it is
+        // for `5-10mm`.
+        const rangeLead = /^[+±-]?\d+(?:[.,]\d+)?\s?[\u2013\u2014-]\s?(?=\d)/.exec(raw);
+        const body = rangeLead === null ? raw : raw.slice(rangeLead[0].length);
+        const m = /^([+±-]?\d+(?:[.,]\d+)?)(\s*)([^\s\d.,\-\u2013\u2014].*)$/.exec(body);
         const unit = m?.[3];
         const gap = m?.[2];
         // Capture group 1 is not optional in the regex above, so it is always populated whenever `m`

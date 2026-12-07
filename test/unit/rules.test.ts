@@ -1136,6 +1136,31 @@ describe('number-unit-format', () => {
     expect(result.forRule(id)[0]?.suggestions).toEqual(['-10 mm']);
   });
 
+  // With a decimal end the range and the quantity are one protected region (`5-10.5mm`), so the
+  // leading-dash exclusion used to hide the missing space. The unit after the range is checked.
+  it.each([
+    ['a hyphen range with a decimal end', 'The range is 5-10.5mm wide here.\n', ['10.5 mm']],
+    ['an en dash range with a decimal end', 'The range is 5\u201310.5mm wide here.\n', ['10.5 mm']],
+    ['a range with two decimal ends', 'The range is 5.5-10.5mm wide here.\n', ['10.5 mm']],
+    ['a negative quantity', 'The offset is -5mm here.\n', ['-5 mm']],
+  ])('flags a missing space after %s', (_label, text, suggestions) => {
+    const found = run(text).forRule(id);
+    expect(found).toHaveLength(1);
+    expect(found[0]?.suggestions).toEqual(suggestions);
+  });
+
+  it.each([
+    ['a spaced en dash range with a unit', 'The range is 5\u201310 mm wide here.\n'],
+    ['a spaced range with a decimal end', 'The range is 5-10.5 mm wide here.\n'],
+    ['an en dash range with no unit', 'Read steps 2\u20136 first.\n'],
+    ['a full date', 'It shipped on 2021-06-15 without issue.\n'],
+    ['a hyphenated number and word', 'Use the 10-mm socket here.\n'],
+    ['a version with a numbered pre-release', 'Install 1.2.3-beta2 now.\n'],
+    ['a spaced negative quantity', 'The offset is -5 mm here.\n'],
+  ])('accepts %s', (_label, text) => {
+    expect(run(text).forRule(id)).toHaveLength(0);
+  });
+
   it('still flags a missing space on a unit after a plain number', () => {
     const result = run('Torque the bolt to 25Nm now.\n');
     expect(result.forRule(id)).toHaveLength(1);

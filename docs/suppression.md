@@ -110,7 +110,7 @@ A claim is **refused** when two things are both true. The block containing the a
 
 `autofix.allowInAdmonitions` and `suppressions.allowInAdmonitions` are separate booleans in `src/core/config.ts`. Both default to false. Turning on one does not turn on the other.
 
-Rewriting the source of a safety notice and withholding a report about one are different acts. The first changes what a reader in front of the equipment is told. No model verdict, and no rule substitution in this package, is trusted to do that. The second act changes only what the linter says about wording a person has already read and ruled on. That is an operator decision, and an operator is entitled to make it. But the operator may only make it explicitly. A reason must be in the source. And the withheld finding must still be recorded.
+Rewriting the source of a safety notice and withholding a report about one are different acts. The first changes what a reader in front of the equipment is told. By default, the linter does not do that. An operator who sets `autofix.allowInAdmonitions: true` accepts the fixes that the autofix gate permits. The other autofix limits still apply. The second act changes only what the linter says about wording a person has already read and ruled on. That is an operator decision, and an operator is entitled to make it. But the operator may only make it explicitly. A reason must be in the source. And the withheld finding must still be recorded.
 
 ## Suppressions are recorded, never discarded
 

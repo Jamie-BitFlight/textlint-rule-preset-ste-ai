@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -98,7 +98,7 @@ describe('ste-ai lint output', () => {
 
 describe('ste-ai lint --config', () => {
   it('reports an unrecognised key by name and path, not a raw ZodError dump', async () => {
-    // `buildConfig` used to validate `--config` with `steAiConfigSchema.parse` directly, bypassing
+    // The CLI used to validate `--config` with `steAiConfigSchema.parse` directly, bypassing
     // `resolveConfig` — the one place that turns a `ZodError`'s JSON issue dump into a message
     // naming the offending key. `--config` is the most direct way an operator points the CLI at a
     // policy file, so it must fail exactly the way every other entry point already does.
@@ -128,12 +128,34 @@ describe('ste-ai lint --config', () => {
   });
 });
 
+describe('ste-ai lint with overrides', () => {
+  it('applies an override only to the files it matches, relative to the working directory', async () => {
+    const dir = directory ?? tmpdir();
+    vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    const configFile = join(dir, 'config.json');
+    writeFileSync(
+      configFile,
+      JSON.stringify({ overrides: [{ files: ['docs/*.md'], approvedTerms: ['Utilise'] }] }),
+      'utf8',
+    );
+    mkdirSync(join(dir, 'docs'));
+    const inDocs = join(dir, 'docs', 'a.md');
+    const outside = join(dir, 'b.md');
+    writeFileSync(inDocs, 'Utilise the bracket.\n', 'utf8');
+    writeFileSync(outside, 'Utilise the bracket.\n', 'utf8');
+
+    const { stdout } = await runCli('lint', '--config', configFile, inDocs, outside);
+
+    expect(stdout.match(/unapproved-vocabulary/g)).toHaveLength(1);
+  });
+});
+
 describe('ste-ai lint without --config', () => {
-  // Regression (`chatgpt-codex-connector`, P2, PR #107): `buildConfig` used to fall back to `{}`
+  // Regression (`chatgpt-codex-connector`, P2, PR #107): the CLI used to fall back to `{}`
   // when `--config` was not given, so `ste-ai lint` invoked bare -- exactly how a pre-commit or
   // Husky hook invokes it, per docs/pre-commit-hooks.md -- silently ran under built-in defaults
   // only. A project's own `.ste-ai.json` (approved terms, rule pack, severities) was ignored, even
-  // though `textlint --config .textlintrc.json` in the same project respected it. `buildConfig` now
+  // though `textlint --config .textlintrc.json` in the same project respected it. `loadBaseConfig` now
   // falls back to the same shared-config discovery the textlint adapter uses
   // (`loadSharedConfig(undefined)`, see docs/configuration.md's "Shared configuration file"
   // resolution order), so both entry points apply the same policy.

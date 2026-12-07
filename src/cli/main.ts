@@ -3,8 +3,12 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs as parseArgsNode, type ParseArgsOptionsConfig } from 'node:util';
 import { analyseText, analyseTextDeterministic } from '../analysis/analyse.js';
-import type { SteAiConfigInput } from '../core/config.js';
-import { resolveConfig } from '../core/config.js';
+import {
+  resolveConfig,
+  resolveConfigForFile,
+  type SteAiConfig,
+  type SteAiConfigInput,
+} from '../core/config.js';
 import type { AnalysedDocument, Diagnostic, RunNotice, SuppressionRecord } from '../core/types.js';
 import { deterministicRules } from '../deterministic/index.js';
 import { evaluatorDefinitions } from '../semantic/evaluators.js';
@@ -107,9 +111,9 @@ function isSeverityKey(value: string): value is keyof typeof SEVERITY_ORDER {
   return value in SEVERITY_ORDER;
 }
 
-function buildConfig(args: Args): SteAiConfigInput {
+function loadBaseConfig(args: Args): SteAiConfig {
   const configPath = args.flags.get('config');
-  const base: SteAiConfigInput =
+  const base: SteAiConfig =
     typeof configPath === 'string'
       ? // The file's shape is genuinely unknown until validated — `JSON.parse` returns `any`, and
         // an assertion would only assume correctness, not check it. `resolveConfig` is the same
@@ -126,13 +130,23 @@ function buildConfig(args: Args): SteAiConfigInput {
         // respected them. `loadSharedConfig(undefined)` searches `process.cwd()` only, which is
         // right here: the CLI has no "textlint config base directory" of its own to search first.
         loadSharedConfig(undefined).config;
+  return base;
+}
+
+/**
+ * The configuration for one file: the file's `overrides` first, then the command-line flags, so a
+ * flag always wins over an override.
+ */
+function configForFile(base: SteAiConfig, file: string, args: Args): SteAiConfigInput {
+  const fileConfig = resolveConfigForFile(base, file, process.cwd());
   const semanticEnabled = args.flags.get('semantic') === true;
   const endpoint = args.flags.get('endpoint');
   const model = args.flags.get('model');
   return {
-    ...base,
+    ...fileConfig,
+    overrides: [],
     semantic: {
-      ...base.semantic,
+      ...fileConfig.semantic,
       enabled: semanticEnabled,
       ...(typeof endpoint === 'string' ? { endpoint } : {}),
       ...(typeof model === 'string' ? { model } : {}),
@@ -146,7 +160,7 @@ async function lint(args: Args): Promise<number> {
     process.stderr.write('ste-ai lint needs at least one file\n');
     return 2;
   }
-  const config = buildConfig(args);
+  const baseConfig = loadBaseConfig(args);
   const deterministicOnly =
     args.flags.get('deterministic-only') === true || args.flags.get('semantic') !== true;
   const formatFlag = args.flags.get('format');
@@ -170,6 +184,7 @@ async function lint(args: Args): Promise<number> {
 
   for (const file of args.files) {
     const text = readFileSync(file, 'utf8');
+    const config = configForFile(baseConfig, file, args);
     const format =
       typeof formatFlag === 'string' && (formatFlag === 'markdown' || formatFlag === 'text')
         ? formatFlag

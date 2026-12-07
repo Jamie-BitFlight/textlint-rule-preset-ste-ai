@@ -6,7 +6,7 @@ import type {
   TextlintRuleSeverityLevel,
 } from '@textlint/types';
 import { analyseText, type AnalysisResult } from '../analysis/analyse.js';
-import type { SteAiConfigInput } from '../core/config.js';
+import { resolveConfigForFile, type SteAiConfigInput } from '../core/config.js';
 import type { Diagnostic } from '../core/types.js';
 import { sanitizeQuotedValue } from '../deterministic/helpers.js';
 import { deterministicRules, findDeterministicRule } from '../deterministic/index.js';
@@ -151,15 +151,25 @@ export function getAnalysis(
   const resolvedBaseDir = baseDir ?? process.cwd();
   const sharedFile = loadSharedConfig(baseDir);
 
-  // Precedence for a rule's options, lowest first: shared config file, then a `shared` override in
-  // textlint options, then the rule's own textlint options. Each layer is merged key by key —
-  // replacing the object wholesale would silently drop an `enabled: false` set by a lower layer.
+  // Precedence, lowest first: shared config file, then a `shared` object in textlint options, then
+  // the `overrides` that match this file, then the rule's own textlint options. Each layer is merged
+  // key by key — replacing the object wholesale would silently drop an `enabled: false` set by a
+  // lower layer.
   const fileRules = sharedFile.config.rules as Record<string, Record<string, unknown>>;
   const sharedRules = validRulesOf(shared?.rules);
-  const mergedRules: Record<string, Record<string, unknown>> = {};
+  const baseRules: Record<string, Record<string, unknown>> = {};
   for (const id of new Set([...Object.keys(fileRules), ...Object.keys(sharedRules)])) {
-    mergedRules[id] = { ...fileRules[id], ...sharedRules[id] };
+    baseRules[id] = { ...fileRules[id], ...sharedRules[id] };
   }
+  // `sharedFile.config` is already a validated `SteAiConfig` (every field present, via
+  // `resolveConfig` in `shared-config.ts`) — a strict subtype of the more-optional
+  // `SteAiConfigInput`, so no assertion is needed to spread it here.
+  const fileConfig = resolveConfigForFile(
+    { ...sharedFile.config, ...shared, rules: baseRules },
+    filePath,
+    resolvedBaseDir,
+  );
+  const mergedRules = { ...(fileConfig.rules as Record<string, Record<string, unknown>>) };
   // Empty own-option bags carry no keys to merge. Non-empty bags are already aggregated across all
   // invoked rules by the Document-run coordinator before this function is called.
   for (const [id, options] of perRuleOptions) {
@@ -168,12 +178,11 @@ export function getAnalysis(
   }
 
   const config: SteAiConfigInput = {
-    // `sharedFile.config` is already a validated `SteAiConfig` (every field present, via
-    // `resolveConfig` in `shared-config.ts`) — a strict subtype of the more-optional
-    // `SteAiConfigInput`, so no assertion is needed to spread it here.
-    ...sharedFile.config,
-    ...shared,
+    ...fileConfig,
     rules: mergedRules,
+    // Already applied above, below the rule's own options. Applying them again in `analyseText`
+    // would put them above those options.
+    overrides: [],
   };
 
   return analyseText(text, {

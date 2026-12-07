@@ -168,7 +168,7 @@ An `overrides` entry applies its settings only to the files that it matches. Eac
 
 The patterns match the file path relative to the textlint configuration base directory. The `ste-ai` CLI uses the working directory. The matcher is `path.matchesGlob` from Node.js, so this feature needs Node.js 22.5 or later.
 
-The linter applies the entries in their order, on top of the top-level settings. If two entries set the same key, the later entry wins. An object setting, for example `autofix`, merges key by key. An array setting, for example `approvedTerms`, replaces the array from the top level.
+The linter applies the entries in their order, on top of the top-level settings. If two entries set the same key, the later entry wins. A rule's own textlint options and the `ste-ai` CLI flags have priority over all entries. An object setting, for example `autofix`, merges key by key. An array setting, for example `approvedTerms`, replaces the array from the top level.
 
 You cannot set `rulePack`, `trustedRulePackIds` or `overrides` in an entry. The linter validates each entry when it loads the file, also when the entry matches no file. An incorrect key in an entry is an error, the same as at the top level.
 
@@ -214,7 +214,8 @@ For a rule's options, lowest first:
 
 1. `rules.<id>` in the shared file.
 2. `rules.<id>` inside a `shared` object in the rule's textlint options.
-3. the rule's own textlint options.
+3. `rules.<id>` in each `overrides` entry that matches the file.
+4. the rule's own textlint options.
 
 Layers are merged key by key. A lower layer's `enabled: false` is therefore not lost when a higher layer sets an unrelated key.
 

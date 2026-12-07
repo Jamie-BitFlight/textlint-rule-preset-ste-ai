@@ -52,8 +52,8 @@ Each diagnostic carries one severity. The adapter maps it onto textlint's own se
 a result, `error`, `warning`, and `info` findings are distinguishable in textlint output and to
 `--max-warnings`.
 
-The severity comes from the first of these sources that has a value. The list runs from highest to
-lowest precedence.
+For a diagnostic that a rule emits directly, the severity comes from the first of these sources that
+has a value. The list runs from highest to lowest precedence.
 
 1. The per-rule `severity` in the user's own configuration.
 2. The per-rule `severity` in a [rule pack](rule-pack-import.md).
@@ -78,6 +78,17 @@ default:
 ```json
 { "diagnostics": { "severity": { "review-required": "warning" } } }
 ```
+
+Two kinds of finding do not follow this order. They read the category severity only, so neither a
+per-rule `severity` nor a rule pack's `severity` changes them:
+
+- A `review-required` finding for a candidate that no semantic evaluator decided. This is what a
+  candidate rule such as `passive-voice-candidate` reports when semantic analysis is off.
+- A finding that semantic analysis produces. This covers `probable-semantic-violation`,
+  `suppressed-low-confidence`, and the `review-required` findings for passages the evaluator could
+  not decide.
+
+To move one of these, set the category in `diagnostics.severity`, as in the example above.
 
 `test/integration/severity-precedence.test.ts` pins this order, and it compares the
 `ste-ai rules --json` catalog with real diagnostics.

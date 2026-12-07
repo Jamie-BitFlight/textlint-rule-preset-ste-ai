@@ -11,7 +11,7 @@ import { toTextlintSeverity } from '../../src/textlint/adapter.js';
 
 /**
  * Pins the severity precedence documented in `docs/configuration.md` (the "Severity" section).
- * From highest to lowest, a diagnostic's severity comes from:
+ * From highest to lowest, the severity of a diagnostic that a rule emits directly comes from:
  *
  * 1. the user's per-rule `rules.<id>.severity`;
  * 2. the rule pack's `rules[].severity`;
@@ -21,6 +21,11 @@ import { toTextlintSeverity } from '../../src/textlint/adapter.js';
  *
  * It also holds the contract from issue #136: the `defaultSeverity` that `ste-ai rules --json`
  * advertises is the severity a real diagnostic carries when nothing overrides it.
+ *
+ * The order does not cover findings built outside `buildDiagnostic`: the undecided-candidate
+ * `review-required` findings in `src/analysis/analyse.ts` and the semantic findings in
+ * `src/semantic/analyse.ts`. They read the category severity only, and the last describe block
+ * below pins that exception.
  */
 
 afterEach(() => {
@@ -204,5 +209,31 @@ describe('severity precedence', () => {
     expect(toTextlintSeverity('error')).toBe(2);
     expect(toTextlintSeverity('warning')).toBe(1);
     expect(toTextlintSeverity('info')).toBe(3);
+  });
+});
+
+describe('findings outside the precedence order', () => {
+  const PASSIVE_DOC = 'The bolt was removed by the technician.\n';
+
+  it('an undecided candidate reports the category severity, whatever the rule overrides say', () => {
+    expect(severityOf(PASSIVE_DOC, 'passive-voice-candidate')).toBe('info');
+    const perRule = { rules: { 'passive-voice-candidate': { severity: 'error' } } };
+    expect(severityOf(PASSIVE_DOC, 'passive-voice-candidate', perRule)).toBe('info');
+    const entry = {
+      ruleId: 'passive-voice-candidate',
+      status: 'provisional',
+      sourceRef: 'test',
+      severity: 'error',
+    };
+    const pack = { rulePack: { ...packWith('error'), rules: [entry] } };
+    expect(severityOf(PASSIVE_DOC, 'passive-voice-candidate', pack)).toBe('info');
+  });
+
+  it('an undecided candidate still follows the category policy', () => {
+    const config = {
+      diagnostics: { severity: { 'review-required': 'warning' } },
+      rules: { 'passive-voice-candidate': { severity: 'error' } },
+    };
+    expect(severityOf(PASSIVE_DOC, 'passive-voice-candidate', config)).toBe('warning');
   });
 });

@@ -2,7 +2,7 @@ import { analyseDocument } from '../core/document.js';
 import type { ProtectedRegionKind } from '../core/types.js';
 
 /**
- * Literals that a rewritten counterpart must reproduce byte-identically.
+ * Literals that a rewrite must reproduce byte-identically.
  *
  * This is the machine-checkable half of "the rewrite preserves technical meaning". It cannot prove
  * that meaning survived — only a reviewer and the equivalence evaluator address that — but it does

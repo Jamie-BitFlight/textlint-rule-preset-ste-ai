@@ -2,7 +2,7 @@
 
 ## What it is
 
-18 excerpts of real, publicly licensed technical documentation, each with a carefully rewritten counterpart and a machine-readable adjudication record.
+Excerpts of real, publicly licensed technical documentation, each with a machine-readable adjudication record. `fixtures/manifest.json` lists them.
 
 ```
 fixtures/
@@ -10,13 +10,12 @@ fixtures/
   provenance.lock.json    written by scripts/fetch-sources.mjs: real URL, HTTP status, SHA-256, bytes
   LICENSES.md             per-fixture attribution and verbatim licence quotes
   original/<id>.md        verbatim excerpt from the source
-  compliant/<id>.md       this project's rewritten counterpart
-  annotations/<id>.json   what changed, why, and what must not change
+  annotations/<id>.json   expected diagnostics and reviewer verdicts for the original
 ```
 
 ## Licence rules
 
-Only sources whose licence permits redistribution are included. A share-alike or copyleft licence excludes a source. It would propagate its obligations onto the rewritten counterpart, which is an adaptation.
+Only sources whose licence permits redistribution are included. A share-alike or copyleft licence excludes a source.
 
 Accepted licences:
 
@@ -28,7 +27,7 @@ Accepted licences:
 - the PostgreSQL licence
 - `CC-BY-4.0`
 
-`derivativeLicence` records the licence of the counterpart. Permissive and public-domain sources get `MIT (this repository)`. `CC-BY` sources get `CC-BY-4.0`, where attribution propagates. The validator enforces this and rejects any share-alike or copyleft licence outright.
+The validator rejects any share-alike or copyleft licence.
 
 Composition changes as fixtures are added or relicensed. Get the current counts from the manifest itself, not from a copied table:
 
@@ -51,12 +50,13 @@ vp run fixtures:validate   # build, then verify everything below
 - each `originalSha256` matches the committed file.
 - each `provenanceKey` resolves to a lock record with a 2xx status and non-zero bytes, whose URL corresponds to the fixture's `sourceUrl`.
 - no share-alike or copyleft licence, and a licence quote of at least 10 characters with a URL.
-- `CC-BY` sources propagate attribution into `derivativeLicence`.
 - category minimums (≥ 2 per category across 9 categories) and corpus size (≥ 15).
 - `heldout` is at least 25% of the corpus, and the splits are disjoint by content hash.
 - no unlisted files in `fixtures/original/`.
-- **protected literals are byte-identical** between an original and its counterpart.
-- annotations parse, agree with the manifest split, quote text that actually exists, and use real character offsets.
+- each declared protected literal appears in the original.
+- each fixture has an annotation, and the annotation parses.
+- the annotation split agrees with the manifest split.
+- each annotation quote is text in the original, and each offset is a real character offset.
 
 ## Categories
 
@@ -80,33 +80,6 @@ Each category has at least two fixtures:
 
 The separation is enforced three ways. The validator asserts the splits are disjoint by content hash, and that `heldout` is ≥ 25% of the corpus. `vp run eval:semantic` defaults to `heldout`, and requires `--split all` to mix. A test also asserts no `heldout` content hash appears in `dev`.
 
-## Rewriting rules
-
-A counterpart applies **minimal edits**. A sentence with no defect is copied through byte for byte. This is not a style rewrite.
-
-Byte-identical in both versions:
-
-- fenced and inline code, shell commands, literal output.
-- identifiers, API names, and field names.
-- constants, flags, and environment variables.
-- email addresses, file paths, and URLs.
-- product, component and part names.
-- version strings.
-- every number, quantity, tolerance, range and unit.
-- placeholders.
-- table structure and cell literals.
-- the required order of procedural steps.
-
-Preserved in meaning:
-
-- negation.
-- preconditions and conditions.
-- actor responsibility.
-- modal force — `must` / `shall` / `should` / `can` / `may` / `do not` are never softened or strengthened.
-- the distinction between instruction, description, note, caution and warning. A `WARNING` is never downgraded to a note, and no hazard statement is removed.
-
-For the two safety fixtures the permitted changes are narrower still: vocabulary, contractions and sentence splitting only. No requirement is restructured or merged, and no regulatory citation is touched.
-
 ## Annotation records
 
 `src/fixture-tools/annotation-schema.ts` is authoritative. Per change:
@@ -115,7 +88,7 @@ For the two safety fixtures the permitted changes are narrower still: vocabulary
 {
   "passageId": "sqlite-vacuum-space-reclaim-p1",
   "originalText": "…exact substring of the original…",
-  "rewrittenText": "…exact substring of the counterpart…",
+  "rewrittenText": "…the reviewer's proposed rewrite…",
   "ruleIds": ["unapproved-vocabulary"],
   "originalSpans": [{ "start": 412, "end": 420 }],   // real offsets, checked by the validator
   "expectedDiagnostics": [
@@ -131,7 +104,7 @@ For the two safety fixtures the permitted changes are narrower still: vocabulary
 }
 ```
 
-`disputed` is a first-class outcome: it records that the linter was **wrong** and the prose was left alone. A reviewer is not obliged to satisfy a heuristic. The tests are built so that refusing does not fail the build. A fixture with no accepted change must simply be a `hard-negative`, or carry a `notes` explanation. It must also record something as `disputed` or `deferred`.
+`disputed` is a first-class outcome: it records that the linter was **wrong** and the prose was left alone. A reviewer is not obliged to satisfy a heuristic.
 
 ## How the adjudication was run
 
@@ -187,13 +160,7 @@ That check runs `scripts/merge-candidate-verdicts.mjs --check`, which does two t
 | no diagnostic lands inside a code fence, on any fixture | the protected-region guarantee, on real input |
 | every diagnostic quotes non-empty real source | offset integrity, on real input |
 | no fix lands inside an admonition, on any fixture | the autofix policy, on real input |
-| protected literals survive every rewrite | corpus integrity |
-| code fences are byte-identical across a pair | corpus integrity |
-| violation count never increases after a rewrite | the rewrite did not make things worse |
-| violations decrease whenever a change was accepted | the rewrite did what the annotation claims |
-| every accepted change's expected diagnostic no longer fires | the annotation is honest about the fix |
 | every expected diagnostic actually fires on the original | the annotation is honest about the defect |
-| a fixture with no accepted change is documented as a hard negative | refusals are explicit |
 
 ## Adding a fixture
 
@@ -205,5 +172,5 @@ Never hand-write a provenance record: `scripts/fetch-sources.mjs` writes it for 
 4. Quote the licence verbatim in the manifest and in `LICENSES.md`.
 5. Cut a verbatim excerpt of `300–2400` characters into `fixtures/original/<id>.md`, using the header comment the other fixtures use.
 6. Add the manifest entry, including the file's committed `SHA-256`.
-7. Write the counterpart and the annotation.
+7. Write the annotation.
 8. Run `vp run fixtures:validate && vp test test/fixtures`.

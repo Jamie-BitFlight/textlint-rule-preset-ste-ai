@@ -1,7 +1,6 @@
 {
   "fixtureId": "osha-lockout-tagout-warning",
   "original": "original/osha-lockout-tagout-warning.md",
-  "compliant": "compliant/osha-lockout-tagout-warning.md",
   "split": "dev",
   "changes": [
     {

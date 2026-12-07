@@ -170,7 +170,7 @@ Conflating them is easy and the distinction matters, so state it first:
 
 **`candidateAdjudications` comes from four independent agent reviewers**, one per
 `fixtures/verdicts/` file. Each reviewer judges a passage against the rule intent in
-`provisional-rules.md`, and nothing else. No human produced any of these 102 records. Every record
+`provisional-rules.md`, and nothing else. No human produced any of these records. Every record
 carries `reviewerKind`. That makes the question answerable from the data itself, not from this
 paragraph. The field is required and undefaulted, so a record can never omit it. Duplicate keys are
 refused too. The answer a reader gets from the bytes is the answer every consumer gets from the
@@ -194,7 +194,7 @@ deleting four rewrites that did happen. Measured, all three pass the merge tool 
 What refuses them is `scripts/ci/check-annotation-provenance.sh`. It took three attempts to get
 there, each defeated by the same mistake. A check that constrains an aggregate is defeated by
 whatever rearrangement preserves that aggregate. The totals are preserved by moving credit between
-two fixtures in opposite directions. Those totals are: 102 adjudications, 70 rewrites, the per-run
+two fixtures in opposite directions. Those totals are the adjudication count, the rewrite count, the per-run
 split, and every record saying `agent`. The per-fixture reviewer sets closed _that_ hole. But those
 sets are preserved too, by shuffling record counts between fixtures that credit the same run. This
 was measured directly. Two mutations passed every gate, but only together. One mutation spliced a

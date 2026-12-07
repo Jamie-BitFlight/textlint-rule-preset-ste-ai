@@ -28,7 +28,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
  * the project looks.
  *
  * The corpus is not used here. These are properties of the tool, and asserting them against the
- * real 105-record corpus would make them fail for reasons that have nothing to do with the tool.
+ * real corpus would make them fail for reasons that have nothing to do with the tool.
  */
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));

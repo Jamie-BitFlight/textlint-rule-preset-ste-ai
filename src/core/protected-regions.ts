@@ -223,7 +223,8 @@ function findFences(
   languages: readonly string[],
   out: SourceRange[],
 ): void {
-  const re = /^([ \t]{0,3})(`{3,}|~{3,})([^\n]*)\n?/gm;
+  // A fence can sit inside a blockquote, so `>` markers may come before it on each line.
+  const re = /^((?:[ \t]{0,3}>[ \t]?)*[ \t]{0,3})(`{3,}|~{3,})([^\n]*)\n?/gm;
   let searchFrom = 0;
   while (searchFrom < masked.length) {
     re.lastIndex = searchFrom;
@@ -232,7 +233,10 @@ function findFences(
     const fence = open[2] ?? '';
     const marker = fence[0] ?? '`';
     const bodyStart = open.index + open[0].length;
-    const closeRe = new RegExp(`^[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`, 'm');
+    const closeRe = new RegExp(
+      `^(?:[ \\t]{0,3}>[ \\t]?)*[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
+      'm',
+    );
     const rest = masked.slice(bodyStart);
     const close = closeRe.exec(rest);
     const closeStart = close === null ? masked.length : bodyStart + close.index;

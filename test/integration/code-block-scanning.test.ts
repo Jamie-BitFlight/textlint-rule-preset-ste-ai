@@ -57,4 +57,23 @@ describe('codeBlocks.scanLanguages', () => {
       [],
     );
   });
+
+  it('reads a listed fence inside a blockquote', () => {
+    const text = '> ```markdown\n> Utilise the valve.\n> ```\n';
+    const result = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    });
+    const hits = result.diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+  });
+
+  it('keeps the admonition autofix policy for a listed fence inside a warning', () => {
+    const text = '> [!WARNING]\n>\n> ~~~markdown\n> Utilise the valve.\n> ~~~\n';
+    const hits = (allowInAdmonitions: boolean) =>
+      analyseTextDeterministic(text, {
+        config: { codeBlocks: { scanLanguages: ['markdown'] }, autofix: { allowInAdmonitions } },
+      }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hits(false).map((d) => d.fix)).toEqual([undefined]);
+    expect(hits(true).map((d) => d.fix !== undefined)).toEqual([true]);
+  });
 });

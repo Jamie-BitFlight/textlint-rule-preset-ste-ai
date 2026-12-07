@@ -406,7 +406,7 @@ function* walkChildren(children: readonly AnyTxtNode[], ctx: WalkContext): Gener
           fenceOpen !== null &&
           fenceLanguageIsScanned(fenceOpen[2] ?? '', ctx.scanCodeBlockLanguages)
         ) {
-          yield* walkFencedBody(codeBlock, fenceOpen[0].length, ctx);
+          yield* walkFencedBody(codeBlock, fenceOpen[0].length, active, ctx);
           break;
         }
         if (active === 'none' || isFenced) break;
@@ -441,12 +441,21 @@ function* walkChildren(children: readonly AnyTxtNode[], ctx: WalkContext): Gener
 function* walkFencedBody(
   codeBlock: { readonly raw: string; readonly range: readonly [number, number] },
   openLength: number,
+  admonition: AdmonitionKind,
   ctx: WalkContext,
 ): Generator<TextUnit> {
   const afterOpen = codeBlock.raw.slice(openLength);
-  const closeMatch = /(?:^|\n)[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(afterOpen);
-  const body = closeMatch === null ? afterOpen : afterOpen.slice(0, closeMatch.index + 1);
+  const closeMatch = /(?:^|\n)(?:[ \t]{0,3}>[ \t]?)*[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(afterOpen);
   const offset = codeBlock.range[0] + openLength;
+  // Inside a blockquote, each body line starts with the same `>` markers as the fence. They become
+  // spaces, so the body parses as the author wrote it and not as a new, nested blockquote.
+  const lineStart = ctx.sourceText.lastIndexOf('\n', codeBlock.range[0] - 1) + 1;
+  const quoteDepth = (ctx.sourceText.slice(lineStart, codeBlock.range[0]).match(/>/g) ?? []).length;
+  const quotePrefix = new RegExp(`^(?:[ \\t]{0,3}>[ \\t]?){0,${quoteDepth}}`, 'gm');
+  const body = (closeMatch === null ? afterOpen : afterOpen.slice(0, closeMatch.index + 1)).replace(
+    quotePrefix,
+    (prefix) => ' '.repeat(prefix.length),
+  );
   // Everything before the body becomes blank lines of the same length, so the parser reports
   // source offsets directly and no node has to be moved after parsing.
   const padded = ctx.sourceText.slice(0, offset).replace(/[^\r\n]/g, ' ') + body;
@@ -454,7 +463,9 @@ function* walkFencedBody(
     ...ctx,
     containerKind: undefined,
     listOrdinal: undefined,
-    containerAdmonition: { value: 'none' },
+    // The body stays inside the admonition that contains the fence, so the autofix policy for
+    // admonitions still applies to it.
+    containerAdmonition: { value: admonition },
   });
 }
 

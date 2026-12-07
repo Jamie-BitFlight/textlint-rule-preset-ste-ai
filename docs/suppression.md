@@ -114,9 +114,9 @@ whitespace. A soft wrap is not a boundary that any part of the analysis recognis
 prose, wrapped or unwrapped, is treated as the same prose.
 
 Suppressions inherit that property from the block unit.
-`test/unit/suppressions.test.ts`'s "claims the same findings whether the paragraph is soft-wrapped
-or not" asserts this directly, over the same prose written as one line and rewrapped across
-several: the same paragraph, wrapped or unwrapped, withholds the same findings, and neither shape
+`test/unit/suppressions.test.ts` asserts this directly. The test is named "claims the same findings
+whether the paragraph is soft-wrapped or not". It writes the same prose as one line and rewraps it
+across several. The same paragraph, wrapped or unwrapped, withholds the same findings. Neither shape
 emits a `suppression-unused` notice.
 
 An earlier revision of this feature claimed a physical line instead of a block. When a paragraph

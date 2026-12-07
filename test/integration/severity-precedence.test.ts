@@ -1,5 +1,3 @@
-import { readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { analyseTextDeterministic } from '../../src/analysis/analyse.js';
@@ -83,6 +81,11 @@ function lenientSeverity(
     .severity;
 }
 
+/** One finding from each of six deterministic rules, with no dependence on the repository docs. */
+const CATALOG_DOC =
+  "Utilise the bracket. Torque the bolt to 25Nm. It isn't ready, and the PTO is off. " +
+  'The the cover is open.\n\n- Remove the cover, and then close the door.\n';
+
 function severityOf(text: string, ruleId: string, config: Record<string, unknown> = {}): string {
   const found = analyseTextDeterministic(text, { config }).diagnostics.filter(
     (d) => d.ruleId === ruleId,
@@ -121,20 +124,23 @@ function packWith(severity: string): Record<string, unknown> {
 }
 
 describe('the advertised defaultSeverity is the runtime severity (#136)', () => {
-  it('matches `ste-ai rules --json` for every deterministic finding in the repository docs', async () => {
+  it('matches `ste-ai rules --json` for every deterministic finding in a fixed document', async () => {
     const advertised = await catalog();
-    const files = readdirSync('docs')
-      .filter((name) => name.endsWith('.md'))
-      .map((name) => join('docs', name));
+    const { diagnostics } = analyseTextDeterministic(CATALOG_DOC);
     const seen = new Map<string, Set<string>>();
-    for (const file of files) {
-      const { diagnostics } = analyseTextDeterministic(readFileSync(file, 'utf8'));
-      for (const d of diagnostics) {
-        if (d.category !== 'deterministic-violation') continue;
-        seen.set(d.ruleId, (seen.get(d.ruleId) ?? new Set()).add(d.severity));
-      }
+    for (const d of diagnostics) {
+      if (d.category !== 'deterministic-violation') continue;
+      seen.set(d.ruleId, (seen.get(d.ruleId) ?? new Set()).add(d.severity));
     }
-    expect(seen.size, 'the corpus must exercise several rules').toBeGreaterThan(5);
+    // The document is this test's own, so these rules fire whatever the repository docs hold.
+    expect(Array.from(seen.keys()).toSorted()).toEqual([
+      'abbreviation-introduction',
+      'no-contractions',
+      'no-repeated-words',
+      'number-unit-format',
+      'one-instruction-per-sentence',
+      'unapproved-vocabulary',
+    ]);
     for (const [ruleId, severities] of seen) {
       expect([...severities], ruleId).toEqual([advertised.get(ruleId)]);
     }

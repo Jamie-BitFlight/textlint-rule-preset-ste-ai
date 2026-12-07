@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { analyseTextDeterministic } from '../../src/analysis/analyse.js';
 import { main } from '../../src/cli/main.js';
-import type { Diagnostic } from '../../src/core/types.js';
+import { resolveConfig } from '../../src/core/config.js';
+import { buildDiagnostic, defaultDiagnosticSeverity } from '../../src/core/rule.js';
+import type { Diagnostic, RuleMetadata } from '../../src/core/types.js';
 import { toTextlintSeverity } from '../../src/textlint/adapter.js';
 
 /**
@@ -43,11 +45,38 @@ async function catalog(): Promise<ReadonlyMap<string, 'info' | 'warning' | 'erro
   }
 }
 
-/** A `number-unit-format` finding. The rule advertises `warning`; the category default is `error`. */
+/** A `number-unit-format` finding. The rule advertises `error`, the same as its category default. */
 const UNIT_DOC = 'Torque the bolt to 25Nm.\n';
 const UNIT_RULE = 'number-unit-format';
 /** `unapproved-vocabulary` advertises `error`. */
 const VOCAB_DOC = 'Utilise the bracket.\n';
+
+/**
+ * No shipped rule declares a `defaultSeverity` below its category default, so the step that lets a
+ * rule's own value outrank the category default is pinned on a rule defined here.
+ */
+const LENIENT_META: RuleMetadata = {
+  id: 'lenient-test-rule',
+  title: 'Lenient test rule',
+  status: 'provisional',
+  sourceRef: 'test',
+  kind: 'deterministic',
+  appliesTo: ['procedural', 'descriptive'],
+  defaultSeverity: 'warning',
+  fixable: false,
+  inspectsProtectedRegions: false,
+  description: 'A rule that exists only in this test.',
+};
+const DRAFT_RANGE = { start: 0, end: 1 };
+
+function lenientSeverity(
+  category: Diagnostic['category'],
+  config: Record<string, unknown> = {},
+): Diagnostic['severity'] {
+  const policy = resolveConfig(config).diagnostics;
+  return buildDiagnostic(LENIENT_META, policy, { category, message: 'm', range: DRAFT_RANGE })
+    .severity;
+}
 
 function severityOf(text: string, ruleId: string, config: Record<string, unknown> = {}): string {
   const found = analyseTextDeterministic(text, { config }).diagnostics.filter(
@@ -106,10 +135,10 @@ describe('the advertised defaultSeverity is the runtime severity (#136)', () => 
     }
   });
 
-  it('holds for both a warning-default and an error-default rule', async () => {
+  it('holds for the rules that real findings come from', async () => {
     const advertised = await catalog();
-    expect(advertised.get(UNIT_RULE)).toBe('warning');
-    expect(severityOf(UNIT_DOC, UNIT_RULE)).toBe('warning');
+    expect(advertised.get(UNIT_RULE)).toBe('error');
+    expect(severityOf(UNIT_DOC, UNIT_RULE)).toBe('error');
     expect(advertised.get('unapproved-vocabulary')).toBe('error');
     expect(severityOf(VOCAB_DOC, 'unapproved-vocabulary')).toBe('error');
   });
@@ -127,13 +156,24 @@ describe('the advertised defaultSeverity is the runtime severity (#136)', () => 
 
 describe('severity precedence', () => {
   it('rule default beats the built-in category default', () => {
-    expect(severityOf(UNIT_DOC, UNIT_RULE)).toBe('warning');
+    expect(
+      defaultDiagnosticSeverity(
+        LENIENT_META,
+        resolveConfig({}).diagnostics,
+        'deterministic-violation',
+      ),
+    ).toBe('warning');
   });
 
   it('an explicit user category policy beats the rule default', () => {
     expect(severityOf(UNIT_DOC, UNIT_RULE, categoryPolicy('info'))).toBe('info');
+    expect(lenientSeverity('deterministic-violation', categoryPolicy('info'))).toBe('info');
     // Setting the value the built-in default already has still counts as an explicit choice.
-    expect(severityOf(UNIT_DOC, UNIT_RULE, categoryPolicy('error'))).toBe('error');
+    expect(lenientSeverity('deterministic-violation', categoryPolicy('error'))).toBe('error');
+  });
+
+  it('a rule default applies to deterministic violations only', () => {
+    expect(lenientSeverity('review-required')).toBe('info');
   });
 
   it('a pack severity beats the rule default and the user category policy', () => {

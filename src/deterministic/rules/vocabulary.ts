@@ -251,7 +251,7 @@ const preferredMeta: RuleMetadata = {
   sourceRef: 'provisional:docs/provisional-rules.md#preferred-terminology',
   kind: 'deterministic',
   appliesTo: ['procedural', 'descriptive'],
-  defaultSeverity: 'warning',
+  defaultSeverity: 'error',
   fixable: true,
   inspectsProtectedRegions: false,
   description:

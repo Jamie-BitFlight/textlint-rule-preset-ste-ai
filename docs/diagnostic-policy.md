@@ -21,8 +21,8 @@ In textlint output both facts appear as a message prefix: `[deterministic-violat
 Full structure is available from the programmatic API and from `ste-ai lint --json`.
 
 The table shows the built-in default of each category. A deterministic rule can set a different
-default for its own findings through its `defaultSeverity`. For example, `punctuation-constraints`
-reports at `warning`. Run `ste-ai rules --json` to list the `defaultSeverity` of every rule.
+default for its own findings through its `defaultSeverity`. Run `ste-ai rules --json` to list the
+`defaultSeverity` of every rule.
 
 Severity is configurable per category:
 

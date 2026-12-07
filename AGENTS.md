@@ -28,6 +28,8 @@ Prose-style rules for this repository live in `.claude/skills/ste-ai-prose-style
 
 Never hard-wrap prose in Markdown or other text files. Put each paragraph on one line. Hard-wrapped lines break copy and paste and every layout except a terminal.
 
+The pstack skills in `.claude/skills/` are installed from Cursor's plugins repository with `npx skills`. Run `npx skills install` to restore them from `skills-lock.json`. `.claude/rules/pstack.md` maps their Cursor names to Claude Code and sets the model for each role.
+
 ## A doc that describes runtime behaviour needs an executable pin
 
 A careful sentence is not enough, when a change touches a doc that describes behaviour:
@@ -158,6 +160,8 @@ A positive match is strong evidence. The literal input string is right there. An
 
 Un-drafting a pull request is what makes it visible to automated review. That reviewer is `chatgpt-codex-connector` on this repository — see pull request #32. Un-draft, then wait a real interval before merging. Never merge in the same action as un-drafting. This holds even on a change that looks obviously safe.
 
+**A draft gets no review, so never wait on one.** A draft pull request draws no automated review. Nobody else reviews it either. Silence on a draft is not "waiting on review". It is work blocked on you. Un-draft a pull request as soon as its local checks pass and it is ready for review. Then start the local review of record at the same time. Keep a pull request in draft only while work on it is still unfinished. Say why in the pull request body.
+
 **Independent review is required before every merge.** It does not depend on the external reviewer being available. The routes below satisfy the requirement equally: the automated external reviewer, or a local subagent review. Merging with neither is never acceptable.
 
 The external reviewer fails in more than one way, and one of them is quiet. It declines when the account is over its usage limit. It then replies with a usage-limit message instead of a review. That failure is visible. It can also simply stay silent, which is easy to read as approval. Treat both as "no review has happened." Check for a real review. Do not check only for the absence of complaints.
@@ -176,15 +180,17 @@ Then address the findings, the same as for a human or Codex review.
 
 Use `npx tsx` for ad hoc TypeScript checks. Bare `tsx` is not a project dependency. Or rebuild `dist/` immediately before using it. Never run stale `dist/` output with plain `node`.
 
-**Use the repository-pinned Vite+ toolchain.** Do not use a standalone formatter, linter, compiler, or test command. Once `node_modules/.bin/vp` exists, use `vp check`, `vp test`, and `vp pack`. Never use a bare `vitest`, `oxlint`, or `tsc`. Never use `npm test` — this repository has no such script. Bare `vitest` can also discover `vite.config.ts` and run the suite. But `vp` is the supported wrapper the toolchain is pinned around. Going around it forfeits what `vp` adds on top. That includes its own bundled Vitest version resolution, the `check` and `pack` integration, and `vp staged`. A fresh worktree has no `node_modules`. Run `vp install --frozen-lockfile` there instead. An alternative: invoke the main checkout's pinned `vp` binary by path, rather than installing a second copy.
+**Use the repository-pinned Vite+ toolchain.** Do not use a standalone formatter, linter, compiler, or test command. Once `node_modules/.bin/vp` exists, use `vp check`, `vp test`, and `vp pack`. Run `vp pack` before `vp test` on a fresh clone. The tests that run the real textlint CLI fail with a clear error when `dist/` is missing. Never use a bare `vitest`, `oxlint`, or `tsc`. Never use `npm test` — this repository has no such script. Bare `vitest` can also discover `vite.config.ts` and run the suite. But `vp` is the supported wrapper the toolchain is pinned around. Going around it forfeits what `vp` adds on top. That includes its own bundled Vitest version resolution, the `check` and `pack` integration, and `vp staged`. A fresh worktree has no `node_modules`. Run `vp install --frozen-lockfile` there instead. An alternative: invoke the main checkout's pinned `vp` binary by path, rather than installing a second copy.
 
 **Bootstrapping `vp` itself, from nothing.** `vp install` is the `vp` command-line interface's own subcommand. It cannot run before `node_modules/.bin/vp` exists, and this environment has no global `vp`. The one correct use of `npx` in this repository is to fetch that first binary. Read the pinned version from `package.json`'s `devDependencies.vite-plus`. Then run `npx -p vite-plus@<that version> vp install --frozen-lockfile` from the repository root. Verify with `git diff package-lock.json`, which must be empty under `--frozen-lockfile`, and with `node_modules/.bin/vp toolchain`. Do not fall back to `npm ci` or `npm install` for this step. They produce a working `node_modules`, but they skip whatever `vp install` does beyond dependency resolution. See `vp config` below.
 
 **Pre-commit formatting and linting run through `vp`'s own hook dispatcher, not Husky.** This repository has no Husky dependency. `vite.config.ts`'s `staged` block defines what runs. `.vite-hooks/pre-commit` is committed, and it invokes `vp staged`, which reads that block. The generated dispatcher itself, `.vite-hooks/_`, is gitignored and local to the machine. `npm install`'s `prepare` lifecycle script calls `vp config` to reinstall it. So a fresh clone activates hooks automatically. Never hand-edit `.vite-hooks/_`. Change `.vite-hooks/pre-commit` or the `staged` block instead. Run `vp hooks status` to confirm `core.hooksPath` points at the dispatcher, before trusting that a commit was checked.
 
-## `send_later` (self-scheduled check-ins)
+## Pull request events, not scheduled check-ins
 
-This works without approval friction in this environment. Confirm registration via `list_triggers` whenever a schedule matters.
+Do not schedule a check-in to watch a pull request. `subscribe_pr_activity` already wakes the session for each CI result, review, comment, merge and close. A scheduled check-in on top of that spends tokens twice for the same news. End the turn after subscribing. The next event wakes you.
+
+Use `send_later` only when the user asks for a reminder. Confirm a schedule via `list_triggers`.
 
 ## Chat tone
 

@@ -14,7 +14,7 @@ If the package has not been published to npm yet, a maintainer must bootstrap it
 
 1. Sign in to npm with an account that owns the package name and has two-factor authentication enabled.
 2. Start from a clean checkout of the commit to release.
-3. Run `vp install --frozen-lockfile`, then `vp check`, then `vp test`, then `vp pack`.
+3. Run `vp install --frozen-lockfile`, then `vp check`, then `vp pack`, then `vp test`.
 4. Confirm the tarball with `npm pack --dry-run`.
 5. Run `npm publish --access public`.
 6. This manual step is the only publish that requires you to log in to npm interactively.

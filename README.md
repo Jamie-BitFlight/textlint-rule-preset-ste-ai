@@ -287,7 +287,6 @@ Run `vp pack` first. The self-link needs a built `dist/` to resolve into. Then `
 | [`docs/rule-pack-import.md`](docs/rule-pack-import.md) | supplying licensed material |
 | [`docs/llama-cpp-setup.md`](docs/llama-cpp-setup.md) | running the model service |
 | [`docs/fixtures.md`](docs/fixtures.md) | the corpus and its provenance |
-| [`docs/implementation-report.md`](docs/implementation-report.md) | what was built and verified |
 | [`docs/extension-roadmap.md`](docs/extension-roadmap.md) | where this goes next, and what is blocked |
 | [`PLUGIN.md`](PLUGIN.md) | this repository as a Claude Code plugin |
 

@@ -62,7 +62,7 @@ The findings are identical. What changes is the authority reported for them. Com
 
 A pack cannot elevate itself. It declares `authority: "normative"` in both runs. Any JSON file can declare that, so the declaration alone buys nothing. The operator must name the pack's `metadata.id` in `trustedRulePackIds` before the linter acts on it. Until then the pack's data is used and its authority is capped at `supplementary`.
 
-The human-readable output still ends with `Provisional rules only; no conformance claim.` in every run, including the trusted one. That line is unconditional today. See [`docs/DISCLAIMER.md`](../../docs/DISCLAIMER.md) and `docs/design/64-layered-rule-packs/02-authority-trust.md`, which record why it under-claims on purpose. Read the `--json` output when you need the authority the linter actually acted on.
+The human-readable output still ends with `Provisional rules only; no conformance claim.` in every run, including the trusted one. That line is unconditional today. See [`docs/DISCLAIMER.md`](../../docs/DISCLAIMER.md) and section B of [`docs/design/64-layered-rule-packs/00-decisions.md`](../../docs/design/64-layered-rule-packs/00-decisions.md). They record why it under-claims on purpose. Read the `--json` output when you need the authority the linter actually acted on.
 
 ## What to copy
 

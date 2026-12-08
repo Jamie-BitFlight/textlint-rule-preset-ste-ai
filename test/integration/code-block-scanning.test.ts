@@ -155,4 +155,12 @@ describe('codeBlocks.scanLanguages', () => {
     );
     expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
   });
+
+  it('reads every paragraph of a listed fence in a list item, also after a blank line', () => {
+    const text = '1. Step.\n\n    ~~~markdown\n\n    Utilise the valve.\n    ~~~\n';
+    const hits = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+  });
 });

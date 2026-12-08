@@ -279,9 +279,16 @@ function findFences(
     if (fenceLanguageIsScanned(open[4] ?? '', languages)) {
       // Only the fence lines stay protected, so the info string is never read as prose. The body
       // is scanned. A fence nested inside it stays fully protected, whatever its language.
-      out.push({ start: offset + open.index, end: offset + bodyStart });
+      // The `>` markers and the indentation before each fence line stay unmasked. The later
+      // indented-code pass reads that indentation to know that the body is inside a list item.
+      const openLead = (open[1] ?? '').length + (open[2] ?? '').length;
+      out.push({ start: offset + open.index + openLead, end: offset + bodyStart });
       findFences(masked.slice(bodyStart, closeStart), offset + bodyStart, [], out);
-      if (closeStart < end) out.push({ start: offset + closeStart, end: offset + end });
+      if (closeStart < end) {
+        const closeLead =
+          /^(?:[ \t]{0,3}>[ \t]?)*[ \t]*/.exec(masked.slice(closeStart, end))?.[0].length ?? 0;
+        out.push({ start: offset + closeStart + closeLead, end: offset + end });
+      }
     } else {
       out.push({ start: offset + open.index, end: offset + end });
     }

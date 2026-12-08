@@ -171,4 +171,12 @@ describe('codeBlocks.scanLanguages', () => {
     );
     expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
   });
+
+  it('reads a list paragraph after a fence with more indentation than its list item', () => {
+    const text = '1. Step.\n\n     ~~~sh\n    echo ok\n    ~~~\n\n    Utilise the valve.\n';
+    const hits = analyseTextDeterministic(text).diagnostics.filter((d) =>
+      d.ruleId.endsWith('unapproved-vocabulary'),
+    );
+    expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+  });
 });

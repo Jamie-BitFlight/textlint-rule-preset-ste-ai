@@ -486,6 +486,25 @@ export function fencedCodeProtection(
 ): SourceRange[] {
   const out: SourceRange[] = [];
   collectFencedCode(parse(sourceText).children, sourceText, scanCodeBlockLanguages, out);
+  // One range per line, after the `>` markers and the indentation. The indented-code pass reads that
+  // indentation to know that a line is inside a list item, so it must stay unmasked.
+  return out.flatMap((range) => contentOfEachLine(sourceText, range));
+}
+
+function contentOfEachLine(text: string, range: SourceRange): SourceRange[] {
+  const out: SourceRange[] = [];
+  let lineStart = range.start;
+  while (lineStart < range.end) {
+    const newline = text.indexOf('\n', lineStart);
+    const lineEnd = newline < 0 || newline >= range.end ? range.end : newline;
+    // The first line of a range already starts after its container prefix.
+    const lead =
+      lineStart === range.start
+        ? 0
+        : (/^(?:[ \t]{0,3}>[ \t]?)*[ \t]*/.exec(text.slice(lineStart, lineEnd))?.[0].length ?? 0);
+    if (lineStart + lead < lineEnd) out.push({ start: lineStart + lead, end: lineEnd });
+    lineStart = lineEnd + 1;
+  }
   return out;
 }
 

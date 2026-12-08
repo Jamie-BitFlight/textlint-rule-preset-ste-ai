@@ -224,77 +224,33 @@ export function fenceLanguageIsScanned(infoString: string, languages: readonly s
 }
 
 /**
- * Find where a fence ends, in one walk over the lines after its opening line. The fence ends at its
- * closing line. Inside a blockquote, it also ends at the first line with fewer `>` markers, which
- * ends the blockquote. A fence indented by 4 or more columns is inside a list item. It also ends at
- * the first non-blank line with less indentation, which ends the list item.
+ * The fallback line scan for fenced code, used only when no parser-derived `fencedCode` ranges are
+ * given. It finds top-level fences only. A fence in a listed language keeps only its fence lines
+ * protected, and every fence in its body stays fully protected.
  */
-function findFenceEnd(
-  text: string,
-  from: number,
-  depth: number,
-  indent: number,
-  closeLine: RegExp,
-): { readonly closeStart: number; readonly end: number } {
-  const quoted = new RegExp(`^(?:[ \\t]{0,3}>[ \\t]?){${depth}}`);
-  let lineStart = from;
-  while (lineStart < text.length) {
-    const newline = text.indexOf('\n', lineStart);
-    const lineEnd = newline < 0 ? text.length : newline;
-    const line = text.slice(lineStart, lineEnd);
-    const prefix = quoted.exec(line);
-    if (prefix === null) return { closeStart: lineStart, end: lineStart };
-    const content = line.slice(prefix[0].length);
-    const contentIndent = /^[ \t]*/.exec(content)?.[0].length ?? 0;
-    if (indent >= 4 && content.trim() !== '' && contentIndent < indent) {
-      return { closeStart: lineStart, end: lineStart };
-    }
-    if (closeLine.test(line)) return { closeStart: lineStart, end: lineEnd };
-    lineStart = lineEnd + 1;
-  }
-  return { closeStart: text.length, end: text.length };
-}
-
 function findFences(
   masked: string,
   offset: number,
   languages: readonly string[],
   out: SourceRange[],
 ): void {
-  // A fence can sit inside a blockquote, so `>` markers may come before it on each line. It can
-  // also sit inside a list item, so it can have 4 or more columns of indentation.
-  const re = /^((?:[ \t]{0,3}>[ \t]?)*)([ \t]*)(`{3,}|~{3,})([^\n]*)\n?/gm;
+  const re = /^([ \t]{0,3})(`{3,}|~{3,})([^\n]*)\n?/gm;
   let searchFrom = 0;
   while (searchFrom < masked.length) {
     re.lastIndex = searchFrom;
     const open = re.exec(masked);
     if (open === null) break;
-    const fence = open[3] ?? '';
+    const fence = open[2] ?? '';
     const marker = fence[0] ?? '`';
     const bodyStart = open.index + open[0].length;
-    // The closing fence must have the same number of `>` markers as the opening fence.
-    const depth = (open[1] ?? '').split('>').length - 1;
-    const indent = (open[2] ?? '').length;
-    // A closing fence can have at most 3 columns of indentation more than its container. At the top
-    // level, more than 3 columns makes the line code, not a closing fence.
-    const closeIndent = indent < 4 ? 3 : indent + 3;
-    const closeLine = new RegExp(
-      `^(?:[ \\t]{0,3}>[ \\t]?){${depth}}[ \\t]{0,${closeIndent}}${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
-    );
-    const { closeStart, end } = findFenceEnd(masked, bodyStart, depth, indent, closeLine);
-    if (fenceLanguageIsScanned(open[4] ?? '', languages)) {
-      // Only the fence lines stay protected, so the info string is never read as prose. The body
-      // is scanned. A fence nested inside it stays fully protected, whatever its language.
-      // The `>` markers and the indentation before each fence line stay unmasked. The later
-      // indented-code pass reads that indentation to know that the body is inside a list item.
-      const openLead = (open[1] ?? '').length + (open[2] ?? '').length;
-      out.push({ start: offset + open.index + openLead, end: offset + bodyStart });
+    const closeRe = new RegExp(`^[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`, 'm');
+    const close = closeRe.exec(masked.slice(bodyStart));
+    const closeStart = close === null ? masked.length : bodyStart + close.index;
+    const end = close === null ? masked.length : closeStart + close[0].length;
+    if (fenceLanguageIsScanned(open[3] ?? '', languages)) {
+      out.push({ start: offset + open.index, end: offset + bodyStart });
       findFences(masked.slice(bodyStart, closeStart), offset + bodyStart, [], out);
-      if (closeStart < end) {
-        const closeLead =
-          /^(?:[ \t]{0,3}>[ \t]?)*[ \t]*/.exec(masked.slice(closeStart, end))?.[0].length ?? 0;
-        out.push({ start: offset + closeStart + closeLead, end: offset + end });
-      }
+      if (closeStart < end) out.push({ start: offset + closeStart, end: offset + end });
     } else {
       out.push({ start: offset + open.index, end: offset + end });
     }

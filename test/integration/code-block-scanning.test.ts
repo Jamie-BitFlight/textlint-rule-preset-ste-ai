@@ -147,4 +147,12 @@ describe('codeBlocks.scanLanguages', () => {
     );
     expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
   });
+
+  it('does not close a top-level fence at a fence line with 4 columns of indentation', () => {
+    const text = '~~~sh\n    ~~~\necho ok\n~~~\n\nUtilise the valve.\n';
+    const hits = analyseTextDeterministic(text).diagnostics.filter((d) =>
+      d.ruleId.endsWith('unapproved-vocabulary'),
+    );
+    expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+  });
 });

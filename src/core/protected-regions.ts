@@ -269,8 +269,11 @@ function findFences(
     // The closing fence must have the same number of `>` markers as the opening fence.
     const depth = (open[1] ?? '').split('>').length - 1;
     const indent = (open[2] ?? '').length;
+    // A closing fence can have at most 3 columns of indentation more than its container. At the top
+    // level, more than 3 columns makes the line code, not a closing fence.
+    const closeIndent = indent < 4 ? 3 : indent + 3;
     const closeLine = new RegExp(
-      `^(?:[ \\t]{0,3}>[ \\t]?){${depth}}[ \\t]*${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
+      `^(?:[ \\t]{0,3}>[ \\t]?){${depth}}[ \\t]{0,${closeIndent}}${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
     );
     const { closeStart, end } = findFenceEnd(masked, bodyStart, depth, indent, closeLine);
     if (fenceLanguageIsScanned(open[4] ?? '', languages)) {

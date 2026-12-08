@@ -449,7 +449,18 @@ function* walkFencedBody(
   const afterOpen = codeBlock.raw.slice(openLength);
   const closeMatch = /(?:^|\n)(?:[ \t]{0,3}>[ \t]?)*[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(afterOpen);
   const offset = codeBlock.range[0] + openLength;
-  const body = closeMatch === null ? afterOpen : afterOpen.slice(0, closeMatch.index + 1);
+  // In a list item, each body line has the indentation of the fence. Standalone, 4 or more columns of
+  // indentation make an indented code block. So the indentation moves to the end of the line before,
+  // where it changes no offset of the body text.
+  const lineStart = ctx.sourceText.lastIndexOf('\n', codeBlock.range[0] - 1) + 1;
+  const fenceIndent =
+    /^[ \t]*/.exec(ctx.sourceText.slice(lineStart, codeBlock.range[0]))?.[0].length ?? 0;
+  const indented = new RegExp(`\\n[ \\t]{1,${Math.max(fenceIndent, 1)}}`, 'g');
+  const rawBody = closeMatch === null ? afterOpen : afterOpen.slice(0, closeMatch.index + 1);
+  const body =
+    fenceIndent === 0
+      ? rawBody
+      : `\n${rawBody}`.replace(indented, (run) => `${' '.repeat(run.length - 1)}\n`).slice(1);
   // Everything before the body becomes blank lines of the same length, so the parser reports
   // source offsets directly and no node has to be moved after parsing. Inside a blockquote, each
   // body line keeps its `>` markers, so the body parses as a blockquote of the same depth.

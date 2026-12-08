@@ -129,4 +129,22 @@ describe('codeBlocks.scanLanguages', () => {
     );
     expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
   });
+
+  it('reads a listed fence inside a list item with 4 columns of indentation', () => {
+    for (const fence of ['```', '~~~']) {
+      const text = `1. Step.\n\n    ${fence}markdown\n    Utilise the valve.\n    ${fence}\n\nUse it.\n`;
+      const hits = analyseTextDeterministic(text, {
+        config: { codeBlocks: { scanLanguages: ['markdown'] } },
+      }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+      expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+    }
+  });
+
+  it('ends an unclosed fence in a list item where the list item ends', () => {
+    const text = '1. Step.\n\n    ```sh\n    echo ok\n\nUtilise the valve.\n';
+    const hits = analyseTextDeterministic(text).diagnostics.filter((d) =>
+      d.ruleId.endsWith('unapproved-vocabulary'),
+    );
+    expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+  });
 });

@@ -308,7 +308,7 @@ async function maybeSemanticFix(
   range: SourceRange,
 ): Promise<TextFix | undefined> {
   if (!input.autofix.enabled || !input.autofix.allowSemanticFixes) return undefined;
-  if (candidate.admonition !== 'none') return undefined;
+  if (candidate.admonition !== 'none' && !input.autofix.allowInAdmonitions) return undefined;
   const replacement = replacements[0];
   if (replacement === undefined || replacement.length === 0) return undefined;
 

@@ -80,6 +80,41 @@ function weakSignalHandler(body: { messages?: { role: string; content: string }[
   };
 }
 
+/** Count the semantic-gated fixes for a passage inside a warning, with a fake service that approves the rewrite. */
+async function semanticFixesInWarning(allowInAdmonitions: boolean): Promise<number> {
+  let callCount = 0;
+  service = await startFakeSemanticService({
+    handler: (body) => {
+      callCount += 1;
+      const isGate = callCount > 1;
+      const user = body.messages?.find((m) => m.role === 'user')?.content ?? '';
+      const ruleId = /ruleId:\s*(\S+)/.exec(user)?.[1] ?? 'unknown';
+      return {
+        content: verdictJson({
+          ruleId,
+          status: isGate ? 'compliant' : 'violation',
+          confidence: 0.95,
+          evidenceStart: 0,
+          evidenceEnd: isGate ? 0 : 6,
+          explanation: isGate ? 'no difference found' : 'Two actions.',
+          suggestedReplacements: isGate ? [] : ['Detach the guard'],
+          meaningPreserved: true,
+        }),
+      };
+    },
+  });
+
+  const result = await analyseText(`[WARNING]\n\n${TWO_ACTIONS}`, {
+    config: {
+      ...semanticConfig(service.url),
+      autofix: { allowSemanticFixes: true, allowInAdmonitions },
+    },
+  });
+  await service.close();
+  service = undefined;
+  return result.diagnostics.filter((d) => d.fix?.safety === 'semantic-gated').length;
+}
+
 describe('llama.cpp client against a real server', () => {
   it('sends an OpenAI-shaped body and parses the reply', async () => {
     let seen: unknown;
@@ -484,6 +519,11 @@ describe('semantic autofix gate', () => {
       (d) => d.producedBy === 'semantic' && d.fix !== undefined,
     );
     expect(fixed?.fix?.safety).toBe('semantic-gated');
+  });
+
+  it('attaches a semantic fix inside a warning only when allowInAdmonitions is true', async () => {
+    expect(await semanticFixesInWarning(false)).toBe(0);
+    expect(await semanticFixesInWarning(true)).toBe(1);
   });
 
   it('withholds the fix when the equivalence gate reports a meaning change', async () => {

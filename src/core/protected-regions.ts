@@ -17,6 +17,12 @@ export interface ProtectedRegionOptions {
    * language. Only the fence lines stay protected for a matching block.
    */
   readonly scanCodeBlockLanguages: readonly string[];
+  /**
+   * The ranges of fenced code to protect, found by a real Markdown parser. `src/analysis/analyse.ts`
+   * supplies them from `fencedCodeProtection` in `src/reader/markdown-reader.ts`, so protection agrees
+   * with the reader. Without them, the fenced-code pass falls back to its own line scan.
+   */
+  readonly fencedCode?: readonly SourceRange[];
 }
 
 export const defaultProtectedRegionOptions: ProtectedRegionOptions = {
@@ -306,6 +312,7 @@ const fencedCodePass: Pass = {
   opaque: true,
   note: 'Fenced code must never be rewritten or lexically judged.',
   find: (masked, _raw, options) => {
+    if (options.fencedCode !== undefined) return [...options.fencedCode];
     const out: SourceRange[] = [];
     findFences(masked, 0, options.scanCodeBlockLanguages, out);
     return out;

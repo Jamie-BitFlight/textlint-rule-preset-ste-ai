@@ -440,31 +440,106 @@ function* walkChildren(children: readonly AnyTxtNode[], ctx: WalkContext): Gener
  * The body is parsed as Markdown on its own, at its real source offset, so each unit points at the
  * real source text. The closing fence line is not part of the body.
  */
-function* walkFencedBody(
+/**
+ * The body of a fenced code block, as Markdown source that parses at its real offsets.
+ *
+ * The closing fence line is not part of the body. Everything before the body becomes blank lines of
+ * the same length, so the parser reports source offsets directly and no node has to be moved after
+ * parsing. Inside a blockquote, each body line keeps its `>` markers, so the body parses as a
+ * blockquote of the same depth. In a list item, each body line has the indentation of the fence.
+ * Standalone, 4 or more columns of indentation make an indented code block. So the indentation
+ * moves to the end of the line before, where it changes no offset of the body text.
+ */
+function fencedBodySource(
   codeBlock: { readonly raw: string; readonly range: readonly [number, number] },
   openLength: number,
-  admonition: AdmonitionKind,
-  ctx: WalkContext,
-): Generator<TextUnit> {
+  sourceText: string,
+): string {
   const afterOpen = codeBlock.raw.slice(openLength);
-  const closeMatch = /(?:^|\n)(?:[ \t]{0,3}>[ \t]?)*[ \t]{0,3}(`{3,}|~{3,})[ \t]*$/.exec(afterOpen);
+  const closeMatch = /(?:^|\n)(?:[ \t]{0,3}>[ \t]?)*[ \t]*(`{3,}|~{3,})[ \t]*$/.exec(afterOpen);
   const offset = codeBlock.range[0] + openLength;
-  // In a list item, each body line has the indentation of the fence. Standalone, 4 or more columns of
-  // indentation make an indented code block. So the indentation moves to the end of the line before,
-  // where it changes no offset of the body text.
-  const lineStart = ctx.sourceText.lastIndexOf('\n', codeBlock.range[0] - 1) + 1;
+  const lineStart = sourceText.lastIndexOf('\n', codeBlock.range[0] - 1) + 1;
   const fenceIndent =
-    /^[ \t]*/.exec(ctx.sourceText.slice(lineStart, codeBlock.range[0]))?.[0].length ?? 0;
+    /^[ \t]*/.exec(sourceText.slice(lineStart, codeBlock.range[0]))?.[0].length ?? 0;
   const indented = new RegExp(`\\n[ \\t]{1,${Math.max(fenceIndent, 1)}}`, 'g');
   const rawBody = closeMatch === null ? afterOpen : afterOpen.slice(0, closeMatch.index + 1);
   const body =
     fenceIndent === 0
       ? rawBody
       : `\n${rawBody}`.replace(indented, (run) => `${' '.repeat(run.length - 1)}\n`).slice(1);
-  // Everything before the body becomes blank lines of the same length, so the parser reports
-  // source offsets directly and no node has to be moved after parsing. Inside a blockquote, each
-  // body line keeps its `>` markers, so the body parses as a blockquote of the same depth.
-  const padded = ctx.sourceText.slice(0, offset).replace(/[^\r\n]/g, ' ') + body;
+  return sourceText.slice(0, offset).replace(/[^\r\n]/g, ' ') + body;
+}
+
+/** The opening line of a fenced code block: optional indentation, the fence, the info string. */
+const FENCE_OPEN = /^[ \t]*(`{3,}|~{3,})([^\n]*)\n/;
+
+/**
+ * The source ranges that protection must cover for every fenced code block in `sourceText`.
+ *
+ * The Markdown parser finds the blocks, so these ranges agree with the blocks the reader skips or
+ * reads. A block in a listed language keeps only its fence lines protected, without the `>`
+ * markers or the indentation before them. Every block inside its body stays fully protected.
+ */
+export function fencedCodeProtection(
+  sourceText: string,
+  scanCodeBlockLanguages: readonly string[],
+): SourceRange[] {
+  const out: SourceRange[] = [];
+  collectFencedCode(parse(sourceText).children, sourceText, scanCodeBlockLanguages, out);
+  return out;
+}
+
+function collectFencedCode(
+  nodes: readonly unknown[],
+  sourceText: string,
+  languages: readonly string[],
+  out: SourceRange[],
+): void {
+  for (const node of nodes) {
+    if (typeof node !== 'object' || node === null) continue;
+    if ('type' in node && node.type === 'CodeBlock' && 'raw' in node && 'range' in node) {
+      const raw = typeof node.raw === 'string' ? node.raw : '';
+      const range = Array.isArray(node.range) ? node.range : [];
+      const start = typeof range[0] === 'number' ? range[0] : 0;
+      const end = typeof range[1] === 'number' ? range[1] : start;
+      const open = FENCE_OPEN.exec(raw) ?? /^[ \t]*(`{3,}|~{3,})([^\n]*)$/.exec(raw);
+      // An indented code block has no fence. The indented-code pass protects it.
+      if (open === null) continue;
+      if (!fenceLanguageIsScanned(open[2] ?? '', languages) || !open[0].endsWith('\n')) {
+        out.push({ start, end });
+        continue;
+      }
+      const openLead = /^[ \t]*/.exec(raw)?.[0].length ?? 0;
+      out.push({ start: start + openLead, end: start + open[0].length });
+      const lastNewline = raw.lastIndexOf('\n');
+      const lastLine = raw.slice(lastNewline + 1);
+      const fence = open[1] ?? '```';
+      const close = /^((?:[ \t]{0,3}>[ \t]?)*[ \t]*)(`{3,}|~{3,})[ \t]*$/.exec(lastLine);
+      if (
+        close !== null &&
+        lastNewline >= open[0].length - 1 &&
+        (close[2] ?? '').startsWith(fence[0] ?? '`') &&
+        (close[2] ?? '').length >= fence.length
+      ) {
+        out.push({ start: start + lastNewline + 1 + (close[1] ?? '').length, end });
+      }
+      const body = fencedBodySource({ raw, range: [start, end] }, open[0].length, sourceText);
+      collectFencedCode(parse(body).children, sourceText, [], out);
+      continue;
+    }
+    if ('children' in node && Array.isArray(node.children)) {
+      collectFencedCode(node.children, sourceText, languages, out);
+    }
+  }
+}
+
+function* walkFencedBody(
+  codeBlock: { readonly raw: string; readonly range: readonly [number, number] },
+  openLength: number,
+  admonition: AdmonitionKind,
+  ctx: WalkContext,
+): Generator<TextUnit> {
+  const padded = fencedBodySource(codeBlock, openLength, ctx.sourceText);
   const units = walkChildren(parse(padded).children, {
     ...ctx,
     // A fence inside the body stays protected, whatever its language.

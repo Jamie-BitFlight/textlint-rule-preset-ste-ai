@@ -163,4 +163,12 @@ describe('codeBlocks.scanLanguages', () => {
     }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
     expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
   });
+
+  it('closes a fence in a list item with a 3-column content indent at a 4-column closing fence', () => {
+    const text = '1. Step.\n\n   ~~~sh\n   echo ok\n    ~~~\n\nUtilise the valve.\n';
+    const hits = analyseTextDeterministic(text).diagnostics.filter((d) =>
+      d.ruleId.endsWith('unapproved-vocabulary'),
+    );
+    expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
+  });
 });

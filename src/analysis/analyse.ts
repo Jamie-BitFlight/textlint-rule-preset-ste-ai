@@ -33,7 +33,7 @@ import type {
 import { deterministicRules } from '../deterministic/index.js';
 import { LlamaCppClient } from '../model-client/llama-client.js';
 import type { ModelTransport } from '../model-client/types.js';
-import { readMarkdownUnitsSync } from '../reader/markdown-reader.js';
+import { fencedCodeProtection, readMarkdownUnitsSync } from '../reader/markdown-reader.js';
 import { readPlainTextUnitsSync } from '../reader/plain-text-reader.js';
 import type { TextUnit } from '../reader/types.js';
 import { resolveRulePack, verifiedAuthority } from '../rule-pack/loader.js';
@@ -262,6 +262,9 @@ function prepareRun(
     approvedTerms: [...config.approvedTerms, ...pack.approvedTechnicalTerms],
     extraPatterns: screenedPatterns.accepted,
     scanCodeBlockLanguages: config.codeBlocks.scanLanguages,
+    ...(format === 'markdown'
+      ? { fencedCode: fencedCodeProtection(text, config.codeBlocks.scanLanguages) }
+      : {}),
   };
   const preparation = prepareDocument(sourceDoc, protectedRegionOptions);
   const document = analyseDocument(sourceDoc, {

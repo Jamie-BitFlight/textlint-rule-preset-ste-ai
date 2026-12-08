@@ -231,7 +231,7 @@ Rule _code_ does not change in either case.
   - a modal.
   - an ordering word.
 
-  They also refuse a fix that sits in an admonition.
+  They also refuse a fix that sits in an admonition, unless `autofix.allowInAdmonitions` is true.
 
 - It cannot make the linter print conformance wording on its own. The `--json` output does carry a `conformance.claim` field. That field is gated by `packPermitsConformanceClaim()` in `src/rule-pack/loader.ts`, which needs all three of the following.
   - The pack declares `authority: "normative"`.

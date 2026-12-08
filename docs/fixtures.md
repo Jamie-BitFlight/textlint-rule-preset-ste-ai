@@ -186,7 +186,7 @@ That check runs `scripts/merge-candidate-verdicts.mjs --check`, which does two t
 | the full validator passes | provenance and licences |
 | no diagnostic lands inside a code fence, on any fixture | the protected-region guarantee, on real input |
 | every diagnostic quotes non-empty real source | offset integrity, on real input |
-| no fix lands inside an admonition, on any fixture | the autofix policy, on real input |
+| with the default settings, no fix lands inside an admonition, on any fixture | the autofix policy, on real input |
 | protected literals survive every rewrite | corpus integrity |
 | code fences are byte-identical across a pair | corpus integrity |
 | violation count never increases after a rewrite | the rewrite did not make things worse |

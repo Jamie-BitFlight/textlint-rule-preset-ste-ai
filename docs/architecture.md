@@ -179,13 +179,13 @@ There are two gates. Both are mandatory.
 2. **`gateFix()`** refuses a fix in any of the cases below.
    - Autofix is off.
    - The rule is not `fixable`.
-   - The span sits in any admonition (`danger`, `warning`, `caution` or `note`).
+   - The span sits in an admonition (`danger`, `warning`, `caution` or `note`), and `autofix.allowInAdmonitions` is false. That is the default.
    - The span overlaps a protected region.
    - A `semantic-gated` fix is not explicitly permitted.
 
 `checkFixSafety` first normalises negative contractions. It also normalises register variants of ordering words, such as `whilst` and `while`, or `prior to` and `before`. So the check compares _relations_ and not spellings.
 
-`autofix.allowInAdmonitions` defaults to false. When it is false, `gateFix` refuses every fix inside an admonition and names the admonition in the reason.
+When `gateFix` refuses a fix inside an admonition, the reason names the admonition. The semantic fix path in `src/semantic/analyse.ts` uses the same option.
 
 A semantic rewrite needs more than that. It needs an **independent** `rewrite-equivalence` request. The evaluator's own `meaningPreserved` flag is not enough. That flag comes from the same call that proposed the change. Every protected literal in the span must also survive verbatim.
 

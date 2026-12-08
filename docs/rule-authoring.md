@@ -154,12 +154,12 @@ Use `sentence.masked` for `passage`. Do not use `sentence.raw`, except when the 
 3. **protected content** — the same wording inside inline code, a fence, a URL, or a path is ignored.
 4. **options** — each option changes behaviour, and `{}` parses.
 5. **fix** — the fix text is exact, and the refusal cases produce no fix.
-6. **admonition** — nothing is fixed inside a warning.
+6. **admonition** — with the default settings, nothing is fixed inside a warning.
 
 Then check the corpus-wide invariants still hold:
 
 ```bash
-vp test test/fixtures      # no diagnostic lands in a code fence; no fix lands in an admonition
+vp test test/fixtures      # no diagnostic lands in a code fence; with the default settings, no fix lands in an admonition
 vp test test/architecture  # boundaries intact
 ```
 

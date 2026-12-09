@@ -15,6 +15,9 @@ const { spawn, spawnSync } = require('node:child_process');
 const { createRequire } = require('node:module');
 
 const TEXTLINT_TIMEOUT_MS = 20_000;
+// One deadline for the whole worker. With the kill grace, it stays well below the 60-second
+// timeout in hooks.json. Each version still gets its own TEXTLINT_TIMEOUT_MS inside it.
+const LINT_DEADLINE_MS = 45_000;
 const SIGKILL_GRACE_MS = 2_000;
 const MAX_RESULT_BYTES = 5 * 1024 * 1024;
 const IS_LINT_WORKER = process.argv[2] === '--lint-worker';
@@ -259,10 +262,12 @@ function countErrors(runtime, configPath, lintCwd, realFilePath, contents) {
     let settled = false;
     let timedOut = false;
     let termTimer;
+    let deadlineTimer;
     let killTimer;
 
     const clearState = () => {
       clearTimeout(termTimer);
+      clearTimeout(deadlineTimer);
       clearTimeout(killTimer);
       if (pendingChild === child) pendingChild = undefined;
     };
@@ -273,18 +278,22 @@ function countErrors(runtime, configPath, lintCwd, realFilePath, contents) {
       reject(error);
     };
 
+    const timeOut = () => {
+      if (settled || timedOut) return;
+      timedOut = true;
+      clearTimeout(termTimer);
+      clearTimeout(deadlineTimer);
+      terminateTree(child, 'SIGTERM');
+      killTimer = setTimeout(() => {
+        terminateTree(child, 'SIGKILL');
+        child.stdin.destroy();
+        child.stdout.destroy();
+        fail(new Error('textlint timed out'));
+      }, SIGKILL_GRACE_MS);
+    };
     const armTimeout = () => {
       clearTimeout(termTimer);
-      termTimer = setTimeout(() => {
-        timedOut = true;
-        terminateTree(child, 'SIGTERM');
-        killTimer = setTimeout(() => {
-          terminateTree(child, 'SIGKILL');
-          child.stdin.destroy();
-          child.stdout.destroy();
-          fail(new Error('textlint timed out'));
-        }, SIGKILL_GRACE_MS);
-      }, TEXTLINT_TIMEOUT_MS);
+      termTimer = setTimeout(timeOut, TEXTLINT_TIMEOUT_MS);
     };
 
     child.stdout.on('data', (chunk) => {
@@ -310,6 +319,21 @@ function countErrors(runtime, configPath, lintCwd, realFilePath, contents) {
         if (lintedErrors.length > contents.length) {
           terminateTree(child, 'SIGKILL');
           fail(new Error('textlint returned too many results'));
+          return;
+        }
+        if (lintedErrors.length === contents.length) {
+          // Every expected result is here. Do not wait for the worker to exit.
+          if (stdoutBuffer.length !== 0) {
+            terminateTree(child, 'SIGKILL');
+            fail(new Error('textlint returned too many results'));
+            return;
+          }
+          settled = true;
+          clearState();
+          terminateTree(child, 'SIGKILL');
+          child.stdin.destroy();
+          child.stdout.destroy();
+          resolve(lintedErrors);
           return;
         }
         // Each content version keeps the full timeout that a separate CLI call had before the
@@ -349,6 +373,7 @@ function countErrors(runtime, configPath, lintCwd, realFilePath, contents) {
     });
 
     armTimeout();
+    deadlineTimer = setTimeout(timeOut, LINT_DEADLINE_MS);
 
     child.stdin.end(
       JSON.stringify({

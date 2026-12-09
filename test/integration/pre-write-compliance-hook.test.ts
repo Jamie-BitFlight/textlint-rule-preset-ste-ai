@@ -88,7 +88,7 @@ function makeScratchDir(prefix: string): string {
 function installStubTextlint(
   projectDir: string,
   options: {
-    mode?: 'normal' | 'trap' | 'trap-exit';
+    mode?: 'normal' | 'trap' | 'trap-exit' | 'linger';
     withGlob?: boolean;
     delayMs?: number;
     paddingBytes?: number;
@@ -131,6 +131,10 @@ function installStubTextlint(
       "      process.on('SIGTERM', () => process.stdout.end('[{\"messages\":[]}]', () => process.exit(0)));",
       '      setInterval(() => {}, 1000);',
       '      await new Promise(() => {});',
+      "    } else if (scenario.mode === 'linger') {",
+      '      // Return every result, but keep the process alive after the last one.',
+      "      process.on('SIGTERM', () => {});",
+      '      setInterval(() => {}, 1000);',
       '    }',
       '    if (Number.isFinite(scenario.delayMs)) await new Promise((resolve) => setTimeout(resolve, scenario.delayMs));',
       '    const messages = [];',
@@ -157,7 +161,7 @@ function installStubTextlint(
 function makeStubProject(
   options: {
     ignore?: string;
-    mode?: 'normal' | 'trap' | 'trap-exit';
+    mode?: 'normal' | 'trap' | 'trap-exit' | 'linger';
     rules?: Record<string, unknown>;
     withGlob?: boolean;
     delayMs?: number;
@@ -206,10 +210,19 @@ function readLoads(projectDir: string): Array<{
     .map((line) => JSON.parse(line));
 }
 
-function copyHookWithLimits(options: { timeoutMs?: number; maxResultBytes?: number }): string {
+function copyHookWithLimits(options: {
+  timeoutMs?: number;
+  deadlineMs?: number;
+  maxResultBytes?: number;
+}): string {
   const copiedHookDir = makeScratchDir('ste-ai-hook-limits-');
   const copiedHookPath = join(copiedHookDir, 'hook.cjs');
   let source = readFileSync(hookPath, 'utf8');
+  if (options.deadlineMs !== undefined) {
+    const declaration = 'const LINT_DEADLINE_MS = 45_000;';
+    if (!source.includes(declaration)) throw new Error(`hook does not declare ${declaration}`);
+    source = source.replace(declaration, `const LINT_DEADLINE_MS = ${String(options.deadlineMs)};`);
+  }
   if (options.timeoutMs !== undefined) {
     source = source.replace(
       'const TEXTLINT_TIMEOUT_MS = 20_000;',
@@ -494,6 +507,65 @@ describe('block-noncompliant-prose hook', () => {
     ).toBe(2);
     expect(readCalls(projectDir)).toHaveLength(2);
   });
+
+  it('finishes its lint work well inside the hooks.json timeout', () => {
+    const manifest = readFileSync(join(repoRoot, 'hooks/hooks.json'), 'utf8');
+    const timeouts = [...manifest.matchAll(/"timeout":\s*(\d+)/gu)].map((m) => Number(m[1]));
+    expect(timeouts).toHaveLength(1);
+    const hookTimeoutMs = (timeouts[0] ?? 0) * 1_000;
+    const source = readFileSync(hookPath, 'utf8');
+    const constant = (name: string) =>
+      Number(new RegExp(`const ${name} = ([\\d_]+);`, 'u').exec(source)?.[1]?.replaceAll('_', ''));
+    const worstCaseMs = constant('LINT_DEADLINE_MS') + constant('SIGKILL_GRACE_MS');
+    // Leave at least 10 seconds for Node startup, discovery and the verdict itself.
+    expect(hookTimeoutMs).toBeGreaterThan(0);
+    expect(worstCaseMs).toBeLessThanOrEqual(hookTimeoutMs - 10_000);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'returns the verdict as soon as every result arrives, even if the worker lingers',
+    () => {
+      const projectDir = makeStubProject({ mode: 'linger' });
+      const filePath = join(projectDir, 'doc.md');
+      writeFileSync(filePath, 'Existing content.\n');
+      const startedAt = Date.now();
+      const result = runProjectHook(projectDir, {
+        tool_name: 'Write',
+        tool_input: { file_path: filePath, content: 'STE_VIOLATION\n' },
+      });
+      const elapsed = Date.now() - startedAt;
+      expect(result.status).toBe(2);
+      expect(readCalls(projectDir)).toHaveLength(2);
+      // The per-version timeout is 20 seconds. The verdict must not wait for it.
+      expect(elapsed).toBeLessThan(10_000);
+      const lintPid = Number(readFileSync(join(projectDir, '.stub-pid'), 'utf8'));
+      expect(() => process.kill(lintPid, 0)).toThrow(/ESRCH/u);
+    },
+    SUBPROCESS_TEST_TIMEOUT_MS,
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'stops a slow worker at the overall deadline, although each version is inside its own timeout',
+    () => {
+      // Each 3-second lint is inside the 5-second per-version timeout. Two of them pass the
+      // 4-second overall deadline, so the hook fails open before the deadline plus the kill grace.
+      const projectDir = makeStubProject({ delayMs: 3_000 });
+      const filePath = join(projectDir, 'doc.md');
+      writeFileSync(filePath, 'Existing content.\n');
+      const limitedHook = copyHookWithLimits({ timeoutMs: 5_000, deadlineMs: 4_000 });
+      const startedAt = Date.now();
+      const result = runProjectHook(
+        projectDir,
+        { tool_name: 'Write', tool_input: { file_path: filePath, content: 'STE_VIOLATION\n' } },
+        limitedHook,
+      );
+      const elapsed = Date.now() - startedAt;
+      expect(result.status).toBe(0);
+      expect(elapsed).toBeGreaterThanOrEqual(4_000);
+      expect(elapsed).toBeLessThan(4_000 + 2_000 + 2_000);
+    },
+    SUBPROCESS_TEST_TIMEOUT_MS,
+  );
 
   it('preserves a full output budget for each linted version', () => {
     const projectDir = makeStubProject({ paddingBytes: 700 });

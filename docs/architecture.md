@@ -133,7 +133,7 @@ There are five categories. They are deliberately distinct. A reader can then see
 
 ## Semantic subsystem
 
-Rules never issue HTTP requests. They emit `CandidatePassage` values. One `SemanticBroker` decides whether to call a model. It also decides when and how often.
+Rules never issue HTTP requests. They emit `CandidatePassage` values. With `semantic.enabled` false, `analyseText` does not create a broker. The candidates become `review-required` diagnostics from the deterministic pass. Otherwise, one `SemanticBroker` decides whether to call a model. It also decides when and how often.
 
 ```
 CandidatePassage[]

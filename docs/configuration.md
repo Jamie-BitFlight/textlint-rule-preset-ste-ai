@@ -238,6 +238,14 @@ This is the default. With `semantic.enabled` false, no network call is made at a
 
 Passages that would have needed adjudication are reported as `review-required`. A `semantic-disabled` run notice records how many there were. Nothing is silently treated as compliant.
 
+In this mode, `analyseText` does not create the semantic broker. So its result has this shape:
+
+- Each `review-required` diagnostic has `producedBy: 'deterministic'`.
+- The `traces` array is empty.
+- A `brokerDeps.trace` observer gets no call.
+
+The `review-required` diagnostics are the same as the ones from `analyseTextDeterministic`. `test/integration/semantic-service.test.ts` pins this shape.
+
 To be explicit in continuous integration (CI):
 
 ```bash

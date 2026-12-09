@@ -83,4 +83,24 @@ describe('corpus figures in the docs match the annotations', () => {
     const row = /^\| `candidateAdjudications` \|\s*(\d+)\s*\|/mu.exec(readDoc('fixtures.md'));
     expect(Number(row?.[1])).toBe(total(derivedFigures()).candidates);
   });
+
+  it('docs/fixtures.md: names every verdict file and the run it holds', () => {
+    // A new verdict file is a new source of adjudications. The section that says where the records
+    // come from must name it, or it describes a smaller set of runs than the corpus holds.
+    const doc = readDoc('fixtures.md');
+    const section = doc.slice(
+      doc.indexOf('## How the adjudication was run'),
+      doc.indexOf('## What the records are bound to'),
+    );
+    const verdicts = resolve(ROOT, 'fixtures', 'verdicts');
+    for (const file of readdirSync(verdicts).filter((name) => name.endsWith('.json'))) {
+      const parsed: unknown = JSON.parse(readFileSync(resolve(verdicts, file), 'utf8'));
+      const reviewer =
+        typeof parsed === 'object' && parsed !== null && 'reviewer' in parsed
+          ? String(parsed.reviewer)
+          : '';
+      expect(section, file).toContain(`\`${file}\``);
+      expect(section, file).toContain(`\`${reviewer}\``);
+    }
+  });
 });

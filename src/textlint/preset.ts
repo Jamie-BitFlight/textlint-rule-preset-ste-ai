@@ -1,6 +1,6 @@
 import type { TextlintRuleModule } from '@textlint/types';
 import { deterministicRules } from '../deterministic/index.js';
-import { createSteTextlintRule } from './adapter.js';
+import { createSteTextlintRule, isEnabledByDefault } from './adapter.js';
 
 /**
  * textlint preset.
@@ -24,7 +24,8 @@ const rulesConfig: Record<string, boolean | Record<string, unknown>> = {};
 
 for (const rule of deterministicRules) {
   rules[rule.meta.id] = createSteTextlintRule(rule.meta.id);
-  rulesConfig[rule.meta.id] = true;
+  // A rule that the bundled pack turns off stays off until the project turns it on.
+  rulesConfig[rule.meta.id] = isEnabledByDefault(rule.meta.id);
 }
 
 /** Rule modules keyed by bare rule id. */

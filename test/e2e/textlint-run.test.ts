@@ -114,7 +114,11 @@ describe('textlint lint run', () => {
       false,
     );
     expect(starts).toHaveLength(1);
-    expect(starts[0]?.get('abbreviation-introduction')).toEqual({ additionalWellKnown: ['ASD'] });
+    // textlint invoked a rule that is off by default, so the adapter turns it on.
+    expect(starts[0]?.get('abbreviation-introduction')).toEqual({
+      enabled: true,
+      additionalWellKnown: ['ASD'],
+    });
     expect(starts[0]?.get('no-contractions')).toEqual({});
   });
 
@@ -193,7 +197,10 @@ describe('textlint lint run', () => {
     expect(
       starts.map((configuredRules) => configuredRules.get('abbreviation-introduction')),
     ).toEqual(
-      expect.arrayContaining([{ additionalWellKnown: ['ASD'] }, { additionalWellKnown: ['MIT'] }]),
+      expect.arrayContaining([
+        { enabled: true, additionalWellKnown: ['ASD'] },
+        { enabled: true, additionalWellKnown: ['MIT'] },
+      ]),
     );
   });
 
@@ -587,9 +594,12 @@ describe('run-level notices, reported once regardless of which rules are enabled
 });
 
 describe('preset shape', () => {
-  it('exposes one rule module per core rule and enables them all by default', () => {
+  it('exposes one rule module per core rule and enables each rule the bundled pack enables', () => {
     expect(Object.keys(rules)).toHaveLength(14);
-    expect(Object.values(rulesConfig).every((v) => v === true)).toBe(true);
+    const offByDefault = Object.entries(rulesConfig)
+      .filter(([, enabled]) => !enabled)
+      .map(([ruleId]) => ruleId);
+    expect(offByDefault).toEqual(['abbreviation-introduction']);
     for (const rule of Object.values(rules)) {
       expect(typeof rule).toBe('object');
       expect('linter' in rule && 'fixer' in rule).toBe(true);

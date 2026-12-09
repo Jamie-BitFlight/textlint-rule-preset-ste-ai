@@ -103,22 +103,24 @@ This is a different integration shape from surface 3. Surface 3 would gate outgo
 
 Run `npx ste-ai rules` for the current list and count, or `npx ste-ai rules --json | jq length` for just the count. Both read from the live registry, so they stay correct as rules are added or removed.
 
-| Rule                           | Decides?           | Fix                                  |
-| ------------------------------ | ------------------ | ------------------------------------ |
-| `sentence-length-procedural`   | yes                | –                                    |
-| `sentence-length-descriptive`  | yes                | –                                    |
-| `unapproved-vocabulary`        | yes                | when the pack marks it safe          |
-| `preferred-terminology`        | yes                | when the pack marks it safe          |
-| `no-contractions`              | yes                | unambiguous expansions only          |
-| `punctuation-constraints`      | yes                | –                                    |
-| `no-repeated-words`            | yes                | unless it would change negation      |
-| `abbreviation-introduction`    | yes                | –                                    |
-| `number-unit-format`           | yes                | never — quantities are not autofixed |
-| `list-instruction-structure`   | yes                | –                                    |
-| `one-instruction-per-sentence` | obvious shape only | –                                    |
-| `passive-voice-candidate`      | **no** — candidate | –                                    |
-| `noun-cluster-candidate`       | **no** — candidate | –                                    |
-| `ambiguous-pronoun-candidate`  | **no** — candidate | –                                    |
+| Rule                           | Decides?             | Fix                                  |
+| ------------------------------ | -------------------- | ------------------------------------ |
+| `sentence-length-procedural`   | yes                  | –                                    |
+| `sentence-length-descriptive`  | yes                  | –                                    |
+| `unapproved-vocabulary`        | yes                  | when the pack marks it safe          |
+| `preferred-terminology`        | yes                  | when the pack marks it safe          |
+| `no-contractions`              | yes                  | unambiguous expansions only          |
+| `punctuation-constraints`      | yes                  | –                                    |
+| `no-repeated-words`            | yes                  | unless it would change negation      |
+| `abbreviation-introduction`    | yes — off by default | –                                    |
+| `number-unit-format`           | yes                  | never — quantities are not autofixed |
+| `list-instruction-structure`   | yes                  | –                                    |
+| `one-instruction-per-sentence` | obvious shape only   | –                                    |
+| `passive-voice-candidate`      | **no** — candidate   | –                                    |
+| `noun-cluster-candidate`       | **no** — candidate   | –                                    |
+| `ambiguous-pronoun-candidate`  | **no** — candidate   | –                                    |
+
+`abbreviation-introduction` is off by default. In short texts such as chat replies, most of its findings are noise. To turn it on, give it an options object, for example `"abbreviation-introduction": { "enabled": true }` under `preset-ste-ai` in `.textlintrc.json`, or under `rules` in `.ste-ai.json`. In `.textlintrc.json`, the value `true` does not turn it on, because textlint then uses the preset's own default.
 
 Candidate rules never assert a violation. Each one detects a shape that cannot be decided lexically, and hands it to a named evaluator. With semantic analysis off, each reports `review-required` instead. Each rule's trigger, rationale, and **observed failure modes** are in [`docs/provisional-rules.md`](docs/provisional-rules.md).
 

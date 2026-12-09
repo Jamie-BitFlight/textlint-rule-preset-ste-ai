@@ -213,7 +213,10 @@ describe('original fixtures produce diagnostics', () => {
 describe('annotated originals', () => {
   it('the annotated expected diagnostics actually fire on the original', () => {
     for (const entry of annotated) {
-      const found = analyse(entry.fixture.originalPath, entry.text).diagnostics;
+      // The annotations pin every deterministic rule, including the rules that are off by default.
+      const found = analyse(entry.fixture.originalPath, entry.text, {
+        config: { rules: { 'abbreviation-introduction': { enabled: true } } },
+      }).diagnostics;
       for (const change of entry.annotation.changes) {
         for (const expected of change.expectedDiagnostics) {
           if (expected.category !== 'deterministic-violation') continue;

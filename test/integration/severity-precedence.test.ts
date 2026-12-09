@@ -126,7 +126,9 @@ function packWith(severity: string): Record<string, unknown> {
 describe('the advertised defaultSeverity is the runtime severity (#136)', () => {
   it('matches `ste-ai rules --json` for every deterministic finding in a fixed document', async () => {
     const advertised = await catalog();
-    const { diagnostics } = analyseTextDeterministic(CATALOG_DOC);
+    const { diagnostics } = analyseTextDeterministic(CATALOG_DOC, {
+      config: { rules: { 'abbreviation-introduction': { enabled: true } } },
+    });
     const seen = new Map<string, Set<string>>();
     for (const d of diagnostics) {
       if (d.category !== 'deterministic-violation') continue;

@@ -7,6 +7,7 @@ import type {
 } from '@textlint/types';
 import { analyseText, type AnalysisResult } from '../analysis/analyse.js';
 import type { SteAiConfigInput } from '../core/config.js';
+import { provisionalRulePack } from '../core/default-pack.js';
 import type { Diagnostic } from '../core/types.js';
 import { sanitizeQuotedValue } from '../deterministic/helpers.js';
 import { deterministicRules, findDeterministicRule } from '../deterministic/index.js';
@@ -301,6 +302,14 @@ export function toTextlintSeverity(severity: Diagnostic['severity']): TextlintRu
  * The same reporter is used for `linter` and `fixer`: a fix is attached whenever the core decided
  * one survives the autofix gate, and textlint only applies fixes in `--fix` mode.
  */
+/**
+ * Whether the bundled pack runs a rule when no configuration names it. The preset uses this for its
+ * own `rulesConfig`, so textlint and the CLI agree on which rules are off by default.
+ */
+export function isEnabledByDefault(ruleId: string): boolean {
+  return provisionalRulePack.rules.find((spec) => spec.ruleId === ruleId)?.enabled ?? true;
+}
+
 export function createSteTextlintRule(
   ruleId: string,
   observer?: AnalysisLifecycleObserver,
@@ -319,7 +328,13 @@ export function createSteTextlintRule(
     // only as a bare `object` — genuinely unknown until read, and `isPlainObject` (this file) is
     // exactly as much as either `rawOptions` or its nested `shared` field can be honestly narrowed
     // before `getAnalysis`'s own config resolution does the real, deep validation downstream.
-    const { shared, ...ownOptions } = isPlainObject(rawOptions) ? rawOptions : {};
+    const { shared, ...configuredOptions } = isPlainObject(rawOptions) ? rawOptions : {};
+    // textlint runs this rule only when the project turns it on. For a rule that is off by default,
+    // that is the project's own choice, so it turns the rule on unless the options say otherwise.
+    const ownOptions =
+      !isEnabledByDefault(ruleId) && configuredOptions['enabled'] === undefined
+        ? { enabled: true, ...configuredOptions }
+        : configuredOptions;
     // `shared` is confirmed a plain object above, never blindly trusted from `rawOptions` — but
     // nothing short of `resolveConfig`/`steAiConfigSchema` downstream (see `getAnalysis`'s own doc
     // comment) can confirm it actually has `SteAiConfigInput`'s shape, which is unprovable for

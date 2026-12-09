@@ -75,6 +75,32 @@ Before changing behavior, find what already describes or covers the system being
 
 After the change, treat that discovery list as part of the work. It is not a follow-up task. Update or remove whichever of those docs actually describe the changed behavior. Update or remove whichever of those tests or CI assertion scripts now assert the old behavior. Update only the files the change actually affects, not every file discovery turned up. Definition of done includes removing or updating stale tests, CI assertion scripts, and documentation. It is not enough to only add new ones.
 
+## Never hand-write a parser
+
+Use the parser library for each format. For Markdown, that is `@textlint/markdown-to-ast`, through `src/reader/`. Do not use a regular expression to find Markdown syntax. Fences, blockquotes, lists and container indentation are all Markdown syntax. Each new syntax case then needs one more regex fix. Use a regular expression only on plain text with no structure. A prose sentence is plain text. So is the info string of a fence.
+
+Before you change one of these paths, read `docs/architecture.md`. Read the "Document reader" design note, specially section 5:
+
+- `src/core/protected-regions.ts`
+- `src/core/structure.ts`
+- `src/reader/`
+
+When the parser cannot supply what a feature needs, cut the scope of the feature. Fail closed: protect the text that the feature cannot handle. Write the limit in the docs. Do not write a parser to fill the gap.
+
+## Triage each review finding before you fix it
+
+A bot finding is a suggestion. It is not a task. Before you write a fix, answer these questions:
+
+1. Does a real user meet this input?
+2. Does the problem also occur on `main`?
+3. Is the current behaviour safe?
+
+A problem that also occurs on `main` is pre-existing. Log it as an issue, and keep it out of this pull request. Protected text with no finding is safe behaviour. A false edit inside code is not safe.
+
+Some findings are edge cases where the behaviour is safe. For each of them, reply "out of scope" and link an issue. Then resolve the thread.
+
+Stop after the third fix in a row to the same area. Do not write a fourth fix. Change the design or the scope. Then ask the user before you continue.
+
 ## Commit hygiene
 
 Prefer smaller sequential commits when a task touches multiple concerns. Split the work along those concern boundaries. One commit per concern reviews better than one commit carrying all of them.

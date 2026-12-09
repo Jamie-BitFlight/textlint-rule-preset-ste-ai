@@ -540,9 +540,14 @@ export interface IndexedTermMatch extends TermMatch {
 /**
  * Build one sentence scanner for a priority-ordered term list.
  *
- * The zero-width lookahead considers every UTF-16 position, including overlapping candidates.
- * Matches are then processed in term-priority order and claimed exactly like the former nested
- * `for sentence -> for term -> findTerm` loops, but the sentence is traversed only once.
+ * The result equals the former nested `for term -> findTerm` loop. For each term in priority
+ * order, take its `findTerm` matches. Keep a match only when no kept match overlaps it.
+ * `test/unit/rules.test.ts` runs that loop as an oracle against this scanner.
+ *
+ * The scanner reads the sentence once. A required lookahead finds each position where any term
+ * matches. At that position, one optional lookahead for each term records every term that matches,
+ * not only the first. Then, for each term, the scanner keeps its matches from left to right and
+ * skips a match that overlaps the previous one, as `matchAll` does in `findTerm`.
  */
 export function buildClaimingTermScanner(
   terms: readonly string[],
@@ -560,28 +565,23 @@ export function buildClaimingTermScanner(
     }
     return out;
   };
-  if (terms.some((term) => term.trim().length === 0)) return scanTermByTerm;
+  if (terms.length === 0 || terms.some((term) => term.trim().length === 0)) return scanTermByTerm;
 
-  const alternatives = terms.map((term, index) => {
-    const escaped = term
-      .trim()
-      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      .replace(/\s+/g, '\\s+');
-    return `(?<t${index}>${escaped}(?![\\p{L}\\p{N}_]))`;
-  });
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?=(?:${alternatives.join('|')}))`, 'giu');
+  const bodies = terms.map((term) => `${escapeForMatching(term)}(?![\\p{L}\\p{N}_])`);
+  // `(?:(?=(?<tN>...))|)` is an optional lookahead. The `u` flag refuses a quantified lookahead.
+  const captures = bodies.map((body, index) => `(?:(?=(?<t${index}>${body}))|)`).join('');
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?=(?:${bodies.join('|')}))${captures}`, 'giu');
 
   return (sentence) => {
-    const candidates: IndexedTermMatch[] = [];
+    const byTerm: TermMatch[][] = terms.map(() => []);
     try {
       for (const match of sentence.masked.matchAll(pattern)) {
         const groups = match.groups ?? {};
+        const start = sentence.range.start + match.index;
         for (let termIndex = 0; termIndex < terms.length; termIndex += 1) {
           const text = groups[`t${termIndex}`];
           if (text === undefined) continue;
-          const start = sentence.range.start + match.index;
-          candidates.push({ range: { start, end: start + text.length }, text, termIndex });
-          break;
+          byTerm[termIndex]?.push({ range: { start, end: start + text.length }, text });
         }
       }
     } catch {
@@ -590,17 +590,22 @@ export function buildClaimingTermScanner(
       // scan, so `findTerm`'s own guard drops only the failing term.
       return scanTermByTerm(sentence);
     }
-    candidates.sort(
-      (a, b) =>
-        a.termIndex - b.termIndex || a.range.start - b.range.start || a.range.end - b.range.end,
-    );
     const claimed: SourceRange[] = [];
-    return candidates.filter((match) => {
-      if (claimed.some((range) => match.range.start < range.end && range.start < match.range.end))
-        return false;
-      claimed.push(match.range);
-      return true;
-    });
+    const out: IndexedTermMatch[] = [];
+    for (const [termIndex, matches] of byTerm.entries()) {
+      // `matchAll` in `findTerm` resumes after each match, so it never returns overlapping
+      // repeats of one term. Matches arrive here in start order.
+      let previousEnd = -1;
+      for (const match of matches) {
+        if (match.range.start < previousEnd) continue;
+        previousEnd = match.range.end;
+        if (claimed.some((range) => match.range.start < range.end && range.start < match.range.end))
+          continue;
+        claimed.push(match.range);
+        out.push({ ...match, termIndex });
+      }
+    }
+    return out;
   };
 }
 

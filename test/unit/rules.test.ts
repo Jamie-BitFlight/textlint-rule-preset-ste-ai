@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vite-plus/test';
 import { resolveConfig, type SteAiConfigInput } from '../../src/core/config.js';
 import { analyseDocument } from '../../src/core/document.js';
 import { runDeterministicRules } from '../../src/core/runner.js';
-import type { CandidatePassage, Diagnostic, DocumentFormat } from '../../src/core/types.js';
+import type {
+  CandidatePassage,
+  Diagnostic,
+  DocumentFormat,
+  Sentence,
+} from '../../src/core/types.js';
 import { deterministicRules } from '../../src/deterministic/index.js';
 import {
   buildClaimingTermScanner,
@@ -1352,5 +1357,98 @@ describe('plain-text documents', () => {
   it('analyses plain text without markdown structure rules', () => {
     const result = run('Utilise the bracket.\n\nDo not touch the busbar.\n', {}, 'text');
     expect(result.quotesFor('unapproved-vocabulary')).toEqual(['Utilise']);
+  });
+});
+
+interface ScanResult {
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
+  readonly termIndex: number;
+}
+
+const byStart = (a: ScanResult, b: ScanResult) => a.start - b.start;
+
+/**
+ * The former vocabulary algorithm, kept as the oracle for `buildClaimingTermScanner`. For each term
+ * in priority order, take every `findTerm` match. Keep a match only when no kept match overlaps it.
+ */
+function nestedTermLoop(sentence: Sentence, terms: readonly string[]): ScanResult[] {
+  const claimed: { start: number; end: number }[] = [];
+  const out: ScanResult[] = [];
+  for (const [termIndex, term] of terms.entries()) {
+    for (const match of findTerm(sentence, term)) {
+      if (claimed.some((r) => match.range.start < r.end && r.start < match.range.end)) continue;
+      claimed.push(match.range);
+      out.push({ text: match.text, ...match.range, termIndex });
+    }
+  }
+  return out.toSorted(byStart);
+}
+
+/** The oracle result and the scanner result for every sentence of `text`. */
+function scannerAgainstOracle(text: string, terms: readonly string[]) {
+  const doc = analyseDocument({ id: 't', format: 'text', text });
+  return doc.sentences.map((sentence) => ({
+    label: `${JSON.stringify(terms)} on "${text}"`,
+    expected: nestedTermLoop(sentence, terms),
+    actual: buildClaimingTermScanner(terms)(sentence)
+      .map((m) => ({ text: m.text, ...m.range, termIndex: m.termIndex }))
+      .toSorted(byStart),
+  }));
+}
+
+/** mulberry32: a seeded 32-bit generator. `Math.imul` keeps every step exact. */
+function seededRandom(initial: number): () => number {
+  let seed = initial;
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+describe('buildClaimingTermScanner equals the former nested term loop', () => {
+  it('keeps a lower-priority term at a start where a dropped term also matches', () => {
+    for (const { label, expected, actual } of scannerAgainstOracle('main valve cover', [
+      'valve cover',
+      'main valve',
+      'main',
+    ])) {
+      expect(actual, label).toEqual(expected);
+      expect(actual.map((m) => m.text)).toContain('main');
+    }
+  });
+
+  it('skips overlapping repeats of one term, as findTerm does', () => {
+    const results = [
+      ...scannerAgainstOracle('x a a a', ['x a', 'a a']),
+      ...scannerAgainstOracle('a a a a a', ['a a']),
+    ];
+    for (const { label, expected, actual } of results) expect(actual, label).toEqual(expected);
+  });
+
+  it('agrees on seeded random term sets', () => {
+    const random = seededRandom(0x5eed);
+    const vocabulary = ['a', 'b', 'c', 'main'];
+    const word = () => vocabulary[Math.floor(random() * vocabulary.length)] ?? 'a';
+    const words = (count: number) => Array.from({ length: count }, word).join(' ');
+    let compared = 0;
+    for (let trial = 0; trial < 1000; trial += 1) {
+      const terms = [
+        ...new Set(
+          Array.from({ length: 1 + Math.floor(random() * 5) }, () =>
+            words(1 + Math.floor(random() * 3)),
+          ),
+        ),
+      ];
+      const text = words(3 + Math.floor(random() * 8));
+      for (const { label, expected, actual } of scannerAgainstOracle(text, terms)) {
+        expect(actual, label).toEqual(expected);
+        compared += 1;
+      }
+    }
+    expect(compared).toBe(1000);
   });
 });

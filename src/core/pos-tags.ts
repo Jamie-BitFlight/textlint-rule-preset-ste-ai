@@ -256,3 +256,50 @@ export function isImperativeVerbWord(word: Word, index: SentencePosIndex): boole
 export function isImperativeOpenerWord(word: Word, index: SentencePosIndex): boolean {
   return isImperativeVerbWord(word, index);
 }
+
+/**
+ * Words that open the object of a transitive verb: determiners, quantifiers and object pronouns.
+ * Many lexicon verbs are also nouns ("seal", "record"). A lexicon verb with one of these words
+ * after it is a verb with its object. Without one, the lexicon cannot decide.
+ */
+const OBJECT_OPENERS: ReadonlySet<string> = new Set([
+  'a',
+  'an',
+  'the',
+  'this',
+  'that',
+  'these',
+  'those',
+  'its',
+  'their',
+  'your',
+  'our',
+  'his',
+  'her',
+  'my',
+  'each',
+  'every',
+  'all',
+  'both',
+  'any',
+  'some',
+  'another',
+  'either',
+  'neither',
+  'it',
+  'them',
+  'him',
+  'me',
+  'us',
+]);
+
+/**
+ * True when `next`, the word after a lexicon verb, shows that the verb takes an object. A
+ * protected literal (code, identifier, path), a number, or a capitalised name ("LLVM") also counts
+ * as an object.
+ */
+export function opensObjectPhrase(next: Word | undefined): boolean {
+  if (next === undefined) return false;
+  if (next.protectedKind !== undefined) return true;
+  return OBJECT_OPENERS.has(next.lower) || /^[\p{N}\p{Lu}]/u.test(next.text);
+}

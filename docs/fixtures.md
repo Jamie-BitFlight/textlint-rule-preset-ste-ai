@@ -112,7 +112,7 @@ The corpus holds two populations of record, produced by different runs over diff
 
 | Records | Count | Produced by | Partition | Provenance in the data |
 | --- | --: | --- | --- | --- |
-| `candidateAdjudications` | 122 | `reviewer-a` through `reviewer-d` | 5 / 4 / 4 / 4 fixtures | `reviewerKind`, required |
+| `candidateAdjudications` | 123 | `reviewer-a` through `reviewer-d` | 5 / 4 / 4 / 4 fixtures | `reviewerKind`, required |
 | `changes` | 70 | `rewriter-a`, `rewriter-b` | 9 fixtures each | `reviewerKind`, required |
 
 **`candidateAdjudications` comes from four independent agent reviewers**, one per `fixtures/verdicts/` file. Each reviewer judges a passage against the rule intent in `provisional-rules.md`, and nothing else. No human produced any of these records. Every record carries `reviewerKind`. That makes the question answerable from the data itself, not from this paragraph. The field is required and undefaulted, so a record can never omit it. Duplicate keys are refused too. The answer a reader gets from the bytes is the answer every consumer gets from the parse. `reviewer` (one of `reviewer-a` through `reviewer-d`) is a label for which run produced a verdict, never a person.

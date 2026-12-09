@@ -131,13 +131,19 @@ As above with `limits.descriptiveMaxGradeLevel` (bundled default 8) and the same
 
 ### one-instruction-per-sentence
 
-**Triggers as a violation** only on the unambiguous shape. The shape is an instruction that starts with an imperative verb. It contains a coordinating conjunction (`and`, `then`, `and then`, `or`) followed by another imperative verb.
+**Triggers as a violation** only on the unambiguous shape. The shape is an instruction that starts with an imperative verb. It contains a coordinating conjunction (`and`, `then`, `and then`, `or`) followed by another imperative verb. That verb must have an object after it. These words can start an object:
 
-**Triggers as a candidate** on the ambiguous shape: a comma-joined clause with a second imperative verb. That goes to the `one-instruction-per-sentence` evaluator, or is reported as `review-required` when adjudication is off.
+- A determiner, such as `the`.
+- An object pronoun, such as `it`.
+- A number.
+- A word with a capital letter, such as `LLVM`.
+- A protected literal, such as a code span.
+
+**Triggers as a candidate** on two ambiguous shapes. The first is a comma-joined clause with a second imperative verb. The second is a verb from the list after a conjunction, with no object after it. Many words in the list are also nouns. In `Replace the gasket and seal.`, the word `seal` is a noun. Each candidate goes to the `one-instruction-per-sentence` evaluator, or is reported as `review-required` when adjudication is off.
 
 **No fix.** Splitting a sentence is a decision about procedural order.
 
-**Known failure modes** `Remove the cover and the filter` is one action on two objects. It is correctly ignored, but only because `the` follows the conjunction. In `Remove the cover and filter`, the word `filter` is a noun. The sentence is misread as two actions if `filter` is ever added to the verb list.
+**Known failure modes** `Remove the cover and the filter` is one action on two objects. It is correctly ignored, but only because `the` follows the conjunction. In `Check the pump and record sheet.`, the word `record` is a noun. The rule sends this sentence to review, because no object follows `record`. A noun from the verb list that has a determiner after it is still misread as a second action.
 
 ---
 
@@ -154,8 +160,8 @@ Reviewers judged **every candidate passage** that the rule set emits across the 
 | `passive-voice-candidate`      |         53 |                 2 |          51 |
 | `noun-cluster-candidate`       |         34 |                 0 |          34 |
 | `ambiguous-pronoun-candidate`  |         34 |                 2 |          32 |
-| `one-instruction-per-sentence` |          1 |                 1 |           0 |
-| **Total**                      |    **122** |             **5** |     **117** |
+| `one-instruction-per-sentence` |          2 |                 1 |           1 |
+| **Total**                      |    **123** |             **5** |     **118** |
 
 **Read this before quoting any figure from the semantic evaluation.** Few flagged passages are real defects. That is the headline result of this corpus. It has three consequences:
 

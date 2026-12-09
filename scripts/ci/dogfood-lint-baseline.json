@@ -11,12 +11,6 @@
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 17.0 (29 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\n> Is the agent expected to reason from thi\n# Instruction shrink > ## The bounded test\n1": 1
     }
   },
-  "AGENTS.md": {
-    "total": 1,
-    "findings": {
-      "ste-ai/one-instruction-per-sentence\n[deterministic-violation][provisional] This instruction contains two actions (\"Replace\" and \"remove\"). Write one instruction in each sentence.\n- Replace or remove commands, paths, and c\n# Agent instructions > ## Documentation hygiene\n1": 1
-    }
-  },
   "docs/extension-roadmap.md": {
     "total": 3,
     "findings": {

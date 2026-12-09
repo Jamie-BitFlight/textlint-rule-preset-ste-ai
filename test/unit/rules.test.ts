@@ -1152,6 +1152,27 @@ describe('one-instruction-per-sentence', () => {
     expect(result.forRule(id)).toHaveLength(1);
   });
 
+  it.each(['Replace the gasket and seal.\n', 'Check the pump and record sheet.\n'])(
+    'does not report a noun that is also a lexicon verb as a second action: %s',
+    (text) => {
+      const result = run(text, { rules: { [id]: { adjudicate: false } } });
+      // The lexicon cannot tell the noun from the verb, so a reviewer decides.
+      expect(result.forRule(id).map((d) => d.category)).toEqual(['review-required']);
+      expect(run(text).forRule(id)).toHaveLength(0);
+      expect(run(text).candidates.filter((c) => c.ruleId === id)).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    'Open the valve and remove the cap.\n',
+    'Remove the cover and install it.\n',
+    'Install `pkg` and configure `pkg-config`.\n',
+    'Configure and build LLVM and Clang.\n',
+  ])('still reports a second action that takes an object: %s', (text) => {
+    const result = run(text);
+    expect(result.forRule(id).map((d) => d.category)).toEqual(['deterministic-violation']);
+  });
+
   it('does not flag an inflected third-person verb inside a descriptive relative clause', () => {
     // Inflected forms are absent from the bounded base-form action vocabulary.
     const result = run('Install the agent, which logs events and sends reports.\n');

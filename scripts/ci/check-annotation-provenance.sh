@@ -61,14 +61,14 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 # Adjudication records, and the four reviewer runs that produced them, per fixtures/verdicts/.
-export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-122}"
-export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-codex-performance-review-2026-08-30=18,reviewer-a=24,reviewer-b=25,reviewer-c=23,reviewer-d=32}"
+export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-123}"
+export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-agent-pr132-review-fixes-2026-12-09=1,codex-performance-review-2026-08-30=18,reviewer-a=24,reviewer-b=25,reviewer-c=23,reviewer-d=32}"
 # Rewrite records, and the two rewriter runs, split nine fixtures each.
 export EXPECTED_CHANGES="${EXPECTED_CHANGES:-70}"
 export EXPECTED_CHANGE_REVIEWERS="${EXPECTED_CHANGE_REVIEWERS:-rewriter-a=36,rewriter-b=34}"
 # Every record in the corpus was produced by an agent run. A human-authored record is a real
 # possibility and the schema allows it; it is not something that should arrive unnoticed.
-export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=192}"
+export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=193}"
 # The evaluation partition is a corpus decision, not a mutable label. Pin each assignment so a
 # balanced dev/heldout rearrangement cannot preserve the aggregate split checks and pass.
 export EXPECTED_SPLITS="${EXPECTED_SPLITS:-curl-url-option-reference=heldout
@@ -94,7 +94,7 @@ zephyr-dependency-table=dev}"
 # `sqlite-pragma-hard-negative` names one run because it emits no candidates, so no adjudication
 # reviewer ever touched it. To refresh a digest after an intended edit, run the script — the failure
 # names the fixture and prints the digest its records now have.
-export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=codex-performance-review-2026-08-30+reviewer-b+rewriter-a|91097267bc0430fdb76749676b7d1aaa686d4cbe14e26a82ed9a5e64f8b67ce2
+export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=agent-pr132-review-fixes-2026-12-09+codex-performance-review-2026-08-30+reviewer-b+rewriter-a|38cd5f8dddcc1180d1325c6ff7321424ab3cc36fe69e65dd79fdb4d916331c26
 django-settings-configuration=codex-performance-review-2026-08-30+reviewer-d+rewriter-a|aa82bab0143e270b76de7e0e35b673bc5f714c7c43fe456d0aced47f55dec04a
 httpd-mod-ssl-directive-config=codex-performance-review-2026-08-30+reviewer-a+rewriter-b|e64827d90fc2bf69c06d79e2a062c3be571d4c1b51ce792ee6f9d7e2b8fe924d
 httpd-mod-ssl-overview=codex-performance-review-2026-08-30+reviewer-b+rewriter-a|6eb01aad1d4e8ce9d8f3ddbc32048ee886488fcd83cd966af62675bbf967f9a9

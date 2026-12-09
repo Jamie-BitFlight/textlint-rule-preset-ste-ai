@@ -39,7 +39,7 @@ Or select and tune individual rules. Per-rule options are **nested under the pre
 
 ### Fast and deep passes
 
-The normal preset enables the 11 deterministic edit-time rules. It keeps the three broader candidate generators off so an agent can run the fast pass after every write. Enable them in a separate textlint configuration when a broader human or semantic review is wanted:
+The normal preset turns on every rule except the candidate generators `passive-voice-candidate`, `noun-cluster-candidate` and `ambiguous-pronoun-candidate`. These stay off, so an agent can run the fast pass after every write. Run `npx ste-ai rules --json` to list every rule. For a broader human or semantic review, turn on the candidate generators in a separate textlint configuration:
 
 ```json
 {

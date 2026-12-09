@@ -111,7 +111,7 @@ sqlite-cli-dot-commands=reviewer-c+rewriter-a|57fa5e72199c2e4c5d37240a6db99ca154
 sqlite-pragma-hard-negative=rewriter-b|cc52f163293b408293071c8f329151bc76ebf7d37ec0d058d0738918b565d415
 sqlite-vacuum-space-reclaim=codex-performance-review-2026-08-30+reviewer-d+rewriter-a|a21aa59ac6dccef2bf72bd9f685432b39509524013598c9f0c8b24024474b36b
 zephyr-dependency-setup=reviewer-a+rewriter-a|ccdb26358db4ecca515d83d968db02688549f9f33e685be817b159ae1758b8f9
-zephyr-dependency-table=codex-performance-review-2026-08-30+reviewer-b+rewriter-b|2e84f12fffdf0be71604fa91583854ca9c5863584f9412cd6319a77b4c1397e3}"
+zephyr-dependency-table=codex-performance-review-2026-08-30+reviewer-b+rewriter-b|e65a74b6391d0b135fbaf0be7677996566789ab0652131032b0b039fdf33ad00}"
 
 node --input-type=module -e '
 import { createHash } from "node:crypto";

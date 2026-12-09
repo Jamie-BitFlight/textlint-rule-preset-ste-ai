@@ -63,6 +63,45 @@ describe('fast sentence segmentation', () => {
     ]);
   });
 
+  it('ends a sentence after a single capital letter when the next sentence starts', () => {
+    expect(slices('Press key A. Then press key B.')).toEqual(['Press key A.', 'Then press key B.']);
+  });
+
+  it('keeps a middle initial inside a name', () => {
+    expect(slices('Ask Benjamin D. Lee for access.')).toEqual(['Ask Benjamin D. Lee for access.']);
+  });
+
+  it.each([
+    'Contact Dr. Smith for access.',
+    'Ask Mr. Jones, Mrs. Jones or Ms. Lee.',
+    'Ask Prof. Lee for the key.',
+  ])('keeps a title abbreviation before a name: %s', (text) => {
+    expect(slices(text)).toEqual([text]);
+  });
+
+  it.each([
+    'Acme Inc. supplies the pump.',
+    'Acme Ltd. supplies the pump.',
+    'Use a tool, e.g. a wrench.',
+    'e.g. use a wrench.',
+    'Use the main tool, i.e. the wrench.',
+    'Add bolts, nuts, etc. to the kit.',
+    'Use part no. 5 for the seal.',
+  ])('keeps an abbreviation before a lower-case word or number: %s', (text) => {
+    expect(slices(text)).toEqual([text]);
+  });
+
+  it.each([
+    ['The answer is no. Close the valve.', ['The answer is no.', 'Close the valve.']],
+    [
+      'The pump is made by Acme Inc. Close the valve.',
+      ['The pump is made by Acme Inc.', 'Close the valve.'],
+    ],
+    ['Add bolts, nuts, etc. Close the kit.', ['Add bolts, nuts, etc.', 'Close the kit.']],
+  ])('ends a sentence at an abbreviation before a capital letter: %s', (text, expected) => {
+    expect(slices(text)).toEqual(expected);
+  });
+
   it('returns unterminated prose as one sentence', () => {
     expect(slices('No final terminator')).toEqual(['No final terminator']);
   });

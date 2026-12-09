@@ -1,12 +1,51 @@
 import type { SourceRange } from './types.js';
 
-/** Small technical abbreviation set for the edit-time splitter. */
+/**
+ * Abbreviations that never end a sentence, because a name always follows them (`Dr. Smith`). The
+ * list keeps parity with the prepositive titles of the former `sentence-splitter` English list.
+ */
+const PREPOSITIVE_ABBREVIATIONS: ReadonlySet<string> = new Set([
+  'adm.',
+  'brig.',
+  'capt.',
+  'cmdr.',
+  'col.',
+  'cpl.',
+  'det.',
+  'dr.',
+  'drs.',
+  'gen.',
+  'gov.',
+  'lt.',
+  'maj.',
+  'messrs.',
+  'mr.',
+  'mrs.',
+  'ms.',
+  'mt.',
+  'prof.',
+  'rep.',
+  'reps.',
+  'rev.',
+  'sen.',
+  'sens.',
+  'sgt.',
+  'st.',
+  'supt.',
+  'vs.',
+]);
+
+/**
+ * Abbreviations that end a sentence only when the next word starts with a capital letter. This
+ * matches the former `sentence-splitter` rule: `Acme Inc. supplies` is one sentence, and
+ * `made by Acme Inc. Close the valve.` is two.
+ */
 const ABBREVIATIONS: ReadonlySet<string> = new Set([
+  // Technical writing.
   'e.g.',
   'i.e.',
   'cf.',
   'etc.',
-  'vs.',
   'approx.',
   'max.',
   'min.',
@@ -21,33 +60,90 @@ const ABBREVIATIONS: ReadonlySet<string> = new Set([
   'nos.',
   'pp.',
   'p.',
-  'rev.',
   'std.',
   'tbl.',
   'para.',
   'art.',
   'incl.',
   'excl.',
+  'dept.',
+  'univ.',
+  'ext.',
+  // Companies and name suffixes.
+  'inc.',
+  'ltd.',
+  'co.',
+  'corp.',
+  'bros.',
+  'assn.',
+  'mfg.',
+  'jr.',
+  'sr.',
+  'esq.',
+  // Months.
+  'jan.',
+  'feb.',
+  'mar.',
+  'apr.',
+  'jun.',
+  'jul.',
+  'aug.',
+  'sep.',
+  'sept.',
+  'oct.',
+  'nov.',
+  'dec.',
 ]);
 
-function isAbbreviation(text: string, periodIndex: number, sentenceStart: number): boolean {
-  for (const abbreviation of ABBREVIATIONS) {
-    const abbreviationStart = periodIndex + 1 - abbreviation.length;
-    if (abbreviationStart < sentenceStart) continue;
-    if (text.slice(abbreviationStart, periodIndex + 1).toLowerCase() !== abbreviation) continue;
+const LONGEST_ABBREVIATION = Math.max(
+  ...[...PREPOSITIVE_ABBREVIATIONS, ...ABBREVIATIONS].map((abbreviation) => abbreviation.length),
+);
+
+/** The first character of the next word after `index`, or `undefined` at the end of the text. */
+function nextWordStart(text: string, index: number): string | undefined {
+  const match = /^[\s'"‘“([{]*(\S)/u.exec(text.slice(index, index + 64));
+  return match?.[1];
+}
+
+function isCapital(char: string | undefined): boolean {
+  return char !== undefined && /\p{Lu}/u.test(char);
+}
+
+/** The abbreviation that ends at `periodIndex`, in lower case, or `undefined`. */
+function abbreviationAt(text: string, periodIndex: number, sentenceStart: number) {
+  for (let length = 2; length <= LONGEST_ABBREVIATION; length += 1) {
+    const abbreviationStart = periodIndex + 1 - length;
+    if (abbreviationStart < sentenceStart) break;
     const before = text[abbreviationStart - 1];
-    if (before === undefined || /[\s([{"'’]/u.test(before)) return true;
+    if (before !== undefined && !/[\s([{"'’‘“]/u.test(before)) continue;
+    const candidate = text.slice(abbreviationStart, periodIndex + 1).toLowerCase();
+    if (PREPOSITIVE_ABBREVIATIONS.has(candidate) || ABBREVIATIONS.has(candidate)) return candidate;
+  }
+  return undefined;
+}
+
+function isAbbreviation(text: string, periodIndex: number, sentenceStart: number): boolean {
+  const nextIsCapital = isCapital(nextWordStart(text, periodIndex + 1));
+  const abbreviation = abbreviationAt(text, periodIndex, sentenceStart);
+  if (abbreviation !== undefined) {
+    return PREPOSITIVE_ABBREVIATIONS.has(abbreviation) || !nextIsCapital;
   }
 
   const prefix = text.slice(sentenceStart, periodIndex + 1);
   const initialism = /(?:^|\s)((?:[a-z]\.){1,4})$/iu.exec(prefix);
   if (initialism === null) return false;
   const initials = initialism[1]?.match(/[a-z]\./giu)?.length ?? 0;
-  if (initials === 1) return true;
+  const beforeAcronym = prefix.slice(0, initialism.index).trim();
+  if (initials === 1) {
+    // A single initial before a capitalised word is part of a name only after another capitalised
+    // word (`Benjamin D. Lee`). After a lower-case word it ends the sentence (`Press key A. Then`).
+    if (!nextIsCapital) return true;
+    const previousWord = /(\S+)$/u.exec(beforeAcronym)?.[1];
+    return previousWord === undefined || isCapital(previousWord.replace(/^\P{L}+/u, '')[0]);
+  }
 
   // A dotted acronym near the start usually modifies the next noun (`The U.S. Department`).
   // Later in a sentence it is more likely sentence-final (`It applies in the U.S. Restart.`).
-  const beforeAcronym = prefix.slice(0, initialism.index).trim();
   const priorTokens = beforeAcronym.length === 0 ? 0 : beforeAcronym.split(/\s+/u).length;
   return priorTokens <= 1;
 }

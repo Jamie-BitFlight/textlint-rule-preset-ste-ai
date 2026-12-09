@@ -77,7 +77,13 @@ After the change, treat that discovery list as part of the work. It is not a fol
 
 ## Never hand-write a parser
 
-Use the parser library for each format. For Markdown, that is `@textlint/markdown-to-ast`, through `src/reader/`. Do not use a regular expression to find Markdown syntax. Fences, blockquotes, lists and container indentation are all Markdown syntax. Each new syntax case then needs one more regex fix. Use a regular expression only on plain text with no structure. A prose sentence is plain text. So is the info string of a fence.
+This rule applies to new code that finds the block structure of a document. Block structure is where a block starts and ends, and which container holds it. Fences, blockquotes and list items are block structure. So are container indentation, front matter and HTML blocks. Get it from the parser library for the format. For Markdown, that is `@textlint/markdown-to-ast`, through `src/reader/`. Hand-written code for block structure needs one more fix for each new syntax case.
+
+The rule does not apply to these cases:
+
+- A pass that matches tokens inside prose, such as a URL, a placeholder or an identifier. Section 5 of the "Document reader" design note lists these passes.
+- Syntax that the parser does not know, such as a convention of one tool. The match must not decide where a block starts or ends.
+- A small fix to an existing pass in `src/core/protected-regions.ts` or `src/core/structure.ts`. Issue #25 tracks the replacement of these passes. Do not add a new syntax case to them.
 
 Before you change one of these paths, read `docs/architecture.md`. Read the "Document reader" design note, specially section 5:
 

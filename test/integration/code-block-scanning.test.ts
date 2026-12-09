@@ -75,6 +75,8 @@ describe('codeBlocks.scanLanguages', () => {
       '> > ~~~markdown\n> > Utilise the valve.\n> > ~~~\n',
       '1. Step.\n\n    ~~~markdown\n    Utilise the valve.\n    ~~~\n',
       '  ~~~markdown\n  Utilise the valve.\n  ~~~\n',
+      // An indented opening fence is not read, also when its body has no indentation.
+      '  ```markdown\nUtilise the valve.\n  ```\n',
     ]) {
       const result = analyseTextDeterministic(text, {
         config: { codeBlocks: { scanLanguages: ['markdown'] } },
@@ -109,6 +111,51 @@ describe('codeBlocks.scanLanguages', () => {
     expect(result.diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'))).toEqual(
       [],
     );
+  });
+
+  it('does not let a suppression directive in a listed fence reach the prose after it', () => {
+    // A directive in a sample is shown, not given. An unended range directive in the sample used to
+    // suppress every finding after the fence, to the end of the document.
+    const text = [
+      '```markdown',
+      '<!-- ste-ai-ignore-start unapproved-vocabulary -- a sample -->',
+      '',
+      'Use the valve.',
+      '```',
+      '',
+      'Utilise the valve.',
+      '',
+    ].join('\n');
+    const result = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    });
+    expect(
+      result.diagnostics
+        .filter((d) => d.ruleId.endsWith('unapproved-vocabulary'))
+        .map((d) => text.slice(d.range.start, d.range.end)),
+    ).toEqual(['Utilise']);
+    expect(result.suppressions).toEqual([]);
+  });
+
+  it('keeps front matter at the start of a listed fence protected', () => {
+    const text = '```markdown\n---\ntitle: Utilise the valve.\n---\n\nUse the valve.\n```\n';
+    const result = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    });
+    expect(result.diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'))).toEqual(
+      [],
+    );
+  });
+
+  it('reports source offsets for prose in a listed fence after earlier text', () => {
+    const text = '# Guide\n\nIntro.\n\n```markdown\n# Example\n\nUtilise the valve.\n```\n';
+    const [hit] = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hit === undefined ? undefined : text.slice(hit.range.start, hit.range.end)).toBe(
+      'Utilise',
+    );
+    expect(hit?.range.start).toBe(text.indexOf('Utilise'));
   });
 
   it('does not let an admonition opener at the end of a listed fence reach the prose after it', () => {

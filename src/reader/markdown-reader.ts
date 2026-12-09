@@ -33,6 +33,9 @@ import type { TextUnit } from './types.js';
  * parsed node's own `range`, or derived from its children's ranges (see {@link contentRange}). The
  * offset contract holds by construction: nothing here re-slices, re-indexes or otherwise
  * reconstructs a position, so every range is already a valid offset into the source the parser saw.
+ * The one exception is the body of a scanned fence. It is parsed on its own, so its node ranges
+ * start at zero, and `buildUnit` adds one fixed offset, the start of the body, to each of them. See
+ * {@link walkFencedBody}.
  *
  * Synchronous, not behind an async `DocumentReader` interface: `src/analysis/analyse.ts` is the one
  * production caller, `analyseTextDeterministic` documents itself as performing no I/O (a contract
@@ -51,6 +54,7 @@ export function readMarkdownUnitsSync(
   const counter = new Counter();
   const ctx: WalkContext = {
     sourceText: doc.text,
+    offset: 0,
     depth: 0,
     listDepth: 0,
     containerKind: undefined,
@@ -93,6 +97,11 @@ class Counter {
 
 interface WalkContext {
   readonly sourceText: string;
+  /**
+   * The offset of `sourceText` in the document. Zero, except inside the body of a scanned fence,
+   * which is parsed on its own. `buildUnit` adds it to each range. See {@link walkFencedBody}.
+   */
+  readonly offset: number;
   /** Blockquote nesting: `>` marker count, 1-based, matching `structure.ts`'s own convention. */
   readonly depth: number;
   /** List nesting: 0 for a top-level list, incremented only for a list genuinely nested inside
@@ -448,11 +457,11 @@ interface ScannedFence {
  * The fenced code blocks whose body is read as prose: top-level fences in a language listed in
  * `codeBlocks.scanLanguages`.
  *
- * Only a fence at the top level of the document is read. A fence inside a blockquote or a list item
- * stays protected. The parser removes the container prefix from each body line of such a fence, so
- * its body is not one source range. The same is true of a fence with indentation. This function
- * finds those cases by a comparison: the body source must be equal to the parser's `value`. When
- * it is not, the fence stays protected.
+ * Only a fence at the top level of the document, with no indentation, is read. A fence inside a
+ * blockquote or a list item stays protected. The parser removes the container prefix from each body
+ * line of such a fence, so its body is not one source range. The parser's `loc` gives the column of
+ * the opening fence. The comparison below finds the container cases: the body source must be equal
+ * to the parser's `value`. When it is not, the fence stays protected.
  */
 function scannedFences(
   children: readonly AnyTxtNode[],
@@ -476,6 +485,7 @@ function scannedFence(
 ): ScannedFence | undefined {
   const { raw, value } = codeBlock;
   const [start, end] = codeBlock.range;
+  if (codeBlock.loc.start.column !== 0) return undefined;
   if (!raw.startsWith('```') && !raw.startsWith('~~~')) return undefined;
   if (!fenceLanguageIsScanned(codeBlock.lang ?? '', languages)) return undefined;
   const firstNewline = raw.indexOf('\n');
@@ -490,20 +500,22 @@ function scannedFence(
 }
 
 /**
- * The body of a scanned fence as Markdown source that parses at its real offsets: all text before
- * the body becomes spaces. Each line break stays, so every offset stays the same.
+ * The body of a scanned fence, parsed on its own. The body of a top-level fence with no indentation
+ * starts at the start of a line and has no container prefix, so it parses as a document of its own.
+ * Each node range starts at zero: add `body.start` for the offset in the full source.
+ *
+ * Only the body is parsed, not the source before it. Parsing the full prefix again for each fence
+ * made a document with many scanned fences take time in proportion to the square of its length.
  */
-function bodySource(sourceText: string, body: SourceRange): string {
-  return (
-    sourceText.slice(0, body.start).replace(/[^\r\n]/g, ' ') +
-    sourceText.slice(body.start, body.end)
-  );
+function parseBody(sourceText: string, body: SourceRange): readonly AnyTxtNode[] {
+  return parse(sourceText.slice(body.start, body.end)).children;
 }
 
 /**
  * The source ranges that are read as prose, for every scanned fence in `sourceText`. Each range is
- * the body of a scanned fence, less each code block that the parser finds inside that body. So a
- * fence inside a scanned body stays protected, whatever its language.
+ * the body of a scanned fence, less each node in that body that is not prose (see
+ * {@link collectProtectedNodes}). So a fence inside a scanned body stays protected, whatever its
+ * language.
  */
 export function scannedCodeRanges(
   sourceText: string,
@@ -516,22 +528,36 @@ export function scannedCodeRanges(
     scanCodeBlockLanguages,
   )) {
     const nested: SourceRange[] = [];
-    collectCodeBlocks(parse(bodySource(sourceText, body)).children, nested);
+    collectProtectedNodes(parseBody(sourceText, body), nested);
     let from = body.start;
-    for (const code of nested.toSorted((a, b) => a.start - b.start)) {
-      if (code.start > from) out.push({ start: from, end: code.start });
-      from = Math.max(from, code.end);
+    for (const node of nested.toSorted((a, b) => a.start - b.start)) {
+      const start = body.start + node.start;
+      if (start > from) out.push({ start: from, end: start });
+      from = Math.max(from, body.start + node.end);
     }
     if (from < body.end) out.push({ start: from, end: body.end });
   }
   return out;
 }
 
-function collectCodeBlocks(nodes: readonly AnyTxtNode[], out: SourceRange[]): void {
+/**
+ * The nodes in a scanned body that stay protected: code blocks, HTML and front matter. HTML
+ * includes an HTML comment. A suppression directive in a sample is shown, not given, so it must not
+ * become a live directive for the document around the fence.
+ */
+const PROTECTED_BODY_NODE_TYPES: ReadonlySet<string> = new Set([
+  'CodeBlock',
+  'Html',
+  'yaml',
+  'toml',
+]);
+
+function collectProtectedNodes(nodes: readonly AnyTxtNode[], out: SourceRange[]): void {
   for (const node of nodes) {
-    if (node.type === 'CodeBlock') out.push({ start: node.range[0], end: node.range[1] });
-    if (isConcreteChildNode(node) && node.type !== 'CodeBlock' && 'children' in node) {
-      collectCodeBlocks(node.children, out);
+    if (PROTECTED_BODY_NODE_TYPES.has(node.type)) {
+      out.push({ start: node.range[0], end: node.range[1] });
+    } else if (isConcreteChildNode(node) && 'children' in node) {
+      collectProtectedNodes(node.children, out);
     }
   }
 }
@@ -541,8 +567,10 @@ function* walkFencedBody(
   admonition: AdmonitionKind,
   ctx: WalkContext,
 ): Generator<TextUnit> {
-  const units = walkChildren(parse(bodySource(ctx.sourceText, body)).children, {
+  const units = walkChildren(parseBody(ctx.sourceText, body), {
     ...ctx,
+    sourceText: ctx.sourceText.slice(body.start, body.end),
+    offset: ctx.offset + body.start,
     // A fence inside the body stays protected, whatever its language.
     scannedFences: new Map(),
     // An opener at the end of the body must not reach prose after the closing fence.
@@ -616,15 +644,19 @@ function buildUnit(
   listOrdinal?: number,
 ): TextUnit {
   const text = ctx.sourceText.slice(range.start, range.end);
+  // `range` is an offset into `ctx.sourceText`. Inside a scanned fence body that is the body alone,
+  // so its start is added here. Everywhere else `ctx.offset` is zero.
+  const sourceRange: SourceRange =
+    ctx.offset === 0 ? range : { start: range.start + ctx.offset, end: range.end + ctx.offset };
   const id = ctx.counter.next();
   // Masking, never stripping, is what keeps `masked` the same length as `text`: a continuation
   // line's own `>` is embedded mid-string (see `maskBlockquoteContinuationMarkers`), and deleting it
   // would shift every offset after it out of correspondence with `range`.
   const masked = kind === 'blockquote' ? maskBlockquoteContinuationMarkers(text) : text;
   return {
-    id: `${kind}:${id}:${range.start}`,
+    id: `${kind}:${id}:${sourceRange.start}`,
     kind,
-    range,
+    range: sourceRange,
     text,
     masked,
     mode:

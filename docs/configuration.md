@@ -85,6 +85,8 @@ The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base di
 
   // Fenced code block languages whose body is linted as prose. Empty by default.
   // "*" matches every fence. The fence lines themselves stay protected.
+  // Only a top-level fence with no indentation is read. A fence inside a
+  // blockquote or a list item stays protected.
   "codeBlocks": { "scanLanguages": [] },
 
   "autofix": {

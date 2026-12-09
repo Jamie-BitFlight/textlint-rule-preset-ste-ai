@@ -12,24 +12,17 @@ export interface ProtectedRegionOptions {
   /** Additional user-supplied regular expressions, each protected as `identifier`. */
   readonly extraPatterns: readonly string[];
   /**
-   * Fenced code block languages whose body is read as prose. Matched case-insensitively against the
-   * first word of the fence's info string. `*` matches every fence, including one with no
-   * language. Only the fence lines stay protected for a matching block.
+   * Source ranges inside fenced code that are read as prose, from `codeBlocks.scanLanguages`.
+   * `src/analysis/analyse.ts` supplies them from `scannedCodeRanges` in `src/reader/markdown-reader.ts`,
+   * which uses the Markdown parser. The fenced-code pass leaves these ranges unprotected.
    */
-  readonly scanCodeBlockLanguages: readonly string[];
-  /**
-   * The ranges of fenced code to protect, found by a real Markdown parser. `src/analysis/analyse.ts`
-   * supplies them from `fencedCodeProtection` in `src/reader/markdown-reader.ts`, so protection agrees
-   * with the reader. Without them, the fenced-code pass falls back to its own line scan.
-   */
-  readonly fencedCode?: readonly SourceRange[];
+  readonly scannedCode?: readonly SourceRange[];
 }
 
 export const defaultProtectedRegionOptions: ProtectedRegionOptions = {
   format: 'markdown',
   approvedTerms: [],
   extraPatterns: [],
-  scanCodeBlockLanguages: [],
 };
 
 interface Pass {
@@ -216,64 +209,52 @@ const frontMatterPass: Pass = {
  * Fenced code blocks. The fence lines are protected together with the content so that a
  * language tag is never read as prose.
  */
-/** Whether a fence's info string names a language listed in `languages`. */
-export function fenceLanguageIsScanned(infoString: string, languages: readonly string[]): boolean {
-  if (languages.length === 0) return false;
-  const language = (infoString.trim().split(/[\s{]/)[0] ?? '').toLowerCase();
-  return languages.some((entry) => entry === '*' || entry.toLowerCase() === language);
-}
-
-/**
- * The fallback line scan for fenced code, used only when no parser-derived `fencedCode` ranges are
- * given. It finds top-level fences only. A fence in a listed language keeps only its fence lines
- * protected, and every fence in its body stays fully protected.
- */
-function findFences(
-  masked: string,
-  offset: number,
-  languages: readonly string[],
-  out: SourceRange[],
-): void {
-  const re = /^([ \t]{0,3})(`{3,}|~{3,})([^\n]*)\n?/gm;
-  let searchFrom = 0;
-  while (searchFrom < masked.length) {
-    re.lastIndex = searchFrom;
-    const open = re.exec(masked);
-    if (open === null) break;
-    const fence = open[2] ?? '';
-    const marker = fence[0] ?? '`';
-    const bodyStart = open.index + open[0].length;
-    const closeRe = new RegExp(`^[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`, 'm');
-    const close = closeRe.exec(masked.slice(bodyStart));
-    const closeStart = close === null ? masked.length : bodyStart + close.index;
-    const end = close === null ? masked.length : closeStart + close[0].length;
-    if (fenceLanguageIsScanned(open[3] ?? '', languages)) {
-      out.push({ start: offset + open.index, end: offset + bodyStart });
-      findFences(masked.slice(bodyStart, closeStart), offset + bodyStart, [], out);
-      if (closeStart < end) out.push({ start: offset + closeStart, end: offset + end });
-    } else {
-      out.push({ start: offset + open.index, end: offset + end });
-    }
-    searchFrom = end;
-  }
-}
-
-/**
- * Fenced code blocks. The fence lines are protected together with the content so that a
- * language tag is never read as prose. A fence whose language is listed in
- * `scanCodeBlockLanguages` keeps only its fence lines protected.
- */
 const fencedCodePass: Pass = {
   kind: 'fenced-code',
   opaque: true,
   note: 'Fenced code must never be rewritten or lexically judged.',
   find: (masked, _raw, options) => {
-    if (options.fencedCode !== undefined) return [...options.fencedCode];
     const out: SourceRange[] = [];
-    findFences(masked, 0, options.scanCodeBlockLanguages, out);
-    return out;
+    const re = /^([ \t]{0,3})(`{3,}|~{3,})[^\n]*\n?/gm;
+    let searchFrom = 0;
+    while (searchFrom < masked.length) {
+      re.lastIndex = searchFrom;
+      const open = re.exec(masked);
+      if (open === null) break;
+      const fence = open[2] ?? '';
+      const marker = fence[0] ?? '`';
+      const bodyStart = open.index + open[0].length;
+      const closeRe = new RegExp(
+        `^[ \\t]{0,3}${marker.repeat(fence.length)}${marker}*[ \\t]*$`,
+        'm',
+      );
+      const rest = masked.slice(bodyStart);
+      const close = closeRe.exec(rest);
+      const end = close === null ? masked.length : bodyStart + close.index + close[0].length;
+      out.push({ start: open.index, end });
+      searchFrom = end;
+    }
+    return subtractRanges(out, options.scannedCode ?? []);
   },
 };
+
+/** `ranges` with every part that `holes` covers removed. */
+function subtractRanges(
+  ranges: readonly SourceRange[],
+  holes: readonly SourceRange[],
+): SourceRange[] {
+  let out = [...ranges];
+  for (const hole of holes) {
+    out = out.flatMap((range) => {
+      if (hole.end <= range.start || hole.start >= range.end) return [range];
+      const parts: SourceRange[] = [];
+      if (range.start < hole.start) parts.push({ start: range.start, end: hole.start });
+      if (hole.end < range.end) parts.push({ start: hole.end, end: range.end });
+      return parts;
+    });
+  }
+  return out;
+}
 
 const htmlCommentPass: Pass = {
   kind: 'comment',

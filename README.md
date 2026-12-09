@@ -152,7 +152,7 @@ What counts as protected:
 - table markup, front matter, and raw HTML
 - any terminology you declare in `approvedTerms`
 
-A fenced code block is protected unless you list its language in `codeBlocks.scanLanguages`, for example `markdown`. The linter then reads the body of that block as prose. The fence lines stay protected. A fence inside that body also stays protected. Set it for all files, or per file with `overrides`. See [`docs/configuration.md`](docs/configuration.md).
+A fenced code block is protected unless you list its language in `codeBlocks.scanLanguages`, for example `markdown`. The linter then reads the body of that block as prose. The fence lines stay protected. A fence inside that body also stays protected. Only a fence at the top level of the file, with no indentation, is read. A fence inside a blockquote or a list item stays protected. Set it for all files, or per file with `overrides`. See [`docs/configuration.md`](docs/configuration.md).
 
 ## Autofix, and why it usually refuses
 

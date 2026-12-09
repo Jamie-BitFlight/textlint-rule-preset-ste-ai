@@ -126,9 +126,6 @@ function mergedProtectedRegionOptions(
     ...options,
     approvedTerms: [...(options.approvedTerms ?? defaultProtectedRegionOptions.approvedTerms)],
     extraPatterns: [...(options.extraPatterns ?? defaultProtectedRegionOptions.extraPatterns)],
-    scanCodeBlockLanguages: [
-      ...(options.scanCodeBlockLanguages ?? defaultProtectedRegionOptions.scanCodeBlockLanguages),
-    ],
   };
 }
 
@@ -231,11 +228,7 @@ export function analyseDocument(
       preparedOptions.format !== expectedProtectedOptions.format ||
       !equalStringArrays(preparedOptions.approvedTerms, expectedProtectedOptions.approvedTerms) ||
       !equalStringArrays(preparedOptions.extraPatterns, expectedProtectedOptions.extraPatterns) ||
-      !equalStringArrays(
-        preparedOptions.scanCodeBlockLanguages,
-        expectedProtectedOptions.scanCodeBlockLanguages,
-      ) ||
-      !equalRangeLists(preparedOptions.fencedCode, expectedProtectedOptions.fencedCode)
+      !equalRangeLists(preparedOptions.scannedCode, expectedProtectedOptions.scannedCode)
     ) {
       throw new Error('Document preparation does not belong to this source and configuration.');
     }

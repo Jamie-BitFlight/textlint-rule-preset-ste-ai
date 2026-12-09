@@ -3,12 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs as parseArgsNode, type ParseArgsOptionsConfig } from 'node:util';
 import { analyseText, analyseTextDeterministic } from '../analysis/analyse.js';
-import {
-  resolveConfig,
-  resolveConfigForFile,
-  type SteAiConfig,
-  type SteAiConfigInput,
-} from '../core/config.js';
+import { resolveConfig, resolveConfigForFile, type SteAiConfig } from '../core/config.js';
 import type { AnalysedDocument, Diagnostic, RunNotice, SuppressionRecord } from '../core/types.js';
 import { deterministicRules } from '../deterministic/index.js';
 import { evaluatorDefinitions } from '../semantic/evaluators.js';
@@ -33,8 +28,9 @@ Usage:
 
 Options:
   --json                  Machine-readable output on stdout
-  --deterministic-only    Never contact the semantic service (default unless --semantic)
+  --deterministic-only    Never contact the semantic service
   --semantic              Enable semantic adjudication
+                          Without either flag, semantic.enabled from the config applies
   --endpoint <url>        llama.cpp endpoint (default http://127.0.0.1:8080)
   --model <id>            Model id recorded in traces
   --trace                 Print one trace line per semantic request to stderr
@@ -135,11 +131,15 @@ function loadBaseConfig(args: Args): SteAiConfig {
 
 /**
  * The configuration for one file: the file's `overrides` first, then the command-line flags, so a
- * flag always wins over an override.
+ * flag always wins over an override. Without `--semantic` or `--deterministic-only`, the file's own
+ * `semantic.enabled` applies. `--deterministic-only` wins over `--semantic`.
  */
-function configForFile(base: SteAiConfig, file: string, args: Args): SteAiConfigInput {
+function configForFile(base: SteAiConfig, file: string, args: Args): SteAiConfig {
   const fileConfig = resolveConfigForFile(base, file, process.cwd());
-  const semanticEnabled = args.flags.get('semantic') === true;
+  const semanticEnabled =
+    args.flags.get('deterministic-only') === true
+      ? false
+      : args.flags.get('semantic') === true || fileConfig.semantic.enabled;
   const endpoint = args.flags.get('endpoint');
   const model = args.flags.get('model');
   return {
@@ -161,8 +161,6 @@ async function lint(args: Args): Promise<number> {
     return 2;
   }
   const baseConfig = loadBaseConfig(args);
-  const deterministicOnly =
-    args.flags.get('deterministic-only') === true || args.flags.get('semantic') !== true;
   const formatFlag = args.flags.get('format');
   const minSeverity = args.flags.get('min-severity');
   const threshold =
@@ -191,7 +189,7 @@ async function lint(args: Args): Promise<number> {
         : /\.(txt|text)$/i.test(file)
           ? 'text'
           : 'markdown';
-    const analysis = deterministicOnly
+    const analysis = !config.semantic.enabled
       ? analyseTextDeterministic(text, { path: file, format, config })
       : await analyseText(text, {
           path: file,

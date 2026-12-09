@@ -150,6 +150,57 @@ describe('ste-ai lint with overrides', () => {
   });
 });
 
+// The endpoint refuses every connection, so a semantic run is visible as a service failure.
+function semanticOverrideSetup() {
+  const dir = directory ?? tmpdir();
+  vi.spyOn(process, 'cwd').mockReturnValue(dir);
+  const configFile = join(dir, 'config.json');
+  writeFileSync(
+    configFile,
+    JSON.stringify({
+      semantic: { endpoint: 'http://127.0.0.1:1', requestTimeoutMs: 1000 },
+      overrides: [{ files: ['runbooks/*.md'], semantic: { enabled: true } }],
+    }),
+    'utf8',
+  );
+  mkdirSync(join(dir, 'runbooks'));
+  const runbook = join(dir, 'runbooks', 'a.md');
+  const other = join(dir, 'b.md');
+  const text = 'The valve was opened by the technician.\n';
+  writeFileSync(runbook, text, 'utf8');
+  writeFileSync(other, text, 'utf8');
+  return { configFile, runbook, other };
+}
+
+describe('ste-ai lint with a semantic override', () => {
+  it('runs semantic analysis only for the files the override enables, without a flag', async () => {
+    const { configFile, runbook, other } = semanticOverrideSetup();
+    const inRunbook = await runCli('lint', '--json', '--config', configFile, runbook);
+    const outside = await runCli('lint', '--json', '--config', configFile, other);
+    expect(inRunbook.stdout).toContain('semantic-service-failure');
+    expect(outside.stdout).not.toContain('semantic-service-failure');
+  });
+
+  it('lets --deterministic-only win over the override', async () => {
+    const { configFile, runbook } = semanticOverrideSetup();
+    const { stdout } = await runCli(
+      'lint',
+      '--json',
+      '--deterministic-only',
+      '--config',
+      configFile,
+      runbook,
+    );
+    expect(stdout).not.toContain('semantic-service-failure');
+  });
+
+  it('lets --semantic enable semantic analysis outside the override', async () => {
+    const { configFile, other } = semanticOverrideSetup();
+    const { stdout } = await runCli('lint', '--json', '--semantic', '--config', configFile, other);
+    expect(stdout).toContain('semantic-service-failure');
+  });
+});
+
 describe('ste-ai lint without --config', () => {
   // Regression (`chatgpt-codex-connector`, P2, PR #107): the CLI used to fall back to `{}`
   // when `--config` was not given, so `ste-ai lint` invoked bare -- exactly how a pre-commit or

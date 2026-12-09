@@ -255,8 +255,10 @@ Every candidate rule's schema (`passive-voice-candidate`, `noun-cluster-candidat
 
 ## CLI
 
+The CLI runs semantic analysis for a file when `semantic.enabled` is true for that file. An `overrides` entry can set it. `--semantic` turns it on for every file. `--deterministic-only` turns it off for every file, and it has priority over `--semantic`.
+
 ```bash
-# machine-readable, deterministic only
+# machine-readable; semantic analysis follows the config
 npx ste-ai lint docs/install.md --json
 
 # with a local model, tracing each request to stderr

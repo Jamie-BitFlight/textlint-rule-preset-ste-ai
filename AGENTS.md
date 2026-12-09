@@ -111,6 +111,17 @@ Stop after the third fix in a row to the same area. Do not write a fourth fix. C
 
 Prefer smaller sequential commits when a task touches multiple concerns. Split the work along those concern boundaries. One commit per concern reviews better than one commit carrying all of them.
 
+## Resolve a merge or rebase conflict by intent
+
+Do these steps for each conflict in a merge or a rebase:
+
+1. Read the diff of each side against the merge base, with `git diff <merge-base> <side> -- <file>`.
+2. Before you edit, write down what each side adds or changes in the conflict hunk, and why.
+3. Write the resolution by hand, so that the intent of both sides stays.
+4. When the two intents contradict, keep only one side.
+
+Do not just take one side when both intents can stay. Do not paste the two blocks one after the other. Record the notes for each conflict in the commit message or the pull request. Give the intent of each side, then the resolution. For a contradiction, give the reason for the side you kept.
+
 ## Delegating to subagents
 
 Every delegated call gets a right-sized model. Two failures break that rule. An accidental model is one picked without matching the work to a size. An inherited model is one the harness supplied because the call omitted the `model` parameter.

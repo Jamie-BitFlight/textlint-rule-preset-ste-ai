@@ -111,7 +111,7 @@
  *
  * `.textlintignore` (repository root) is where content that is genuinely out of scope belongs
  * instead: a fixture whose violations are the point (`examples/sample.md`), and licensed excerpts
- * this project did not author (`fixtures/original/`, `fixtures/compliant/`). textlint auto-detects
+ * this project did not author (`fixtures/original/`). textlint auto-detects
  * that file, so the exclusion applies to every invocation, not only this script.
  */
 import { execFileSync } from 'node:child_process';

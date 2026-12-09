@@ -1,4 +1,9 @@
-import type { AutofixPolicy, DiagnosticPolicy, SemanticConfig } from '../core/config.js';
+import {
+  categorySeverity,
+  type AutofixPolicy,
+  type DiagnosticPolicy,
+  type SemanticConfig,
+} from '../core/config.js';
 import type {
   AnalysedDocument,
   CandidatePassage,
@@ -42,9 +47,21 @@ export function undecidedCandidateReasonMessage(reason: string): string {
   return `Semantic adjudication did not run, so this candidate was not decided. A reviewer must decide it. Reason: ${reason}`;
 }
 
-/** Companion to {@link undecidedCandidateReasonMessage} for the run-notice summary line. */
-export function semanticNotRunNoticeMessage(count: number): string {
-  return `${count} passage(s) needed semantic adjudication, which is disabled. They are reported as review-required. No compliance conclusion was drawn about them.`;
+/**
+ * Companion to {@link undecidedCandidateReasonMessage} for the run-notice summary line.
+ *
+ * `enabled` names the call site's own `config.semantic.enabled`, not merely "did adjudication
+ * happen": {@link analyseTextDeterministic}'s `undecidedCandidateDiagnostics` (`../analysis/
+ * analyse.ts`) calls this unconditionally on the deterministic-only path, which never contacts the
+ * semantic service regardless of what `config.semantic.enabled` says — so a caller that enables
+ * semantic adjudication in config but still invokes that entry point directly would otherwise get
+ * a message falsely claiming the feature itself is disabled. `analyseSemantically`'s own call
+ * below reaches this notice only when `config.semantic.enabled` is genuinely false (or a candidate's
+ * evaluator is not configured), where "disabled" is accurate.
+ */
+export function semanticNotRunNoticeMessage(count: number, enabled: boolean): string {
+  const reason = enabled ? 'did not run on this pass' : 'is disabled';
+  return `${count} passage(s) needed semantic adjudication, which ${reason}. They are reported as review-required. No compliance conclusion was drawn about them.`;
 }
 
 /**
@@ -157,7 +174,7 @@ export async function analyseSemantically(
         ruleId: candidate.ruleId,
         ruleStatus,
         category: 'suppressed-low-confidence',
-        severity: policy.severity['suppressed-low-confidence'],
+        severity: categorySeverity(policy, 'suppressed-low-confidence'),
         message:
           `A semantic violation was reported below the decision threshold and was suppressed: ` +
           verdict.explanation,
@@ -178,7 +195,7 @@ export async function analyseSemantically(
       ruleId: candidate.ruleId,
       ruleStatus,
       category: 'probable-semantic-violation',
-      severity: policy.severity['probable-semantic-violation'],
+      severity: categorySeverity(policy, 'probable-semantic-violation'),
       message: `${verdict.explanation} (semantic adjudication, model-reported confidence ${verdict.confidence.toFixed(2)})`,
       range,
       producedBy: 'semantic',
@@ -203,7 +220,7 @@ export async function analyseSemantically(
     notices.push({
       code: 'semantic-disabled',
       level: 'info',
-      message: semanticNotRunNoticeMessage(disabledCount),
+      message: semanticNotRunNoticeMessage(disabledCount, config.enabled),
       detail: { candidates: disabledCount },
     });
   }
@@ -248,7 +265,7 @@ function pushReviewRequired(
     ruleId: candidate.ruleId,
     ruleStatus,
     category: 'review-required',
-    severity: policy.severity['review-required'],
+    severity: categorySeverity(policy, 'review-required'),
     message,
     range: candidate.range,
     producedBy: 'semantic',

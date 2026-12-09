@@ -37,7 +37,6 @@ function annotation(overrides: Partial<Annotation> = {}): Annotation {
   return {
     fixtureId: 'f',
     original: 'original/f.md',
-    compliant: 'compliant/f.md',
     split: 'dev',
     changes: [],
     candidateAdjudications: [],

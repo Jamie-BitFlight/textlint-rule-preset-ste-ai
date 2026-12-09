@@ -44,7 +44,7 @@
 # demoting the corpus's two confirmed `passive-voice-candidate` defects and promoting two other
 # passages of the same rule passed every gate, silently moving which passages the semantic
 # evaluators are scored against. Digesting the whole annotation closes that, and covers the
-# keys no check reads at all (`notes`, `original`, `compliant`) rather than leaving them to be
+# keys no check reads at all (`notes`, `original`) rather than leaving them to be
 # noticed one at a time.
 #
 # Every declaration below is overridable from the environment, and `ANNOTATIONS_DIR` / `FIXTURES_DIR`
@@ -94,24 +94,24 @@ zephyr-dependency-table=dev}"
 # `sqlite-pragma-hard-negative` names one run because it emits no candidates, so no adjudication
 # reviewer ever touched it. To refresh a digest after an intended edit, run the script — the failure
 # names the fixture and prints the digest its records now have.
-export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=codex-performance-review-2026-08-30+reviewer-b+rewriter-a|4916a0f65fd6ecf6217e623afbc2b0ef8031b004186dfda03e9eda0a7f271eee
-django-settings-configuration=codex-performance-review-2026-08-30+reviewer-d+rewriter-a|e9ed61e728a9933a0cf2ae5ee019d618437178a1a9224832de58b49a88e95f2f
-httpd-mod-ssl-directive-config=codex-performance-review-2026-08-30+reviewer-a+rewriter-b|e3f45d56124ccbc4353610b3a66a8561fbd6aa0b5a2fa0c2dd6858827f740768
-httpd-mod-ssl-overview=codex-performance-review-2026-08-30+reviewer-b+rewriter-a|73b853b8c63eb06958303dc57ed6af6f8cf1522ee8802ed0ffb081ebca4fe32d
-k8s-audit-log-troubleshooting=codex-performance-review-2026-08-30+reviewer-c+rewriter-b|9470a9b6e3ab1b666e4592a38679980e5aa5df3ff463fc3fdcef2b1572318d87
-k8s-debug-pod-troubleshooting=codex-performance-review-2026-08-30+reviewer-c+rewriter-a|8cdc54299ad7f0cc33d9da5c8e895102c8ef14ac3b5b6fbf15160d2199f9724a
-llvm-getting-started-build=codex-performance-review-2026-08-30+reviewer-a+rewriter-a|511a91f609b5c1858cbcc820d05cf13140ac9daad0319a8ee97324217c4667f0
-llvm-standalone-build-table=reviewer-a+rewriter-b|1f2ebb69ec74843d2a56e08d4d7d39dfd6ec5a00cb52c22b851a7d481f6a47c2
-node-cli-hard-negative=reviewer-d+rewriter-b|e95141872f6dd00569b4adb7a575ecf5bb3b4ae0645febf4bf3d2299780e96d6
-osha-lockout-tagout-warning=reviewer-c+rewriter-a|520b13f234af1f67160234cbb6de7c55348c95bf57aacbd0488a8b1f55d22991
-osha-ppe-requirements=reviewer-d+rewriter-b|c17af3c3ef8581e1498601236bdb8be5ee14bf370f48a6d44ceb17378bbdb7a0
-postgres-vacuum-overview=codex-performance-review-2026-08-30+reviewer-b+rewriter-b|1394ea8aa3a4bb0f38179ca8b1d3e29a55603ca8c7b8a44b605308edfebf6c2e
-sqlite-cli-description=codex-performance-review-2026-08-30+reviewer-a+rewriter-b|4d588cf3779bdc8d63b484f5e60a38208baaa7c017e4f036818847806a5311fb
-sqlite-cli-dot-commands=reviewer-c+rewriter-a|ecbc21ba560df1dc433352ef6bbe77f0b6bb6d655e58aceebdf927cdec67f44a
-sqlite-pragma-hard-negative=rewriter-b|d82255533037474391d7aef55f5cf4939d917a0a8f97c839a0ee62cd34b47418
-sqlite-vacuum-space-reclaim=codex-performance-review-2026-08-30+reviewer-d+rewriter-a|28b469516dcca4d9c4434abb6e68405f9c106167262273b28098e5b85e1a1a67
-zephyr-dependency-setup=reviewer-a+rewriter-a|cb9b09a412e8a7115d6b1b458fc6ae995bb944fe3f44bfb38b41618f443d988a
-zephyr-dependency-table=codex-performance-review-2026-08-30+reviewer-b+rewriter-b|bb53c76374da7e2f9f8826c112d249eaed9d235594c64214a0f22ffc5493303f}"
+export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=codex-performance-review-2026-08-30+reviewer-b+rewriter-a|91097267bc0430fdb76749676b7d1aaa686d4cbe14e26a82ed9a5e64f8b67ce2
+django-settings-configuration=codex-performance-review-2026-08-30+reviewer-d+rewriter-a|aa82bab0143e270b76de7e0e35b673bc5f714c7c43fe456d0aced47f55dec04a
+httpd-mod-ssl-directive-config=codex-performance-review-2026-08-30+reviewer-a+rewriter-b|e64827d90fc2bf69c06d79e2a062c3be571d4c1b51ce792ee6f9d7e2b8fe924d
+httpd-mod-ssl-overview=codex-performance-review-2026-08-30+reviewer-b+rewriter-a|6eb01aad1d4e8ce9d8f3ddbc32048ee886488fcd83cd966af62675bbf967f9a9
+k8s-audit-log-troubleshooting=codex-performance-review-2026-08-30+reviewer-c+rewriter-b|90fdd3a7c596cde5eec2f9d0bd65d1cf3d3ce5daa1c652366434779424e5c00a
+k8s-debug-pod-troubleshooting=codex-performance-review-2026-08-30+reviewer-c+rewriter-a|88104b6878be0557dceab7be43a5651afa9f4635f46c3532d3422b32c64f55c7
+llvm-getting-started-build=codex-performance-review-2026-08-30+reviewer-a+rewriter-a|c920a2ddb9c9f41813daf3ee4967fef999f6bfa0e5461a89ca935e83b297e8a2
+llvm-standalone-build-table=reviewer-a+rewriter-b|af1e1bbfca33254ade59580c86d89461f9fb155f6145fef260f22515ce720b6a
+node-cli-hard-negative=reviewer-d+rewriter-b|95941853412f61600ca76831c3459bec64e68e11766fefc362297d81eeae2a99
+osha-lockout-tagout-warning=reviewer-c+rewriter-a|1c2fd2743c9ba4b4e45a4994ef361191599a376cfc8630d82be530d0c02a33cd
+osha-ppe-requirements=reviewer-d+rewriter-b|88810532dfd397071fe5b25858de4535286c9844f6e5148bd31098267b22ea17
+postgres-vacuum-overview=codex-performance-review-2026-08-30+reviewer-b+rewriter-b|018428633c38a58867cb74ada3b45014ebdfbbf3cb8226c0c17a27f53e40520e
+sqlite-cli-description=codex-performance-review-2026-08-30+reviewer-a+rewriter-b|b369c169af5d1e7e8c06d9f983c75f98a6d2dd7746c1561e3bae8684c06f285a
+sqlite-cli-dot-commands=reviewer-c+rewriter-a|57fa5e72199c2e4c5d37240a6db99ca15469631c0e24439ed29105b157843d2d
+sqlite-pragma-hard-negative=rewriter-b|cc52f163293b408293071c8f329151bc76ebf7d37ec0d058d0738918b565d415
+sqlite-vacuum-space-reclaim=codex-performance-review-2026-08-30+reviewer-d+rewriter-a|a21aa59ac6dccef2bf72bd9f685432b39509524013598c9f0c8b24024474b36b
+zephyr-dependency-setup=reviewer-a+rewriter-a|ccdb26358db4ecca515d83d968db02688549f9f33e685be817b159ae1758b8f9
+zephyr-dependency-table=codex-performance-review-2026-08-30+reviewer-b+rewriter-b|2e84f12fffdf0be71604fa91583854ca9c5863584f9412cd6319a77b4c1397e3}"
 
 node --input-type=module -e '
 import { createHash } from "node:crypto";
@@ -146,7 +146,7 @@ const bump = (map, k) => map.set(k, (map.get(k) ?? 0) + 1);
 // identical forgery one directory over. `fixtures/verdicts/` is where the adjudications are
 // *derived from*, so a duplicated `reviewer`/`reviewerKind` there flows the last value into every
 // record while the committed annotation and its digest stay byte-identical — the file reads as
-// human-audited and `agent=175` still matches. The same trick on `fixtures/manifest.json` makes the
+// human-audited and `agent=192` still matches. The same trick on `fixtures/manifest.json` makes the
 // manifest document a share-alike licence while `validate.ts` reads the permissive duplicate,
 // walking straight through the gate that exists to refuse copyleft. Scanning the whole tree also
 // covers files added later without anyone remembering this.

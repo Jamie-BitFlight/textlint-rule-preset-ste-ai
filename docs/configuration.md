@@ -16,10 +16,7 @@
 }
 ```
 
-Or select and tune individual rules. Per-rule options are **nested under the preset key**, not
-written as `"preset-ste-ai/<rule-id>"`. textlint resolves anything beginning with `preset-` as a
-package name. A slashed key is therefore looked up as a package called `preset-ste-ai/<rule-id>`.
-That package is not found, and the whole configuration silently loads no rules at all.
+Or select and tune individual rules. Per-rule options are **nested under the preset key**, not written as `"preset-ste-ai/<rule-id>"`. textlint resolves anything beginning with `preset-` as a package name. A slashed key is therefore looked up as a package called `preset-ste-ai/<rule-id>`. That package is not found, and the whole configuration silently loads no rules at all.
 
 ```json
 {
@@ -38,19 +35,11 @@ That package is not found, and the whole configuration silently loads no rules a
 }
 ```
 
-[`examples/`](../examples/) has a complete working file in this shape, plus a sample document to
-run it against — see [`examples/README.md`](../examples/README.md) to try it. Two separate checks
-keep it honest. `test/e2e/example-config.test.ts` validates its JSON shape: only known rule ids,
-and plugins declared as real dependencies. `scripts/ci/check-textlint-configs-resolve.sh` runs the
-example through the real `textlint` CLI's own module resolution. It asserts the CLI reports real
-findings. Shape-valid is not the same as resolvable. A gap between the two is what broke in pull
-request (PR) [#86](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/pull/86).
+[`examples/`](../examples/) has a complete working file in this shape, plus a sample document to run it against — see [`examples/README.md`](../examples/README.md) to try it. Two separate checks keep it honest. `test/e2e/example-config.test.ts` validates its JSON shape: only known rule ids, and plugins declared as real dependencies. `scripts/ci/check-textlint-configs-resolve.sh` runs the example through the real `textlint` CLI's own module resolution. It asserts the CLI reports real findings. Shape-valid is not the same as resolvable. A gap between the two is what broke in pull request (PR) [#86](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/pull/86).
 
 ### Fast and deep passes
 
-The normal preset enables the 11 deterministic edit-time rules. It keeps the three broader
-candidate generators off so an agent can run the fast pass after every write. Enable them in a
-separate textlint configuration when a broader human or semantic review is wanted:
+The normal preset enables the 11 deterministic edit-time rules. It keeps the three broader candidate generators off so an agent can run the fast pass after every write. Enable them in a separate textlint configuration when a broader human or semantic review is wanted:
 
 ```json
 {
@@ -64,47 +53,53 @@ separate textlint configuration when a broader human or semantic review is wante
 }
 ```
 
-With semantic analysis off, this pass reports candidates as `review-required`. To ask the optional
-local model to decide them, also set `semantic.enabled` in the shared configuration below. The
-candidate options can narrow the pass: `requireByAgent` for passive voice, `maxClusterLength` for
-noun clusters, and `minAntecedents` for pronouns. The fast pass never loads or calls the semantic
-service.
+With semantic analysis off, this pass reports candidates as `review-required`. To ask the optional local model to decide them, also set `semantic.enabled` in the shared configuration below. The candidate options can narrow the pass: `requireByAgent` for passive voice, `maxClusterLength` for noun clusters, and `minAntecedents` for pronouns. The fast pass never loads or calls the semantic service.
 
 ### Severity
 
-Each diagnostic carries the severity of its category (see
-[diagnostic-policy.md](diagnostic-policy.md)). The adapter maps that severity onto textlint's own
-severity levels. As a result, `error`, `warning`, and `info` findings are distinguishable in
-textlint output and to `--max-warnings`.
+Each diagnostic carries one severity. The adapter maps it onto textlint's own severity levels. As a result, `error`, `warning`, and `info` findings are distinguishable in textlint output and to `--max-warnings`.
 
-A per-rule `severity` overrides the category default for that rule:
+A diagnostic that a rule emits directly takes its severity from the first source below that has a value. The list runs from highest to lowest precedence.
+
+1. The per-rule `severity` in the user's own configuration.
+2. The per-rule `severity` in a [rule pack](rule-pack-import.md).
+3. The user's `diagnostics.severity` entry for the diagnostic's category, when the user set one.
+4. The rule's `defaultSeverity`, for a `deterministic-violation` finding only.
+5. The built-in default of the category, listed in [diagnostic-policy.md](diagnostic-policy.md).
+
+The `defaultSeverity` that `ste-ai rules --json` lists for a rule is therefore its runtime severity. That holds when nothing above it is set. A `review-required` finding never takes it. That finding records a case the tool could not decide, so it takes the category severity.
+
+A per-rule `severity` overrides every other source for that rule:
 
 ```json
 { "rules": { "preset-ste-ai": { "preferred-terminology": { "severity": "warning" } } } }
 ```
 
-To move a whole category, set it in the shared configuration file instead:
+To move a whole category, set it in the shared configuration file instead. A value set there outranks each rule's own `defaultSeverity`. This includes a value that repeats the built-in default:
 
 ```json
 { "diagnostics": { "severity": { "review-required": "warning" } } }
 ```
 
+Two kinds of finding do not follow this order. They read the category severity only, so neither a per-rule `severity` nor a rule pack's `severity` changes them:
+
+- A `review-required` finding for a candidate that no semantic evaluator decided. This is what a candidate rule such as `passive-voice-candidate` reports when semantic analysis is off.
+- A finding that semantic analysis produces. This covers `probable-semantic-violation`, `suppressed-low-confidence`, and the `review-required` findings for passages the evaluator could not decide.
+
+To move one of these, set the category in `diagnostics.severity`, as in the example above.
+
+`test/integration/severity-precedence.test.ts` pins this order, and it compares the `ste-ai rules --json` catalog with real diagnostics.
+
 ## Shared configuration file
 
-Several settings apply to the whole document and would otherwise have to be repeated on every rule.
-They are read once from a shared file, resolved in this order (first hit wins):
+Several settings apply to the whole document and would otherwise have to be repeated on every rule. They are read once from a shared file, resolved in this order (first hit wins):
 
 1. `$STE_AI_CONFIG` — an explicit path.
 2. `.ste-ai.json`, `.ste-ai.jsonc`, or `ste-ai.config.json` in the textlint config base directory.
 3. The same names in `process.cwd()`.
 4. Built-in defaults: bundled provisional pack, semantic analysis **off**.
 
-The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base directory" of its
-own. It follows this same order starting from step 1, using `process.cwd()` for step 3. A bare
-`ste-ai lint` — run as a pre-commit or Husky hook, for instance — therefore applies the same
-`.ste-ai.json` a project's own `textlint --config .textlintrc.json` invocation already applies.
-The CLI's own `--config <path>` flag is a separate override. It takes precedence over all four
-steps above when given.
+The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base directory" of its own. It follows this same order starting from step 1, using `process.cwd()` for step 3. So a bare `ste-ai lint` applies the same `.ste-ai.json` as `textlint --config .textlintrc.json` does. This holds for a pre-commit or Husky hook too. The CLI's own `--config <path>` flag is a separate override. It takes precedence over all four steps above when given.
 
 `.ste-ai.json`:
 
@@ -187,28 +182,18 @@ steps above when given.
 
 ### An unrecognised key is an error
 
-Every object in the shared configuration is strict. A key the schema does not recognise fails the
-load and is named in the message, with its path:
+Every object in the shared configuration is strict. A key the schema does not recognise fails the load and is named in the message, with its path:
 
 ```
 Invalid ste-ai configuration:
   diagnostics.severity: Unrecognized key: "style-preference"
 ```
 
-Unknown keys used to be dropped instead. That is the worst available outcome for a policy file. The
-config parsed, and the setting was discarded. The operator's own file then read as evidence of a
-policy the linter had never applied. A misspelt diagnostic category applied no severity. A mistyped
-`semantic` key left the timeout or threshold at its default. Nothing said so.
+Unknown keys used to be dropped instead. That is the worst available outcome for a policy file. The config parsed, and the setting was discarded. The operator's own file then read as evidence of a policy the linter had never applied. A misspelt diagnostic category applied no severity. A mistyped `semantic` key left the timeout or threshold at its default. Nothing said so.
 
-The one deliberate exception is `rules.<id>`, which accepts arbitrary keys. Each rule declares its
-own option schema. Only the rule itself, not this file, can judge whether its own options are
-valid. Options that no rule recognises are therefore still dropped quietly. If a rule recognises an
-option but rejects it, the run gets a `rule-options-invalid` notice, and that rule is skipped.
+The one deliberate exception is `rules.<id>`, which accepts arbitrary keys. Each rule declares its own option schema. Only the rule itself, not this file, can judge whether its own options are valid. Options that no rule recognises are therefore still dropped quietly. If a rule recognises an option but rejects it, the run gets a `rule-options-invalid` notice, and that rule is skipped.
 
-Rule _ids_ are checked even though their options are not. A `rules` key naming no rule the preset
-exports produces a `warning`-level `unknown-rule-id` run notice (`detail: { ruleId }`). The run
-continues. A configuration written for a newer version of this package therefore degrades instead
-of failing:
+Rule _ids_ are checked even though their options are not. A `rules` key naming no rule the preset exports produces a `warning`-level `unknown-rule-id` run notice (`detail: { ruleId }`). The run continues. A configuration written for a newer version of this package therefore degrades instead of failing:
 
 ```
 Configuration names rule "sentance-length-procedural", which is not a known rule,
@@ -217,29 +202,19 @@ so those options were not applied
 
 ### Protected patterns are screened before they run
 
-Every `extraProtectedPatterns` entry is checked once per run, before any of them is matched against
-a document. An entry that fails the check does not run. Each failure produces an
-`invalid-protected-pattern` run notice at `error` level. That notice is reported in `--json`, in
-the CLI's text output, and in `AnalysisResult.notices`. It is also reported by the textlint
-adapter, anchored at the document start. `detail.reason` names the specific ground:
+Every `extraProtectedPatterns` entry is checked once per run, before any of them is matched against a document. An entry that fails the check does not run. Each failure produces an `invalid-protected-pattern` run notice at `error` level. That notice is reported in `--json`, in the CLI's text output, and in `AnalysisResult.notices`. It is also reported by the textlint adapter, anchored at the document start. `detail.reason` names the specific ground:
 
-| `detail.reason`         | Refused because                                                                                   | Example      |
-| ----------------------- | ------------------------------------------------------------------------------------------------- | ------------ |
-| `invalid-syntax`        | `new RegExp(source, 'gu')` throws                                                                 | `([unclosed` |
-| `source-too-long`       | the source exceeds `MAX_PROTECTED_PATTERN_LENGTH` (exported from `src/core/protected-regions.ts`) | —            |
-| `unsafe-complexity`     | ReDoS analysis found polynomial or exponential backtracking                                       | `(\d+)+`     |
-| `analysis-inconclusive` | ReDoS analysis could not determine whether the expression is safe                                 | —            |
-| `matches-only-empty`    | every possible match is zero-length, so nothing is ever protected                                 | `^`          |
+| `detail.reason` | Refused because | Example |
+| --- | --- | --- |
+| `invalid-syntax` | `new RegExp(source, 'gu')` throws | `([unclosed` |
+| `source-too-long` | the source exceeds `MAX_PROTECTED_PATTERN_LENGTH` (exported from `src/core/protected-regions.ts`) | — |
+| `unsafe-complexity` | ReDoS analysis found polynomial or exponential backtracking | `(\d+)+` |
+| `analysis-inconclusive` | ReDoS analysis could not determine whether the expression is safe | — |
+| `matches-only-empty` | every possible match is zero-length, so nothing is ever protected | `^` |
 
-A refused entry is never silently ignored, because the consequence is not local. The literals it
-named are matched as ordinary words by every vocabulary rule. They are also no longer masked out of
-the passages sent to the semantic service. Silence there would look exactly like a clean run.
+A refused entry is never silently ignored, because the consequence is not local. The literals it named are matched as ordinary words by every vocabulary rule. They are also no longer masked out of the passages sent to the semantic service. Silence there would look exactly like a clean run.
 
-`invalid-syntax` and `source-too-long` are gates checked before analysis. Valid sources are parsed
-by `@eslint-community/regexpp`. `recheck` classifies their ReDoS complexity. `regexp-ast-analysis`
-determines whether every possible match is empty. An inconclusive ReDoS result is refused rather
-than run. This package does not maintain a second regular-expression parser or a fallback set of
-hand-written complexity rules.
+`invalid-syntax` and `source-too-long` are gates checked before analysis. Valid sources are parsed by `@eslint-community/regexpp`. `recheck` classifies their ReDoS complexity. `regexp-ast-analysis` determines whether every possible match is empty. An inconclusive ReDoS result is refused rather than run. This package does not maintain a second regular-expression parser or a fallback set of hand-written complexity rules.
 
 ### Option precedence
 
@@ -249,26 +224,19 @@ For a rule's options, lowest first:
 2. `rules.<id>` inside a `shared` object in the rule's textlint options.
 3. the rule's own textlint options.
 
-Layers are merged key by key. A lower layer's `enabled: false` is therefore not lost when a higher
-layer sets an unrelated key.
+Layers are merged key by key. A lower layer's `enabled: false` is therefore not lost when a higher layer sets an unrelated key.
 
 ### Inline suppression is not one of these layers
 
-`suppressions` is read only from the shared file. There is no per-rule or per-textlint-options form
-of it. Inline `ste-ai-ignore-*` directives are applied after every rule has run, to the diagnostics
-the run produced. They cannot change a rule's options, and a rule cannot see them.
+`suppressions` is read only from the shared file. There is no per-rule or per-textlint-options form of it. Inline `ste-ai-ignore-*` directives are applied after every rule has run, to the diagnostics the run produced. They cannot change a rule's options, and a rule cannot see them.
 
-A suppressed finding is withheld from `diagnostics` but recorded in `AnalysisResult.suppressions`,
-in `--json`, and in a `suppressions-applied` notice. See
-[suppression.md](suppression.md).
+A suppressed finding is withheld from `diagnostics` but recorded in `AnalysisResult.suppressions`, in `--json`, and in a `suppressions-applied` notice. See [suppression.md](suppression.md).
 
 ## Offline, deterministic-only mode
 
-This is the default. With `semantic.enabled` false, no network call is made at all — proven by
-`test/integration/semantic-service.test.ts`, which asserts the fake server received zero requests.
+This is the default. With `semantic.enabled` false, no network call is made at all — proven by `test/integration/semantic-service.test.ts`, which asserts the fake server received zero requests.
 
-Passages that would have needed adjudication are reported as `review-required`. A
-`semantic-disabled` run notice records how many there were. Nothing is silently treated as compliant.
+Passages that would have needed adjudication are reported as `review-required`. A `semantic-disabled` run notice records how many there were. Nothing is silently treated as compliant.
 
 To be explicit in continuous integration (CI):
 
@@ -278,30 +246,17 @@ npx ste-ai lint docs/**/*.md --deterministic-only
 
 ## Per-rule options
 
-Each rule validates its options against its own Zod schema before it runs. The schema is the
-source of truth for option names, types, and defaults — not this file. Find every rule's schema
-with:
+Each rule validates its options against its own Zod schema before it runs. The schema is the source of truth for option names, types, and defaults — not this file. Find every rule's schema with:
 
 ```bash
 grep -rn '[Oo]ptionsSchema = z.object' src/deterministic/rules/*.ts
 ```
 
-Each schema's own name matches its rule id (`abbreviationOptionsSchema` for
-`abbreviation-introduction`, `passiveOptionsSchema` for `passive-voice-candidate`, and so on). The
-one exception: `sentence-length.ts` exports a single `optionsSchema`, shared by both
-`sentence-length-procedural` and `sentence-length-descriptive`.
+Each schema's own name matches its rule id (`abbreviationOptionsSchema` for `abbreviation-introduction`, `passiveOptionsSchema` for `passive-voice-candidate`, and so on). The one exception: `sentence-length.ts` exports a single `optionsSchema`, shared by both `sentence-length-procedural` and `sentence-length-descriptive`.
 
-Every candidate rule's schema (`passive-voice-candidate`, `noun-cluster-candidate`,
-`ambiguous-pronoun-candidate`, and `one-instruction-per-sentence`) includes an `adjudicate` field.
-Setting `adjudicate: false` makes the rule report `review-required` locally instead of producing a
-semantic candidate.
+Every candidate rule's schema (`passive-voice-candidate`, `noun-cluster-candidate`, `ambiguous-pronoun-candidate`, and `one-instruction-per-sentence`) includes an `adjudicate` field. Setting `adjudicate: false` makes the rule report `review-required` locally instead of producing a semantic candidate.
 
-`abbreviation-introduction` requires `minLength` to be less than or equal to `maxLength`. The two
-bounds become the length range of the abbreviation-shaped token it looks for. An inverted pair
-describes no token at all. An inverted pair is rejected when the options are validated. The rule is
-then skipped with a `rule-options-invalid` notice naming it, and the rest of the run still reports.
-Options that fail validation never abort a run. Every rule's options are validated before it runs,
-and a rule whose options are invalid is skipped this way.
+`abbreviation-introduction` requires `minLength` to be less than or equal to `maxLength`. The two bounds become the length range of the abbreviation-shaped token it looks for. An inverted pair describes no token at all. An inverted pair is rejected when the options are validated. The rule is then skipped with a `rule-options-invalid` notice naming it, and the rest of the run still reports. Options that fail validation never abort a run. Every rule's options are validated before it runs, and a rule whose options are invalid is skipped this way.
 
 ## CLI
 
@@ -325,15 +280,12 @@ Exit codes:
 - `0` — clean.
 - `1` — errors present. This also includes review-required findings when `--fail-on-review` is set.
 - `2` — usage error.
-- `3` — any `error`-level run notice. This means one of two things. The run had less protection
-  than the operator's configuration asked for. Alternatively, fewer of its configured rules ran
-  than the operator asked for. It does not mean the document itself has a finding.
+- `3` — any `error`-level run notice. This means one of two things. The run had less protection than the operator's configuration asked for. Alternatively, fewer of its configured rules ran than the operator asked for. It does not mean the document itself has a finding.
 
 Current examples of an `error`-level run notice:
 
 - A semantic-service failure under the `error` policy.
-- A refused `extraProtectedPatterns` entry. See the "Protected patterns are screened before they
-  run" section above.
+- A refused `extraProtectedPatterns` entry. See the "Protected patterns are screened before they run" section above.
 - A rule skipped over invalid options (`rule-options-invalid`, described above).
 
 ## Programmatic API
@@ -361,5 +313,4 @@ console.log(full.traces); // per-request prompt version, model id, content hash,
 console.log(full.pack.metadata.conformanceClaim); // 'none' for the bundled pack
 ```
 
-`AnalysisResult.document` is the `AnalysedDocument`. It exposes protected regions, blocks,
-sentences, words and `positionAt()` for converting an offset to a line and column position.
+`AnalysisResult.document` is the `AnalysedDocument`. It exposes protected regions, blocks, sentences, words and `positionAt()` for converting an offset to a line and column position.

@@ -13,7 +13,7 @@ import { analyseText, analyseTextDeterministic } from '../../src/analysis/analys
  * `analyseTextDeterministic` said "This passage needs semantic adjudication, which did not run, so
  * it was not decided[...]"; the broker's disabled path said "Semantic adjudication did not run, so
  * this candidate was not decided[...]". A comparison of `dist/cli/main.js lint` against the real
- * `textlint --config .textlintrc.json` on the same file (`docs/implementation-report.md`) surfaced
+ * `textlint --config .textlintrc.json` on the same Markdown file surfaced
  * dozens of findings that looked unique to one side purely because of this wording split, though the
  * same candidate was reported, undecided, on both.
  *
@@ -48,5 +48,24 @@ describe('the deterministic-only CLI path and the semantic-disabled broker path 
 
     expect(fromDeterministic?.message).toBeDefined();
     expect(fromBroker?.message).toBe(fromDeterministic?.message);
+  });
+
+  it('does not call semantic adjudication "disabled" when config actually enables it', () => {
+    // `analyseTextDeterministic` never contacts the semantic service regardless of
+    // `config.semantic.enabled` -- its own doc comment says so -- but until this fix its
+    // `semantic-disabled` notice claimed "which is disabled" even when the caller's own config set
+    // `semantic.enabled: true` and simply invoked this deterministic-only entry point directly (the
+    // combination `ste-ai lint --semantic --deterministic-only` produces). Confirmed directly: the
+    // message text was previously identical for `enabled: true` and `enabled: false`.
+    const enabled = analyseTextDeterministic(text, { config: { semantic: { enabled: true } } });
+    const disabled = analyseTextDeterministic(text, { config: { semantic: { enabled: false } } });
+
+    const fromEnabled = enabled.notices.find((n) => n.code === 'semantic-disabled');
+    const fromDisabled = disabled.notices.find((n) => n.code === 'semantic-disabled');
+
+    expect(fromEnabled?.message).toBeDefined();
+    expect(fromEnabled?.message).not.toContain('is disabled');
+    expect(fromDisabled?.message).toContain('is disabled');
+    expect(fromEnabled?.message).not.toBe(fromDisabled?.message);
   });
 });

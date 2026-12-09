@@ -1,4 +1,9 @@
-import { resolveConfig, type SteAiConfig, type SteAiConfigInput } from '../core/config.js';
+import {
+  categorySeverity,
+  resolveConfig,
+  type SteAiConfig,
+  type SteAiConfigInput,
+} from '../core/config.js';
 import { analyseDocument, prepareDocument, STRUCTURAL_MARKER_KINDS } from '../core/document.js';
 import {
   type ProtectedPatternRejection,
@@ -595,7 +600,7 @@ function undecidedCandidateDiagnostics(
         ruleId: candidate.ruleId,
         ruleStatus,
         category: 'review-required' as const,
-        severity: config.diagnostics.severity['review-required'],
+        severity: categorySeverity(config.diagnostics, 'review-required'),
         message: undecidedCandidateReasonMessage(candidate.reason),
         range: candidate.range,
         producedBy: 'deterministic' as const,
@@ -610,7 +615,7 @@ function undecidedCandidateDiagnostics(
       {
         code: 'semantic-disabled',
         level: 'info',
-        message: semanticNotRunNoticeMessage(candidates.length),
+        message: semanticNotRunNoticeMessage(candidates.length, config.semantic.enabled),
         detail: { candidates: candidates.length },
       },
     ],

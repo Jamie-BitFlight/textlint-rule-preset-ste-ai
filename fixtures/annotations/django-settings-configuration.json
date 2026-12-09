@@ -1,7 +1,6 @@
 {
   "fixtureId": "django-settings-configuration",
   "original": "original/django-settings-configuration.md",
-  "compliant": "compliant/django-settings-configuration.md",
   "split": "dev",
   "changes": [
     {

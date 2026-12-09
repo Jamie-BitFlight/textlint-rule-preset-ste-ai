@@ -8,6 +8,7 @@ import type {
 import { analyseText, type AnalysisResult } from '../analysis/analyse.js';
 import type { SteAiConfigInput } from '../core/config.js';
 import type { Diagnostic } from '../core/types.js';
+import { sanitizeQuotedValue } from '../deterministic/helpers.js';
 import { deterministicRules, findDeterministicRule } from '../deterministic/index.js';
 import { tryConfigFingerprint } from './config-fingerprint.js';
 import { loadSharedConfig } from './shared-config.js';
@@ -196,7 +197,13 @@ async function coordinatedAnalysis(
   baseDir: string | undefined,
 ): Promise<AnalysisResult> {
   let run = documentRuns.get(node);
-  if (run === undefined) {
+  // Fix mode runs fixable rules one at a time. Since textlint 16 it hands the next rule the same
+  // Document node whenever the previous rule fixed nothing, so a node can already carry a finished
+  // run that this rule never joined. Start a fresh run for it rather than reading a missing entry.
+  if (
+    run === undefined ||
+    (run.analyses !== undefined && !run.registrations.has(registration.ruleId))
+  ) {
     run = { registrations: new Map() };
     documentRuns.set(node, run);
   }
@@ -354,9 +361,18 @@ export function createSteTextlintRule(
           if (diagnostic.suggestions !== undefined && diagnostic.suggestions.length > 0) {
             // Suggestions are advisory: an editor may offer them, but `textlint --fix` applies
             // only `details.fix`, which the autofix gate has already approved.
+            //
+            // `replacement` can be supplier-controlled, schema-unconstrained rule-pack text (a
+            // vocabulary rule's `entry.alternatives`/`entry.to`, from `src/deterministic/rules/
+            // vocabulary.ts`) -- the same untrusted-text class #123 sanitizes for `Diagnostic
+            // .message` and fix `rationale`. `message` below wraps it in the template's own
+            // literal quotes, so it needs `sanitizeQuotedValue` for display. `fix` must keep the
+            // raw `replacement`: it is the actual text `fixer.replaceTextRange` inserts into the
+            // document, and sanitizing it would silently change what an editor's "apply fix"
+            // action writes to the file.
             details.suggestions = diagnostic.suggestions.slice(0, 3).map((replacement, index) => ({
               id: `${ruleId}-${start}-${index}`,
-              message: `Replace with "${replacement}"`,
+              message: `Replace with "${sanitizeQuotedValue(replacement)}"`,
               fix: fixer.replaceTextRange([start, end], replacement),
             }));
           }
@@ -384,20 +400,30 @@ export function createSteTextlintRule(
         // AST once and shares it), and a fresh object every subsequent call, so this reports each
         // distinct notice exactly once per run regardless of which rule computed it, with no
         // explicit reset between runs to forget.
+        //
+        // A notice naming a specific rule in `detail.ruleId` (`rule-options-invalid`) is reported
+        // only by that rule's own handler, so textlint attributes the resulting message's `ruleId`
+        // to the rule the notice is actually about, not to whichever handler's turn came first (see
+        // "surfaces distinct notices from different rules" in test/e2e/textlint-run.test.ts).
+        // That attribution only makes sense when the named rule is actually registered this run --
+        // `unknown-rule-id`'s own `detail.ruleId` is, by construction, never one of them (it names
+        // the misconfigured id the run rejected), so gating on an exact match unconditionally made
+        // it unreachable through every handler and left the misconfiguration with no trace in the
+        // report, the exact silent-drop this whole mechanism exists to prevent. Falling through to
+        // "whichever handler arrives first reports it" for an unregistered `ruleId` restores that
+        // guarantee while leaving the registered-rule attribution above untouched.
+        const registeredRuleIds = documentRuns.get(node)?.registrations;
         let reportedForNode = reportedRunNoticesFor.get(node);
         for (const notice of analysis.notices) {
           if (notice.level === 'info') continue;
           const noticeRuleId = notice.detail?.['ruleId'];
-          // Invalid-options notices belong to the handler whose options failed. Generic
-          // configuration notices can also name a rule (for example an unknown id), but no
-          // handler with that unknown id can ever run; let the first enabled handler report
-          // those and use the per-node identity set to deduplicate them.
           if (
-            notice.code === 'rule-options-invalid' &&
             typeof noticeRuleId === 'string' &&
-            noticeRuleId !== ruleId
-          )
+            noticeRuleId !== ruleId &&
+            registeredRuleIds?.has(noticeRuleId) === true
+          ) {
             continue;
+          }
           const identity = JSON.stringify([notice.code, notice.message]);
           if (reportedForNode?.has(identity) === true) continue;
           if (reportedForNode === undefined) {

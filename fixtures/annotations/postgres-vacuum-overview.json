@@ -1,7 +1,6 @@
 {
   "fixtureId": "postgres-vacuum-overview",
   "original": "original/postgres-vacuum-overview.md",
-  "compliant": "compliant/postgres-vacuum-overview.md",
   "split": "heldout",
   "changes": [
     {

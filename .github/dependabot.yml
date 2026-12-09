@@ -12,15 +12,23 @@ updates:
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 10
-    # Node.js 22 is the deliberate compatibility floor. Keep its ambient types pinned to that
-    # runtime line instead of allowing a routine dependency group to raise the effective minimum.
     ignore:
+      # Node 22 is the support floor (`engines.node`). Ambient types must not describe newer APIs
+      # than the floor provides, so take patch and minor `@types/node` updates only. Raising the
+      # floor is a deliberate change that raises this major with it.
+      # `test/architecture/toolchain-invariants.test.ts` enforces the match.
       - dependency-name: '@types/node'
-      # Vite+ owns the toolchain and its runtime support. Upgrade it deliberately together with the
-      # Node matrix rather than allowing a routine group to raise the development runtime floor.
-      - dependency-name: 'vite-plus'
-      - dependency-name: 'vite'
+        update-types: ['version-update:semver-major']
     groups:
+      # Vite+ bundles Vitest and its own Vite build, and package.json pins both to the exact versions
+      # a Vite+ release expects. Bump them as one pull request, never one at a time. A bump that
+      # leaves them out of step fails `toolchain-invariants.test.ts`, which names the versions.
+      vite-plus-toolchain:
+        patterns:
+          - 'vite-plus'
+          - 'vite'
+          - 'vitest'
+          - '@vitest/*'
       npm-dependencies:
         patterns:
           - '*'

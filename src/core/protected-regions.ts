@@ -142,7 +142,7 @@ export function screenExtraPatterns(sources: readonly string[]): ScreenedProtect
     try {
       // Compiling is the check. The compiled instance is discarded because each consumer needs its
       // own — a shared global regex carries `lastIndex` between documents.
-      void new RegExp(source, 'gu');
+      RegExp(source, 'gu');
     } catch (error) {
       rejected.push({
         source,

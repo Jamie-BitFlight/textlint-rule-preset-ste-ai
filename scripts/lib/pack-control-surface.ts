@@ -78,7 +78,7 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
   'rules[].status': 'The authority a deterministic diagnostic reports.',
   'rules[].sourceRef': 'The citation a deterministic diagnostic reports.',
   'rules[].enabled': 'Whether the rule runs at all.',
-  'rules[].severity': 'Default severity, below anything the user configures.',
+  'rules[].severity': 'Default severity, below a per-rule severity the user configures.',
   'rules[].options': 'Default options, below anything the user configures.',
 };
 
@@ -203,6 +203,12 @@ export function controlSurfaceFields(): string[] {
   return fields.toSorted();
 }
 
+// Cells are not padded to a shared column width. The formatter runs with `proseWrap: 'never'`,
+// which prints a table this wide in compact form, so a padded table would not match it.
+function row(left: string, right: string): string {
+  return `| ${left} | ${right} |`;
+}
+
 /** The markdown table body, between the two markers, with a blank line on each side. */
 export function renderControlSurfaceTable(): string {
   const fields = controlSurfaceFields();
@@ -220,12 +226,6 @@ export function renderControlSurfaceTable(): string {
     field: `\`${field}\``,
     what: escapeTableCell(DESCRIPTIONS[field] ?? ''),
   }));
-  const fieldWidth = Math.max(...cells.map((c) => c.field.length), 'Field'.length);
-  const whatWidth = Math.max(...cells.map((c) => c.what.length), 'What it controls'.length);
-
-  const row = (left: string, right: string): string =>
-    `| ${left.padEnd(fieldWidth)} | ${right.padEnd(whatWidth)} |`;
-
   // The leading and trailing blank lines are what the repository's formatter produces around a
   // fenced-off table. Emitting them here keeps `vp check` and this renderer agreeing: without them
   // the formatter reflows the block on commit and the generated table stops matching the page.
@@ -233,7 +233,7 @@ export function renderControlSurfaceTable(): string {
     '',
     '',
     row('Field', 'What it controls'),
-    `| ${'-'.repeat(fieldWidth)} | ${'-'.repeat(whatWidth)} |`,
+    '| --- | --- |',
     ...cells.map((c) => row(c.field, c.what)),
     '',
     '',

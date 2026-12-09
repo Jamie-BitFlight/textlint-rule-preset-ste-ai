@@ -14,13 +14,16 @@
 #      first-time user sees real findings. Scoring one as prose debt would be scoring a fixture
 #      against the thing it exists to demonstrate.
 #
-#   2. Content this repository does not author. `fixtures/original/` and `fixtures/compliant/`
-#      are verbatim (or licensed-rewrite) excerpts of other projects' documentation, tracked for
+#   2. Content this repository does not author. `fixtures/original/` holds
+#      verbatim excerpts of other projects' documentation, tracked for
 #      provenance in fixtures/manifest.json and fixtures/LICENSES.md — see docs/fixtures.md. They
 #      are the corpus the rule engine is tested against, not writing this project is responsible
 #      for. `scripts/ci/check-dogfood-lint.mjs` discovers every tracked `*.md` file rather than
 #      reading a target list, so excluding them here is what keeps a licensed excerpt out of this
 #      repository's own lint debt — not an omission from a hand-picked glob.
+#      The pstack skills and agents under `.claude/` are vendored from cursor/plugins under the
+#      MIT licence in `.claude/PSTACK-LICENSE`. `skills-lock.json` records their source commit,
+#      and `test/architecture/vendored-skills-ignored.test.ts` checks this list with textlint's own matcher.
 #
 # A file belongs on this list only for one of the reasons above. "It currently has a lot of
 # errors" is not one of them — that is what scripts/ci/dogfood-lint-baseline.json is for.
@@ -28,4 +31,66 @@
 examples/sample.md
 examples/rule-pack/sample.md
 fixtures/original/**
-fixtures/compliant/**
+# Vendored pstack skills and agents (category 2). Keep in step with skills-lock.json.
+.claude/skills/architect/**
+.claude/skills/arena/**
+.claude/skills/automate-me/**
+.claude/skills/benchmark-checklist/**
+.claude/skills/blast-radius/**
+.claude/skills/bro/**
+.claude/skills/correct/**
+.claude/skills/create-formal-verification-skill/**
+.claude/skills/create-verification-skill/**
+.claude/skills/figure-it-out/**
+.claude/skills/how/**
+.claude/skills/in-your-own-words/**
+.claude/skills/interrogate/**
+.claude/skills/ketchup/**
+.claude/skills/ketchup-video/**
+.claude/skills/maintain-formal-verification-skill/**
+.claude/skills/maintain-verification-skill/**
+.claude/skills/make-bot-ui/**
+.claude/skills/no-comments/**
+.claude/skills/no-prose/**
+.claude/skills/poteto-help/**
+.claude/skills/poteto-mode/**
+.claude/skills/principle-attack-the-premise/**
+.claude/skills/principle-boundary-discipline/**
+.claude/skills/principle-build-the-lever/**
+.claude/skills/principle-encode-lessons-in-structure/**
+.claude/skills/principle-exhaust-the-design-space/**
+.claude/skills/principle-experience-first/**
+.claude/skills/principle-explain-the-number/**
+.claude/skills/principle-fix-root-causes/**
+.claude/skills/principle-foundational-thinking/**
+.claude/skills/principle-guard-the-context-window/**
+.claude/skills/principle-laziness-protocol/**
+.claude/skills/principle-make-operations-idempotent/**
+.claude/skills/principle-migrate-callers-then-delete-legacy-apis/**
+.claude/skills/principle-minimize-reader-load/**
+.claude/skills/principle-model-the-domain/**
+.claude/skills/principle-never-block-on-the-human/**
+.claude/skills/principle-outcome-oriented-execution/**
+.claude/skills/principle-prove-it-works/**
+.claude/skills/principle-redesign-from-first-principles/**
+.claude/skills/principle-separate-before-serializing-shared-state/**
+.claude/skills/principle-sequence-verifiable-units/**
+.claude/skills/principle-subtract-before-you-add/**
+.claude/skills/principle-test-behavior-not-implementation/**
+.claude/skills/principle-type-system-discipline/**
+.claude/skills/recall/**
+.claude/skills/reflect/**
+.claude/skills/reframe/**
+.claude/skills/setup-pstack/**
+.claude/skills/sharpen/**
+.claude/skills/show-me-your-work/**
+.claude/skills/statechart/**
+.claude/skills/swarm/**
+.claude/skills/tdd/**
+.claude/skills/teach/**
+.claude/skills/technical-writing/**
+.claude/skills/typescript-best-practices/**
+.claude/skills/unslop/**
+.claude/skills/why/**
+.claude/agents/poteto-agent.md
+.claude/agents/comment-sicko.md

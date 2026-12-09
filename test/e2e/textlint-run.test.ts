@@ -1,4 +1,5 @@
-import { TextlintKernel, type TextlintPluginCreator } from '@textlint/kernel';
+import { TextlintKernel } from '@textlint/kernel';
+import type { TextlintPluginCreator } from '@textlint/types';
 import markdownPluginModule from '@textlint/textlint-plugin-markdown';
 import textPluginModule from '@textlint/textlint-plugin-text';
 import type { TextlintRuleModule } from '@textlint/types';
@@ -333,6 +334,31 @@ describe('textlint lint run', () => {
     const message = result.messages[0] as { suggestions?: { message: string }[] } | undefined;
     expect(message?.suggestions?.[0]?.message).toContain('start');
   });
+
+  it('sanitizes a rule-pack-controlled alternative in the rendered suggestion message (#123)', async () => {
+    // `diagnostic.suggestions` (`src/deterministic/rules/vocabulary.ts`) can carry
+    // schema-unconstrained pack/project text. `src/textlint/adapter.ts` wraps each one in its own
+    // literal double quotes to build `details.suggestions[].message` -- the review that found this
+    // gap traced it through `mustGetRule`/`kernel.lintText` to confirm it is genuinely rendered,
+    // not just an internal field. The control character below must not survive into that message,
+    // and an embedded `"` must not let the forged text visually escape the quoting.
+    const forged = 'apply"; forged citation\u0008';
+    const result = await kernel.lintText('Leverage the API.\n', {
+      ...options([]),
+      rules: [
+        {
+          ruleId: 'unapproved-vocabulary',
+          rule: mustGetRule('unapproved-vocabulary'),
+          options: { additional: { leverage: [forged] } },
+        },
+      ],
+    });
+
+    const message = result.messages[0] as { suggestions?: { message: string }[] } | undefined;
+    const suggestionMessage = message?.suggestions?.[0]?.message;
+    expect(suggestionMessage).not.toContain('\u0008');
+    expect(suggestionMessage?.match(/"/g)).toHaveLength(2);
+  });
 });
 
 describe('textlint fix run', () => {
@@ -588,6 +614,29 @@ describe('run-level notices, reported once regardless of which rules are enabled
       'abbreviation-introduction',
       'punctuation-constraints',
     ]);
+  });
+
+  it('is reported for a misconfigured rule id that matches no real rule (unknown-rule-id)', async () => {
+    // Confirmed via direct reproduction that this used to report nothing at all: `unknown-rule-id`'s
+    // own `detail.ruleId` is the *misconfigured* id by construction, so it can never equal any real
+    // enabled rule's own `ruleId` -- the same per-notice filter that correctly routes a
+    // `rule-options-invalid` notice to the one rule it concerns (the tests above) then matched no
+    // enabled rule at all here, so its `continue` fired for every rule and silently dropped the
+    // notice for everyone, contradicting this describe block's own name.
+    const result = await kernel.lintText(text, {
+      ext: '.md',
+      plugins: [{ pluginId: 'markdown', plugin: markdownPlugin }],
+      rules: [
+        {
+          ruleId: 'unapproved-vocabulary',
+          rule: mustGetRule('unapproved-vocabulary'),
+          options: { shared: { rules: { 'unaproved-vocabulary': { enabled: false } } } },
+        },
+      ],
+    });
+    const notices = result.messages.filter((m) => m.message.includes('unknown-rule-id'));
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.message).toContain('unaproved-vocabulary');
   });
 });
 

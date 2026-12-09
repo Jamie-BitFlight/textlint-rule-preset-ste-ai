@@ -30,6 +30,10 @@ export default defineConfig({
     deps: { neverBundle: true },
   },
   lint: {
+    // `.claude/` holds agent configuration and vendored third-party skills (pstack, recorded in
+    // `skills-lock.json`), whose scripts follow their upstream's lint rules, not this repository's.
+    // `.prettierignore` excludes the same directory from formatting.
+    ignorePatterns: ['.claude/**'],
     plugins: ['typescript', 'unicorn', 'oxc', 'import', 'promise', 'vitest'],
     categories: {
       correctness: 'error',
@@ -55,6 +59,8 @@ export default defineConfig({
     trailingComma: 'all',
     semi: true,
     arrowParens: 'always',
+    // One line per paragraph in Markdown. Hard-wrapped prose breaks copy and paste.
+    proseWrap: 'never',
   },
   run: {
     tasks: {
@@ -71,7 +77,7 @@ export default defineConfig({
         cache: false,
       },
       verify: {
-        command: ['vp check', 'vp test', 'vp run fixtures:validate'],
+        command: ['vp check', 'vp pack', 'vp test', 'vp run fixtures:validate'],
         cache: false,
       },
     },

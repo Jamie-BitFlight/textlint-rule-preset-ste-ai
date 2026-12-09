@@ -89,19 +89,16 @@ describe('the reader is wired into analyseTextDeterministic for markdown', () =>
     expect(block?.mode).toBe('procedural');
   });
 
-  // Regression: `src/core/pos-tags.ts` taught `extraImperativeVerbs` to `compromise`'s
-  // module-global lexicon via `addWords` and never untaught them. In a long-lived process, a
-  // document analysed with one configuration's extra vocabulary could leave a word "known" as a
-  // verb for every later analysis, including one with a different configuration or none at all —
-  // which rule fires and which limit applies then depended on analysis order, not on that run's
-  // own configuration.
+  // Regression guard. An earlier `src/core/pos-tags.ts` added `extraImperativeVerbs` to the
+  // module-global lexicon of a statistical tagger and never removed them. In a long-lived process,
+  // one run's extra verbs then changed the mode of every later run.
   //
-  // "Cache", not "Reticulate" (used above): `compromise`'s own unknown-word guesser already tags
-  // a capitalised sentence-initial nonsense or rare word as `Verb Imperative` with no lexicon
-  // entry at all (confirmed directly), so that word would read as procedural on the second run
-  // regardless of whether the leak is fixed, proving nothing. "Cache" is a real English noun
-  // `compromise` already recognises on its own and does not guess as a verb, so it only opens the
-  // sentence as an imperative here because this run's `extraImperativeVerbs` taught it to.
+  // The lexical classifier keeps no module state. `sentenceOpensImperative` reads the extra verbs
+  // of each call from its own argument. This test still matters: it fails if a later change keeps
+  // extra verbs in module state, for example in a cache.
+  //
+  // "Cache" is not in `IMPERATIVE_VERBS`. So only this run's `extraImperativeVerbs` can make it
+  // open an instruction.
   it('does not let one run’s extraImperativeVerbs leak into a later run with a different config', () => {
     const text = 'Cache the response before returning it.\n';
 

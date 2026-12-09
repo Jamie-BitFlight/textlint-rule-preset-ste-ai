@@ -147,9 +147,10 @@ describe('protected-region extraction', () => {
 
   it('keeps brackets balanced when masking a link, so sentence splitting still works', () => {
     // Regression: masking `](dest)` as one span removed the closing `]`, leaving `[` unpaired.
-    // sentence-splitter's pair tracking then treated the rest of the block as bracketed and
-    // collapsed every following sentence into one, which inflated sentence-length findings and
-    // made them impossible to fix.
+    // The former bracket-aware sentence splitter then read the rest of the block as one bracketed
+    // sentence. That inflated sentence-length findings and made them impossible to fix. The
+    // current `segmentSentences` does not track brackets. The test still pins the balanced mask
+    // and the sentence boundaries that depend on it.
     const text =
       'See the [Debug Pods](https://k8s.io/docs/debug) guide. This is a second sentence. And a third one here.\n';
     const doc = analyse(text);

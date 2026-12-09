@@ -144,4 +144,16 @@ describe('getAnalysis merges a shared-config file with an inline shared option',
       enabled: false,
     });
   });
+
+  it('rejects the returned promise, and does not throw, for an invalid shared option', async () => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const invalid = { codeBlocks: { scanLanguage: ['markdown'] } } as unknown as Parameters<
+      typeof getAnalysis
+    >[3];
+    let call: Promise<unknown> | undefined;
+    expect(() => {
+      call = getAnalysis('Text.\n', undefined, baseDir, invalid, new Map());
+    }).not.toThrow();
+    await expect(call).rejects.toThrow(/codeBlocks/);
+  });
 });

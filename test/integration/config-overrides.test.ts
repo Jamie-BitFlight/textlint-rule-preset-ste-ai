@@ -41,6 +41,20 @@ describe('per-file overrides', () => {
     expect(vocabulary(FENCED, '/project/docs/legacy/old.md', config)).toHaveLength(0);
   });
 
+  it('accepts a pattern that starts with `./`', () => {
+    const dotted: SteAiConfigInput = {
+      overrides: [
+        {
+          files: ['./docs/**/*.md'],
+          ignores: ['./docs/legacy/**'],
+          codeBlocks: { scanLanguages: ['markdown'] },
+        },
+      ],
+    };
+    expect(vocabulary(FENCED, '/project/docs/guide.md', dotted)).toHaveLength(1);
+    expect(vocabulary(FENCED, '/project/docs/legacy/old.md', dotted)).toHaveLength(0);
+  });
+
   it('lets an override allow autofix inside admonitions for its files', () => {
     const allow: SteAiConfigInput = {
       overrides: [{ files: ['runbooks/*.md'], autofix: { allowInAdmonitions: true } }],

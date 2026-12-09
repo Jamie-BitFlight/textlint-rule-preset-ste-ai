@@ -318,8 +318,10 @@ export function resolveConfigForFile(
     .relative(baseDir, nodePath.resolve(baseDir, filePath))
     .split(nodePath.sep)
     .join('/');
+  // `relative` never starts with `./`, and `path.matchesGlob` does not remove one from a pattern, so
+  // `./docs/**` would match no file at all. A leading `./` names the base directory: remove it.
   const matches = (patterns: readonly string[]): boolean =>
-    patterns.some((pattern) => nodePath.matchesGlob(relative, pattern));
+    patterns.some((pattern) => nodePath.matchesGlob(relative, pattern.replace(/^(?:\.\/)+/, '')));
   const applicable = config.overrides.filter(
     (override) => matches(override.files) && !matches(override.ignores),
   );

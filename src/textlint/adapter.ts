@@ -106,8 +106,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * `no-contractions` entry along with the malformed one, silently re-enabling a rule the user had
  * explicitly disabled, while also hiding which entry was actually malformed. Filtering per entry
  * instead keeps every valid sibling; a malformed individual entry contributes nothing further down
- * (spreading a non-object into `mergedRules[id]` is already a no-op, not a crash — see the merge
- * loop below), the same silent-drop behaviour this function's very first version (before either
+ * (spreading a non-object into `baseRules[id]` is already a no-op, not a crash — see the merge
+ * loop in `getAnalysis`), the same silent-drop behaviour this function's very first version (before either
  * fix, an unchecked cast) already had for a malformed entry, just without also destroying the
  * entries around it. What each rule's own options actually mean is still validated later, per
  * rule, by that rule's own `optionsSchema` in `src/core/runner.ts` — this only rules out shapes
@@ -124,8 +124,11 @@ function validRulesOf(raw: unknown): Record<string, Record<string, unknown>> {
 
 /**
  * Analyse one document with a complete caller-supplied map of per-rule options.
+ *
+ * `async` so that an invalid configuration rejects the returned promise. The configuration is
+ * resolved here, before `analyseText`, and a synchronous throw would escape a caller's `.catch()`.
  */
-export function getAnalysis(
+export async function getAnalysis(
   text: string,
   filePath: string | undefined,
   baseDir: string | undefined,
@@ -138,10 +141,10 @@ export function getAnalysis(
    * with `SteAiConfigInput` since every one of its fields is optional) does not have, rejecting
    * valid callers. Restored to `SteAiConfigInput | undefined`, the public contract — the *value* is
    * still just as unvalidated as before this note: this function's own merge below
-   * (`{ ...sharedFile.config, ...shared, rules: mergedRules }`) is what has to run before
-   * `resolveConfig`/`steAiConfigSchema` can validate the result, so `shared` cannot honestly be
-   * *parsed* through that schema this early — see `isPlainObject`'s doc comment in this file for why
-   * doing so would be actively wrong, not just redundant. The type says "shaped like a config"; nothing
+   * (`{ ...sharedFile.config, ...shared, rules: baseRules }`, passed to `resolveConfigForFile`) is
+   * what has to run before `resolveConfig`/`steAiConfigSchema` can validate the result, so `shared`
+   * cannot honestly be *parsed* through that schema this early — see `isPlainObject`'s doc comment
+   * in this file for why doing so would be actively wrong, not just redundant. The type says "shaped like a config"; nothing
    * here proves that shape is real, which is exactly why {@link validRulesOf} still validates
    * `shared.rules` at runtime rather than trusting this static type.
    */

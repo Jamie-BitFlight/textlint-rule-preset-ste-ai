@@ -231,7 +231,7 @@ The `Stop` reference says that `additionalContext` also continues the conversati
 - **Correct now.** The `Stop` hook returns `decision: "block"` with the findings. The agent writes a corrected reply. The user sees two replies.
 - **Learn for next time.** The `Stop` hook writes the findings to a file for the session and exits with no output. A `UserPromptSubmit` hook adds the findings as `additionalContext` on the next prompt. The user sees one reply, and the agent learns before the next one. This mode costs no extra turn.
 
-The default must be the second mode. A second reply on every slip costs the user time. A project can choose the first mode.
+The default is the first mode. The user chose it. The first reply stays on the screen, and a corrected reply follows it. A project can choose the second mode.
 
 ### Loop control
 
@@ -325,7 +325,7 @@ Acceptance: a snapshot test covers each rule. No output line is without a fix.
 
 ### Step 5: chat hook
 
-Dependency: steps 2, 3 and 4. The plugin gets the `Stop` and `UserPromptSubmit` pair. The default is the second mode.
+Dependency: steps 2, 3 and 4. The plugin gets the `Stop` hook in the first mode. The `UserPromptSubmit` hook is needed only for the second mode.
 
 Acceptance: tests cover `stop_hook_active`, a reply with only code, a timeout and a missing package. The hook exits 0 in each failure case.
 
@@ -362,10 +362,10 @@ Other false blocks that this report found in its own drafts:
 - The comma count includes commas between code spans. A list of five identifiers in backticks fails.
 - The step limit applies to every numbered list, including a list of descriptions. This report uses headings in place of a numbered plan for that reason.
 
+Decided by the user: the default mode is "correct now", and a second reply on the screen is acceptable.
+
 Questions for the user:
 
-- Which default do you want: correct now, or learn for next time?
 - Which abbreviations can chat replies use with no introduction?
 - Must the existing `ste-ai-prose-style` skill merge into the companion skill?
-- Is a second reply on the screen acceptable when the agent slips? If not, the `MessageDisplay` experiment is the only way to hide the first reply.
 - Must the chat hook run in subagents too? This adds cost to every subagent report.

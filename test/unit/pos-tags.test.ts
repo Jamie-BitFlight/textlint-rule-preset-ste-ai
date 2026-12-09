@@ -6,6 +6,7 @@ import {
   sentenceOpensImperative,
   sentencesOpenImperative,
 } from '../../src/core/pos-tags.js';
+import { analyseDocument } from '../../src/core/document.js';
 import { MASK_CHAR } from '../../src/core/text.js';
 import type { Sentence, Word } from '../../src/core/types.js';
 
@@ -22,6 +23,12 @@ describe('fast imperative classification', () => {
     ['Do not remove the cover.', true],
     ['Don’t remove the cover.', true],
     ['Never touch the terminal.', true],
+    ['Always close the valve.', true],
+    ['Never open the cover.', true],
+    ['Always-on monitoring is enabled on every node in the cluster by default.', false],
+    ['Never-ending loops are a defect.', false],
+    ['Always the first node starts.', false],
+    ['Never again.', false],
     ['The driver is installed.', false],
     ['Note: remove the cover.', false],
     ['Stop: this state is terminal.', false],
@@ -36,6 +43,17 @@ describe('fast imperative classification', () => {
     expect(sentenceOpensImperative('Cache the response.')).toBe(false);
     expect(sentenceOpensImperative('Power cycle the device.', ['power cycle'])).toBe(true);
     expect(sentenceOpensImperative('Power the device.', ['power cycle'])).toBe(false);
+  });
+
+  it('gives an "Always-" compound sentence descriptive mode, and "Always <verb>" procedural', () => {
+    const doc = analyseDocument({
+      id: 't',
+      format: 'markdown',
+      text:
+        'Always-on monitoring is enabled on every node in the cluster by default.\n\n' +
+        'Always close the valve.\n',
+    });
+    expect(doc.sentences.map((sentence) => sentence.mode)).toEqual(['descriptive', 'procedural']);
   });
 
   it('classifies a batch with the same lightweight grammar', () => {

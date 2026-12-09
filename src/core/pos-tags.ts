@@ -2,7 +2,13 @@ import { IMPERATIVE_VERBS } from './imperative-verbs.js';
 import type { Sentence, Word } from './types.js';
 
 /** Fast lexical substrate for edit-time agent feedback. */
-const NEGATIVE_IMPERATIVE_PREFIX = /^(?:do not|don['’]t|never|always)\b/iu;
+const NEGATIVE_IMPERATIVE_PREFIX = /^(?:do not|don['’]t)\b/iu;
+/**
+ * `Always` or `Never`, then a space and the next word. The opener counts as imperative only when
+ * that word is a known verb (`Always close the valve.`). A hyphenated compound such as
+ * `Always-on` does not match, because a space must follow the opener.
+ */
+const FREQUENCY_ADVERB_OPENER = /^(?:never|always)\s+([\p{L}]+)/iu;
 const LEADING = /^[\s>*_-]+/u;
 const LEADING_MASKED_SUBJECT = /^\uFFFD+\s/u;
 const WORD_RE = /[\p{L}]+(?:['’-][\p{L}]+)*/gu;
@@ -179,6 +185,13 @@ export function sentenceOpensImperative(text: string, extraVerbs: readonly strin
   if (LEADING_MASKED_SUBJECT.test(stripped) || /^\d/u.test(stripped)) return false;
   const extras = normalizedExtras(extraVerbs);
   if (opensConfiguredPhrase(stripped, extras)) return true;
+  const adverbOpener = FREQUENCY_ADVERB_OPENER.exec(stripped);
+  if (adverbOpener !== null) {
+    const rest = stripped.slice(adverbOpener[0].length - (adverbOpener[1]?.length ?? 0));
+    if (opensConfiguredPhrase(rest, extras)) return true;
+    const verb = adverbOpener[1]?.toLowerCase() ?? '';
+    return IMPERATIVE_VERBS.has(verb);
+  }
   const first = /^[\p{L}]+/u.exec(stripped)?.[0]?.toLowerCase();
   if (first === undefined || FALSE_IMPERATIVE_OPENERS.has(first)) return false;
   return IMPERATIVE_VERBS.has(first);

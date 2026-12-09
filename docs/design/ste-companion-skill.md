@@ -219,7 +219,7 @@ A `MessageDisplay` hook could hold back each batch and show the text only at the
 | Text | Event | Input field | Notes |
 | --- | --- | --- | --- |
 | Final chat reply | `Stop` | `last_assistant_message` | `decision: "block"` with a `reason` makes the agent continue. |
-| Subagent report | `SubagentStop`, or `PreToolUse` on `SubagentHandback` | `last_assistant_message`, or `tool_input.message` | The reference says a `SubagentHandback` report is in `tool_input.message`. |
+| Subagent report | None | None | Not checked. The user decided that the hook must not check subagent reports. The skill still teaches the style to subagents. |
 | File write | `PreToolUse` on `Write` and `Edit` | `tool_input` | The existing hook. It stays. |
 | Commit message | `PreToolUse` on `Bash` with `if: "Bash(git commit *)"` | `tool_input.command` | The hook must parse `-m` and `-F` values. On any parse doubt it allows the call. |
 | Pull request text | `PreToolUse` on `Bash` with `if: "Bash(gh pr create *)"`, and on the GitHub tool for a new pull request | `tool_input` | Same rule for parse doubt. |
@@ -362,10 +362,9 @@ Other false blocks that this report found in its own drafts:
 - The comma count includes commas between code spans. A list of five identifiers in backticks fails.
 - The step limit applies to every numbered list, including a list of descriptions. This report uses headings in place of a numbered plan for that reason.
 
-Decided by the user: the default mode is "correct now", and a second reply on the screen is acceptable.
+Decided by the user: the default mode is "correct now", and a second reply on the screen is acceptable. The hook does not check subagent reports.
 
 Questions for the user:
 
 - Which abbreviations can chat replies use with no introduction?
 - Must the existing `ste-ai-prose-style` skill merge into the companion skill?
-- Must the chat hook run in subagents too? This adds cost to every subagent report.

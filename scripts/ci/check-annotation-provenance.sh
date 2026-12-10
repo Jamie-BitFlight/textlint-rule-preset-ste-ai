@@ -61,14 +61,14 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 # Adjudication records, and the four reviewer runs that produced them, per fixtures/verdicts/.
-export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-123}"
-export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-agent-pr132-review-fixes-2026-12-09=1,codex-performance-review-2026-08-30=18,reviewer-a=24,reviewer-b=25,reviewer-c=23,reviewer-d=32}"
+export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-106}"
+export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-agent-pr132-review-fixes-2026-12-09=1,codex-performance-review-2026-08-30=3,reviewer-a=25,reviewer-b=25,reviewer-c=23,reviewer-d=29}"
 # Rewrite records, and the two rewriter runs, split nine fixtures each.
 export EXPECTED_CHANGES="${EXPECTED_CHANGES:-70}"
 export EXPECTED_CHANGE_REVIEWERS="${EXPECTED_CHANGE_REVIEWERS:-rewriter-a=36,rewriter-b=34}"
 # Every record in the corpus was produced by an agent run. A human-authored record is a real
 # possibility and the schema allows it; it is not something that should arrive unnoticed.
-export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=193}"
+export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=176}"
 # The evaluation partition is a corpus decision, not a mutable label. Pin each assignment so a
 # balanced dev/heldout rearrangement cannot preserve the aggregate split checks and pass.
 export EXPECTED_SPLITS="${EXPECTED_SPLITS:-curl-url-option-reference=heldout
@@ -94,24 +94,24 @@ zephyr-dependency-table=dev}"
 # `sqlite-pragma-hard-negative` names one run because it emits no candidates, so no adjudication
 # reviewer ever touched it. To refresh a digest after an intended edit, run the script — the failure
 # names the fixture and prints the digest its records now have.
-export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=agent-pr132-review-fixes-2026-12-09+codex-performance-review-2026-08-30+reviewer-b+rewriter-a|38cd5f8dddcc1180d1325c6ff7321424ab3cc36fe69e65dd79fdb4d916331c26
-django-settings-configuration=codex-performance-review-2026-08-30+reviewer-d+rewriter-a|aa82bab0143e270b76de7e0e35b673bc5f714c7c43fe456d0aced47f55dec04a
-httpd-mod-ssl-directive-config=codex-performance-review-2026-08-30+reviewer-a+rewriter-b|e64827d90fc2bf69c06d79e2a062c3be571d4c1b51ce792ee6f9d7e2b8fe924d
+export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=agent-pr132-review-fixes-2026-12-09+reviewer-b+rewriter-a|41f405609b0e0b59150d667c20ddabea01df997bac1f47b4ec729e33ecf141a6
+django-settings-configuration=reviewer-d+rewriter-a|2559a366c74e4064ecd9ffa99e0b3610e6c57cc6c2b7d512373fd843f4c95e7d
+httpd-mod-ssl-directive-config=codex-performance-review-2026-08-30+reviewer-a+rewriter-b|c652b87837c4d658bc585229474ffc691695f2b10f3d9d6411e066dc51f18033
 httpd-mod-ssl-overview=codex-performance-review-2026-08-30+reviewer-b+rewriter-a|6eb01aad1d4e8ce9d8f3ddbc32048ee886488fcd83cd966af62675bbf967f9a9
-k8s-audit-log-troubleshooting=codex-performance-review-2026-08-30+reviewer-c+rewriter-b|90fdd3a7c596cde5eec2f9d0bd65d1cf3d3ce5daa1c652366434779424e5c00a
-k8s-debug-pod-troubleshooting=codex-performance-review-2026-08-30+reviewer-c+rewriter-a|88104b6878be0557dceab7be43a5651afa9f4635f46c3532d3422b32c64f55c7
-llvm-getting-started-build=codex-performance-review-2026-08-30+reviewer-a+rewriter-a|c920a2ddb9c9f41813daf3ee4967fef999f6bfa0e5461a89ca935e83b297e8a2
+k8s-audit-log-troubleshooting=reviewer-c+rewriter-b|2617b947c6a6219c23b0cec0205c04c4df9f79da15bde17786bd4d4d23f4d88e
+k8s-debug-pod-troubleshooting=reviewer-c+rewriter-a|01710fe1eb00c0cd5e4ac25d415809e207440eeb21d4799b4159aa259c4272bd
+llvm-getting-started-build=reviewer-a+rewriter-a|04025c299ee5ed968ca0709d108007020123040a2d1d69c0563f26c53e9d2ec5
 llvm-standalone-build-table=reviewer-a+rewriter-b|af1e1bbfca33254ade59580c86d89461f9fb155f6145fef260f22515ce720b6a
 node-cli-hard-negative=reviewer-d+rewriter-b|95941853412f61600ca76831c3459bec64e68e11766fefc362297d81eeae2a99
 osha-lockout-tagout-warning=reviewer-c+rewriter-a|1c2fd2743c9ba4b4e45a4994ef361191599a376cfc8630d82be530d0c02a33cd
-osha-ppe-requirements=reviewer-d+rewriter-b|88810532dfd397071fe5b25858de4535286c9844f6e5148bd31098267b22ea17
-postgres-vacuum-overview=codex-performance-review-2026-08-30+reviewer-b+rewriter-b|018428633c38a58867cb74ada3b45014ebdfbbf3cb8226c0c17a27f53e40520e
-sqlite-cli-description=codex-performance-review-2026-08-30+reviewer-a+rewriter-b|b369c169af5d1e7e8c06d9f983c75f98a6d2dd7746c1561e3bae8684c06f285a
+osha-ppe-requirements=reviewer-d+rewriter-b|af877ebd6e934fbd08d82f028266d5dbd131efe16309a84472f454c8749c8320
+postgres-vacuum-overview=reviewer-b+rewriter-b|296fe7964cbb1e1ea8286a5fa4801c807c54b83288cc7537b86699a43cf6f073
+sqlite-cli-description=reviewer-a+rewriter-b|4395069d0b1ed4b825b66792e095ce5a3b1461cd344056b9412f3fd8a4e35aea
 sqlite-cli-dot-commands=reviewer-c+rewriter-a|57fa5e72199c2e4c5d37240a6db99ca15469631c0e24439ed29105b157843d2d
 sqlite-pragma-hard-negative=rewriter-b|cc52f163293b408293071c8f329151bc76ebf7d37ec0d058d0738918b565d415
-sqlite-vacuum-space-reclaim=codex-performance-review-2026-08-30+reviewer-d+rewriter-a|a21aa59ac6dccef2bf72bd9f685432b39509524013598c9f0c8b24024474b36b
+sqlite-vacuum-space-reclaim=reviewer-d+rewriter-a|ee25c181acdad93704dde84bd8677f6d2a22272b353ac34012b44db340637ceb
 zephyr-dependency-setup=reviewer-a+rewriter-a|ccdb26358db4ecca515d83d968db02688549f9f33e685be817b159ae1758b8f9
-zephyr-dependency-table=codex-performance-review-2026-08-30+reviewer-b+rewriter-b|e65a74b6391d0b135fbaf0be7677996566789ab0652131032b0b039fdf33ad00}"
+zephyr-dependency-table=reviewer-b+rewriter-b|b825d420d8c20745fbc9087d3e0a994e3b99f75a61c8614c38a22520fd53c587}"
 
 node --input-type=module -e '
 import { createHash } from "node:crypto";

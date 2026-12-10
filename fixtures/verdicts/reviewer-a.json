@@ -7,14 +7,14 @@
         "passageId": "noun-cluster-candidate:s1:207",
         "ruleId": "noun-cluster-candidate",
         "evaluatorId": "noun-cluster-comprehension",
-        "quote": "SSLEngine\nSSL Engine Operation",
+        "quote": "SSLEngine\nSSL Engine Operation Switch\nSyntax: SSLEngine",
         "span": {
           "start": 207,
-          "end": 237
+          "end": 262
         },
         "verdict": "non-violation",
-        "reason": "The directive identifier and its title are distinct reference-page fields joined across a newline, not a prose noun cluster.",
-        "reviewerConfidence": 0.97
+        "reason": "The span joins the directive name SSLEngine to its title line 'SSL Engine Operation Switch' and the following 'Syntax: SSLEngine' declaration across line breaks; all three are component identity and reference-page boilerplate (a directive name, its title, and its syntax label), not a prose noun pile a reader must parse.",
+        "reviewerConfidence": 0.85
       },
       {
         "passageId": "noun-cluster-candidate:s1:293",
@@ -95,6 +95,19 @@
         "reviewerConfidence": 0.9
       },
       {
+        "passageId": "noun-cluster-candidate:s9:794",
+        "ruleId": "noun-cluster-candidate",
+        "evaluatorId": "noun-cluster-comprehension",
+        "quote": "mode Switch\nSyntax: SSLFIPS",
+        "span": {
+          "start": 794,
+          "end": 821
+        },
+        "verdict": "non-violation",
+        "reason": "Re-reviewed after the leading 'SSLFIPS' and 'SSL FIPS' identifiers became protected regions, which shortened this candidate from 777-821 to 794-821. What is left is the tail of the directive's title line ('... mode Switch') stitched across a line break onto the following 'Syntax: SSLFIPS' declaration label. 'mode Switch' alone is two words and under the limit; the run only reaches four content words by crossing the newline into a reference-page metadata field. Two adjacent layout fields, not a noun pile a reader must parse — the same structural artefact as the SSLEngine heading above, on a narrower span.",
+        "reviewerConfidence": 0.85
+      },
+      {
         "passageId": "ambiguous-pronoun-candidate:s11:942",
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
@@ -158,60 +171,6 @@
         "verdict": "non-violation",
         "reason": "'when all components are assembled and operated under the guidelines' is a compliance condition, not an instruction; the agent is intentionally generic because the condition holds regardless of who performs it.",
         "reviewerConfidence": 0.8
-      }
-    ],
-    "sqlite-cli-description": [
-      {
-        "passageId": "ambiguous-pronoun-candidate:s2:313",
-        "ruleId": "ambiguous-pronoun-candidate",
-        "evaluatorId": "pronoun-antecedent-ambiguity",
-        "quote": "it",
-        "span": {
-          "start": 313,
-          "end": 315
-        },
-        "verdict": "non-violation",
-        "reason": "'accepts user input and passes it down into the SQLite library' — 'it' is the direct object of the coordinated verb and can only be 'user input'; the other nouns are not candidates for being passed down.",
-        "reviewerConfidence": 0.9
-      },
-      {
-        "passageId": "ambiguous-pronoun-candidate:s4:450",
-        "ruleId": "ambiguous-pronoun-candidate",
-        "evaluatorId": "pronoun-antecedent-ambiguity",
-        "quote": "they",
-        "span": {
-          "start": 450,
-          "end": 454
-        },
-        "verdict": "non-violation",
-        "reason": "'When somebody says ... they might be referring to' is the singular 'they' bound to 'somebody'; no competing referent is grammatically available.",
-        "reviewerConfidence": 0.9
-      },
-      {
-        "passageId": "passive-voice-candidate:s7:771",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "is written by",
-        "span": {
-          "start": 771,
-          "end": 784
-        },
-        "verdict": "non-violation",
-        "reason": "'is written by and for the core SQLite developers' is descriptive and already names the agent; an active rewrite would break the 'by and for' coordination and lose meaning.",
-        "reviewerConfidence": 0.9
-      },
-      {
-        "passageId": "noun-cluster-candidate:s8:941",
-        "ruleId": "noun-cluster-candidate",
-        "evaluatorId": "noun-cluster-comprehension",
-        "quote": "Graphical User Interface (GUI",
-        "span": {
-          "start": 941,
-          "end": 970
-        },
-        "verdict": "non-violation",
-        "reason": "'Graphical User Interface (GUI)' is a standard term of art being formally introduced with its abbreviation; the run is conventional and unambiguous.",
-        "reviewerConfidence": 0.95
       }
     ],
     "llvm-getting-started-build": [
@@ -294,6 +253,60 @@
         "verdict": "non-violation",
         "reason": "'build targets are supported for the sub-projects listed' describes a capability of the build system; there is no actor a reader needs to know.",
         "reviewerConfidence": 0.85
+      }
+    ],
+    "sqlite-cli-description": [
+      {
+        "passageId": "ambiguous-pronoun-candidate:s2:313",
+        "ruleId": "ambiguous-pronoun-candidate",
+        "evaluatorId": "pronoun-antecedent-ambiguity",
+        "quote": "it",
+        "span": {
+          "start": 313,
+          "end": 315
+        },
+        "verdict": "non-violation",
+        "reason": "'accepts user input and passes it down into the SQLite library' — 'it' is the direct object of the coordinated verb and can only be 'user input'; the other nouns are not candidates for being passed down.",
+        "reviewerConfidence": 0.9
+      },
+      {
+        "passageId": "ambiguous-pronoun-candidate:s4:450",
+        "ruleId": "ambiguous-pronoun-candidate",
+        "evaluatorId": "pronoun-antecedent-ambiguity",
+        "quote": "they",
+        "span": {
+          "start": 450,
+          "end": 454
+        },
+        "verdict": "non-violation",
+        "reason": "'When somebody says ... they might be referring to' is the singular 'they' bound to 'somebody'; no competing referent is grammatically available.",
+        "reviewerConfidence": 0.9
+      },
+      {
+        "passageId": "passive-voice-candidate:s7:771",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "is written by",
+        "span": {
+          "start": 771,
+          "end": 784
+        },
+        "verdict": "non-violation",
+        "reason": "'is written by and for the core SQLite developers' is descriptive and already names the agent; an active rewrite would break the 'by and for' coordination and lose meaning.",
+        "reviewerConfidence": 0.9
+      },
+      {
+        "passageId": "noun-cluster-candidate:s8:941",
+        "ruleId": "noun-cluster-candidate",
+        "evaluatorId": "noun-cluster-comprehension",
+        "quote": "Graphical User Interface (GUI",
+        "span": {
+          "start": 941,
+          "end": 970
+        },
+        "verdict": "non-violation",
+        "reason": "'Graphical User Interface (GUI)' is a standard term of art being formally introduced with its abbreviation; the run is conventional and unambiguous.",
+        "reviewerConfidence": 0.95
       }
     ],
     "zephyr-dependency-setup": [

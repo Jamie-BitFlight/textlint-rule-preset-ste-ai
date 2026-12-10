@@ -216,21 +216,6 @@
   "notes": "Safety-restricted fixture: only one clean, isolated sentence (not part of the enumerated (i)-(iii) list or the citation-heavy Application paragraph) could be split and vocabulary-swapped without risking a restructuring of a legal requirement, so it is the only accepted change. The 77-word Application sentence and the 25-word list item (i) are genuine over-length findings that we deferred rather than risk reordering or merging OSHA sub-requirements; all seven regulatory citation numbers and both enumerated-list semicolons are disputed as false positives against citations and statutory list punctuation.",
   "candidateAdjudications": [
     {
-      "passageId": "noun-cluster-candidate:s2:228",
-      "ruleId": "noun-cluster-candidate",
-      "evaluatorId": "noun-cluster-comprehension",
-      "quote": "Protective equipment, including personal protective equipment",
-      "span": {
-        "start": 228,
-        "end": 289
-      },
-      "verdict": "non-violation",
-      "reason": "The run crosses a comma and the word \"including\"; the only real noun group inside it, \"personal protective equipment\", is an established term of art that this very document goes on to abbreviate as PPE. Component identity outranks simplification here.",
-      "reviewer": "reviewer-d",
-      "reviewerKind": "agent",
-      "reviewerConfidence": 0.9
-    },
-    {
       "passageId": "noun-cluster-candidate:s2:316",
       "ruleId": "noun-cluster-candidate",
       "evaluatorId": "noun-cluster-comprehension",
@@ -289,21 +274,6 @@
       "reviewer": "reviewer-d",
       "reviewerKind": "agent",
       "reviewerConfidence": 0.95
-    },
-    {
-      "passageId": "noun-cluster-candidate:s5:924",
-      "ruleId": "noun-cluster-candidate",
-      "evaluatorId": "noun-cluster-comprehension",
-      "quote": "adequacy, including proper maintenance",
-      "span": {
-        "start": 924,
-        "end": 962
-      },
-      "verdict": "non-violation",
-      "reason": "The run crosses a comma and the connective \"including\"; \"proper maintenance\" on its own is a transparent adjective-noun pair. No reader has to guess at grouping.",
-      "reviewer": "reviewer-d",
-      "reviewerKind": "agent",
-      "reviewerConfidence": 0.9
     },
     {
       "passageId": "passive-voice-candidate:s8:1111",

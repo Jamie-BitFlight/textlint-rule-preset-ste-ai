@@ -81,6 +81,7 @@
     "@eslint-community/regexpp": "^4.12.3",
     "@textlint/ast-node-types": "^16.1.2",
     "@textlint/markdown-to-ast": "^16.1.2",
+    "compromise": "~14.21.0",
     "recheck": "^4.6.2",
     "regexp-ast-analysis": "^0.7.1",
     "sentence-splitter": "^5.1.0",

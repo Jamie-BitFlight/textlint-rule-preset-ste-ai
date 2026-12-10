@@ -112,7 +112,7 @@ The corpus holds two populations of record, produced by different runs over diff
 
 | Records | Count | Produced by | Partition | Provenance in the data |
 | --- | --: | --- | --- | --- |
-| `candidateAdjudications` | 123 | one run for each file in `fixtures/verdicts/` | derived, see below | `reviewerKind`, required |
+| `candidateAdjudications` | 106 | one run for each file in `fixtures/verdicts/` | derived, see below | `reviewerKind`, required |
 | `changes` | 70 | `rewriter-a`, `rewriter-b` | 9 fixtures each | `reviewerKind`, required |
 
 **`candidateAdjudications` comes from agent reviewer runs.** Each file in `fixtures/verdicts/` holds the verdicts of one run:

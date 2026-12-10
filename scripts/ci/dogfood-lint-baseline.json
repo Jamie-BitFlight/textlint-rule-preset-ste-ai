@@ -20,17 +20,13 @@
     }
   },
   "docs/provisional-rules.md": {
-    "total": 3,
+    "total": 5,
     "findings": {
       "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"FULL\" is used before it is introduced. Write the full term followed by \"(FULL)\" at the first use.\ns: - `FULL` in \"Plain VACUUM (without FULL)\" (`postgres-vacuum-overview`).\n# Provisional rules > ## Deciding rules > ### abbreviation-introduction\n1": 1,
+      "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"PPE\" is used before it is introduced. Write the full term followed by \"(PPE)\" at the first use.\nach affected employee use, the types of PPE…\".\n# Provisional rules > ## The procedural or descriptive classifier\n1": 1,
       "ste-ai/number-unit-format\n[deterministic-violation][provisional] Put a space between the number and the unit: \"2 –6\".\nt_ use of an abbreviation-shaped token (2–6 upper-case letters).\n# Provisional rules > ## Deciding rules > ### abbreviation-introduction\n1": 1,
+      "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] Do not use an ellipsis. Write the complete statement.\naffected employee use, the types of PPE…\".\n# Provisional rules > ## The procedural or descriptive classifier\n1": 1,
       "ste-ai/unapproved-vocabulary\n[deterministic-violation][provisional] \"terminate\" is not approved general vocabulary. Use \"stop\" or \"end\".\nIn \"terminate the cable\", the word `terminat\n# Provisional rules > ## Deciding rules > ### unapproved-vocabulary\n1": 1
-    }
-  },
-  "docs/rule-authoring.md": {
-    "total": 1,
-    "findings": {
-      "ste-ai/one-instruction-per-sentence\n[deterministic-violation][provisional] This instruction contains two actions (\"Set\" and \"attach\"). Write one instruction in each sentence.\nSet `meta.fixable: true` and attach a `T\n# Writing a rule > ## Offering a fix\n1": 1
     }
   },
   "fixtures/LICENSES.md": {
@@ -141,7 +137,7 @@
     }
   },
   "prompts/v1/one-instruction-per-sentence.md": {
-    "total": 21,
+    "total": 22,
     "findings": {
       "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"DECIDE\" is used before it is introduced. Write the full term followed by \"(DECIDE)\" at the first use.\nDECIDE `violation` when the sentence con\n\n1": 1,
       "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"MODE\" is used before it is introduced. Write the full term followed by \"(MODE)\" at the first use.\nCompliant: \"Set the MODE switch to STANDBY to stop the pump.\n\n1": 1,
@@ -157,13 +153,14 @@
       "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] A slash between words is ambiguous. Write \"or\", \"and\", or two sentences.\nforce (must / shall / should / can / may / do not).\n\n1": 1,
       "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] A slash between words is ambiguous. Write \"or\", \"and\", or two sentences.\nmodal force (must / shall / should / can / may / do not).\n\n1": 1,
       "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] A slash between words is ambiguous. Write \"or\", \"and\", or two sentences.\nvery negation, and the modal force (must / shall / should / can / may / do not).\n\n1": 1,
+      "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] Parenthetical text inside an instruction hides a second statement. Write it as its own sentence, or remove it.\neven if that action has several objects (\"Remove the four bolts and the cover\" i\n\n1": 1,
       "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] This sentence has 5 commas; the limit is 3. Split it.\nverb is a condition, a purpose, a result, or a description rather than a separat\n\n1": 1,
       "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] This sentence has 9 commas; the limit is 3. Split it.\nliteral and product name, every negation, and the modal force (must / shall / sh\n\n1": 1,
-      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 11.5 (27 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nDECIDE `violation` when the sentence con\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 17.7 (30 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nHard negative — compliant: \"Do not remov\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 19.3 (38 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\n- Any suggested replacement must preserve,\n\n1": 1,
-      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 25.5 (60 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nDECIDE `compliant` when the sentence con\n\n1": 1,
-      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 9.5 (22 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nIf you cannot split the sentence without\n\n1": 1
+      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 9.5 (22 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nIf you cannot split the sentence without\n\n1": 1,
+      "ste-ai/sentence-length-procedural\n[deterministic-violation][provisional] Procedural sentence has an estimated Flesch-Kincaid grade level of 11.5 (27 words); the configured limit is grade 7. Split it into shorter, simpler sentences.\nDECIDE `violation` when the sentence con\n\n1": 1,
+      "ste-ai/sentence-length-procedural\n[deterministic-violation][provisional] Procedural sentence has an estimated Flesch-Kincaid grade level of 25.5 (60 words); the configured limit is grade 7. Split it into shorter, simpler sentences.\nDECIDE `compliant` when the sentence con\n\n1": 1
     }
   },
   "prompts/v1/passive-voice-adjudication.md": {
@@ -189,9 +186,9 @@
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 11.5 (20 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nViolation: \"The filter must be replaced\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 12.3 (25 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nHard negative — compliant: \"The connecto\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 13.0 (25 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\ns polished\", \"the port is disabled\"); - the construction is a passive in a DESCR\n\n1": 1,
-      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 13.0 (28 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nDECIDE `violation` when the construction\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 13.8 (26 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nHard negative — compliant: \"Data receive\n\n1": 1,
-      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 21.3 (37 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\n- Any suggested replacement must preserve,\n\n1": 1
+      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 21.3 (37 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\n- Any suggested replacement must preserve,\n\n1": 1,
+      "ste-ai/sentence-length-procedural\n[deterministic-violation][provisional] Procedural sentence has an estimated Flesch-Kincaid grade level of 13.0 (28 words); the configured limit is grade 7. Split it into shorter, simpler sentences.\nDECIDE `violation` when the construction\n\n1": 1
     }
   },
   "prompts/v1/pronoun-antecedent-ambiguity.md": {
@@ -226,11 +223,11 @@
       "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] This sentence has 5 commas; the limit is 3. Split it.\neps, a changed unit, a renamed component, or a caution turned into a note are al\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 13.0 (24 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nHard negative — violation: original \"WAR\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 13.4 (23 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nTASK Decide whether the REWRITTEN text s\n\n1": 1,
-      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 13.8 (27 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nA softened prohibition, a dropped precon\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 16.2 (20 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nViolation: original \"The technician must\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 16.2 (23 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nHard negative — compliant: original \"Rem\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 17.4 (29 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nViolation: original \"Do not apply power\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 19.7 (20 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nCompliant: original \"Prior to installati\n\n1": 1,
+      "ste-ai/sentence-length-procedural\n[deterministic-violation][provisional] Procedural sentence has an estimated Flesch-Kincaid grade level of 13.8 (27 words); the configured limit is grade 7. Split it into shorter, simpler sentences.\nA softened prohibition, a dropped precon\n\n1": 1,
       "ste-ai/unapproved-vocabulary\n[deterministic-violation][provisional] \"Prior to\" is not approved general vocabulary. Use \"before\".\nCompliant: original \"Prior to installation, remove the shippi\n\n1": 1
     }
   },
@@ -245,10 +242,10 @@
       "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] This sentence has 8 commas; the limit is 3. Split it.\nnd literal, every negation, action order, and modal force.\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 16.2 (20 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nHard negative — compliant: \"Idempotent r\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 17.4 (21 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\n- Any suggested replacement must preserve,\n\n1": 1,
-      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 17.7 (31 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nDECIDE `violation` when the term is gene\n\n1": 1,
-      "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 18.5 (36 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nDECIDE `compliant` when the term names a\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 19.3 (29 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nDecide whether it is a LEGITIMATE TECHNI\n\n1": 1,
       "ste-ai/sentence-length-descriptive\n[deterministic-violation][provisional] Descriptive sentence has an estimated Flesch-Kincaid grade level of 21.7 (22 words); the configured limit is grade 8. Split it into shorter, simpler sentences.\nViolation: \"Utilise the diagnostic harne\n\n1": 1,
+      "ste-ai/sentence-length-procedural\n[deterministic-violation][provisional] Procedural sentence has an estimated Flesch-Kincaid grade level of 17.7 (31 words); the configured limit is grade 7. Split it into shorter, simpler sentences.\nDECIDE `violation` when the term is gene\n\n1": 1,
+      "ste-ai/sentence-length-procedural\n[deterministic-violation][provisional] Procedural sentence has an estimated Flesch-Kincaid grade level of 18.5 (36 words); the configured limit is grade 7. Split it into shorter, simpler sentences.\nDECIDE `compliant` when the term names a\n\n1": 1,
       "ste-ai/unapproved-vocabulary\n[deterministic-violation][provisional] \"utilise\" is not approved general vocabulary. Use \"use\".\nharness to interrogate the module.\" → \"utilise\" and \"interrogate\" are general v\n\n1": 1,
       "ste-ai/unapproved-vocabulary\n[deterministic-violation][provisional] \"Utilise\" is not approved general vocabulary. Use \"use\".\nViolation: \"Utilise the diagnostic harness to interr\n\n1": 1
     }

@@ -1,0 +1,2962 @@
+{
+  "metadata": {
+    "model": "sonnet",
+    "repeats": 2,
+    "cli": "2.1.341 (Claude Code)",
+    "generated": "2026-12-10T14:18:04.668Z"
+  },
+  "results": [
+    {
+      "caseId": "ci-failure",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "**What went wrong**\n\nnpm's dependency resolver found a conflict it won't resolve on its own. `react-dom@18.3.1` declares a peer dependency on `react@^18`, but your `package.json` pins `react` to `19.0.0`. No single version of `react` satisfies both, so `npm install` (or `npm ci`) fails with `ERESOLVE`.\n\nReact and React DOM must always be on the same major version. The mismatch usually comes from one of two places:\n\n1. Your `package.json` lists `react-dom` at 18.x (or a range that resolves to 18.3.1) while `react` was bumped to 19.0.0.\n2. Another dependency pulls in `react-dom@18.3.1` itself, and the lockfile still reflects that.\n\n**What to do**\n\n1. Find where `react-dom@18.3.1` comes from:\n   ```bash\n   npm ls react react-dom\n   ```\n2. If `react-dom` is your own dependency, bump it to match:\n   ```bash\n   npm install react@19.0.0 react-dom@19.0.0\n   ```\n   This also regenerates `package-lock.json`. Commit it so CI uses the same tree.\n3. If `npm ls` shows another package requiring `react@^18` as a peer, such as a UI library or testing helper, upgrade it to a release that supports React 19. If none exists yet, stay on React 18 for both `react` and `react-dom` until it does.\n4. Re-run `npm ci` locally to confirm it passes before pushing.\n\n**What to avoid**\n\nDon't add `--legacy-peer-deps` or `--force` to the CI install to make the error disappear. It hides the mismatch, and you could end up with React 19 running alongside React 18 DOM bindings, which breaks at runtime in confusing ways.\n\nIf you paste the output of `npm ls react react-dom` or your `package.json` dependencies, I can tell you which of these cases you're in.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1160,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 930,
+        "output_tokens_details": {
+          "thinking_tokens": 296
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1160,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 930,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1160,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1160
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.014100300000000001
+    },
+    {
+      "caseId": "ci-failure",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "## What went wrong\n\nnpm's dependency resolver found a peer-dependency conflict:\n\n- `package.json` pins `react` to `19.0.0`.\n- Something in your tree resolves `react-dom` to `18.3.1`, and that version declares a peer dependency on `react@^18`.\n- 19.0.0 doesn't satisfy `^18`, so npm stops with `ERESOLVE`.\n\n`react` and `react-dom` have to be on the same major version. It's likely that `react` was bumped to 19 but `react-dom` was left on 18. The other possibility is that another package pulls in its own `react-dom@18`. The error alone doesn't say which.\n\n## What to do\n\n1. **Find where `react-dom@18.3.1` comes from.**\n   ```bash\n   npm ls react-dom react\n   ```\n   If `react-dom` is a direct dependency in `package.json`, that's the culprit. If it only shows up nested under another package, that package is the one that needs updating.\n\n2. **Align the versions (recommended).** Set `react-dom` to the same version as `react`:\n   ```json\n   \"react\": \"19.0.0\",\n   \"react-dom\": \"19.0.0\"\n   ```\n   Also bump the other React-versioned packages if you have them: `@types/react`, `@types/react-dom`, `react-test-renderer`, and `@testing-library/react` (v16+ for React 19).\n\n3. **Regenerate the lockfile locally and commit it.**\n   ```bash\n   npm install\n   git add package.json package-lock.json\n   ```\n   Then re-run CI. If your CI uses `npm ci`, it will fail whenever the lockfile and `package.json` disagree.\n\n4. **If a third-party library is what requires React 18**, check whether a newer release supports React 19. If not, you have two options:\n   - Stay on React 18 by pinning both `react` and `react-dom` to `18.3.1`.\n   - Add an `overrides` entry in `package.json`, but only if you've confirmed the library actually works with React 19.\n\nI'd avoid `--legacy-peer-deps` or `--force` in CI. They make the error go away but leave you with mismatched React packages, which tends to cause confusing runtime errors later.\n\nIf you share your `package.json` or the output of `npm ls react-dom`, I can tell you exactly which line to change.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2118,
+        "output_tokens": 1106,
+        "output_tokens_details": {
+          "thinking_tokens": 340
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1106,
+            "cache_read_input_tokens": 2118,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.013695800000000001
+    },
+    {
+      "caseId": "ci-failure",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "## What went wrong\n\nnpm cannot build a valid dependency tree. Two requirements conflict:\n\n- `package.json` pins `react` to `19.0.0`.\n- `react-dom@18.3.1` needs `react` version `^18.0.0` as a peer dependency.\n\nVersion `19.0.0` does not match `^18.0.0`. npm stops and shows `ERESOLVE`.\n\nThe `react-dom` version is probably old. It can come from your `package.json`, from your lock file, or from another package.\n\n## What to do\n\n1. Find where `react-dom@18.3.1` comes from:\n   ```bash\n   npm ls react-dom\n   ```\n2. Set `react-dom` to the same version as `react` in `package.json`:\n   ```json\n   \"react\": \"19.0.0\",\n   \"react-dom\": \"19.0.0\"\n   ```\n3. Install again to update the lock file:\n   ```bash\n   npm install\n   ```\n4. Look at the output for more peer warnings. Other packages can also need React 18. Examples are UI libraries and testing tools. Update each one to a version that supports React 19.\n5. Commit `package.json` and `package-lock.json`. Run the CI job again.\n\n## What to avoid\n\nDo not use `--legacy-peer-deps` or `--force` to make CI pass. These flags hide the conflict. The application can then fail at runtime.\n\nIf a package does not support React 19 yet, you have two choices:\n- Keep `react` and `react-dom` at version 18 until that package updates.\n- Replace the package.\n\n## Next step\n\nI can look at your `package.json` and lock file to find the exact source of the conflict. Tell me if you want me to do that.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 2102,
+        "cache_read_input_tokens": 658,
+        "output_tokens": 854,
+        "output_tokens_details": {
+          "thinking_tokens": 312
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 2102,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 854,
+            "cache_read_input_tokens": 658,
+            "cache_creation_input_tokens": 2102,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 2102
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0170178
+    },
+    {
+      "caseId": "ci-failure",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "## What went wrong\n\nnpm found two versions that do not agree.\n\n- `package.json` pins `react` to `19.0.0`.\n- `react-dom@18.3.1` is in the dependency tree. It needs `react@^18.0.0` as a peer dependency.\n\nReact 19.0.0 is not in the range `^18.0.0`. npm 7 and later stop the install when a peer dependency is not satisfied. This is the `ERESOLVE` error.\n\nThe most likely cause is that someone updated `react` but not `react-dom`. `react` and `react-dom` must use the same version.\n\n## What to do\n\n1. Look at `package.json`. Find the `react-dom` version.\n2. Set `react-dom` to `19.0.0`, to match `react`:\n   ```bash\n   npm install react@19.0.0 react-dom@19.0.0\n   ```\n3. Commit the updated `package.json` and `package-lock.json`.\n4. Run the CI job again.\n\nIf the error stays, run `npm ls react react-dom` locally. This command shows which package asks for React 18. Some libraries (for example UI kits or test tools) do not support React 19 yet. For each one, do one of these:\n- Update the library to a version that supports React 19.\n- Move `react` and `react-dom` back to `18.3.1`.\n\n## What to avoid\n\nDo not add `--legacy-peer-deps` or `--force` to the CI command as a permanent fix. They hide the conflict. The app can then fail at runtime.\n\nIf you want, I can read your `package.json` and lock file and find the exact package that causes the conflict.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 606,
+        "cache_read_input_tokens": 2155,
+        "output_tokens": 870,
+        "output_tokens_details": {
+          "thinking_tokens": 355
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 606,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 870,
+            "cache_read_input_tokens": 2155,
+            "cache_creation_input_tokens": 606,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 606
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0113435
+    },
+    {
+      "caseId": "ci-failure",
+      "arm": "skill",
+      "rep": 0,
+      "text": "The install failed because `react` and `react-dom` are on different major versions.\n\nWhat happened:\n\n- The `package.json` file pins `react` to `19.0.0`.\n- The package `react-dom@18.3.1` needs `react@^18.0.0` as a peer.\n- npm cannot meet both rules.\n- npm then stops with `ERESOLVE`.\n\nThe best fix is to move `react-dom` to version 19 as well:\n\n1. Run `npm ls react react-dom` to find which package asks for `react-dom@18.3.1`.\n2. Set `react-dom` to `19.0.0` in `package.json`.\n3. Run `npm install` on your machine.\n4. Commit the new `package-lock.json` file.\n5. Run the CI job again.\n\nOther packages can also have a peer rule for React 18. If npm reports one, update that package to a version that supports React 19.\n\nIf you cannot move to React 19 yet, set `react` to `18.3.1` instead.\n\nDo not use `--legacy-peer-deps` as a fix. It hides the conflict. The app can then fail at run time.\n\nDo you want me to check `package.json` here and find the package that pulls in `react-dom@18.3.1`?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 4377,
+        "cache_read_input_tokens": 658,
+        "output_tokens": 1444,
+        "output_tokens_details": {
+          "thinking_tokens": 1056
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 4377,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1444,
+            "cache_read_input_tokens": 658,
+            "cache_creation_input_tokens": 4377,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 4377
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0320178
+    },
+    {
+      "caseId": "ci-failure",
+      "arm": "skill",
+      "rep": 1,
+      "text": "The install failed because `react-dom@18.3.1` needs React 18, but `package.json` pins `react` to `19.0.0`.\n\n- `react@19.0.0`: This version is outside the range `^18.0.0` that `react-dom@18.3.1` accepts.\n- `ERESOLVE`: npm cannot build a valid dependency tree, so it stops.\n\nThe best fix is to move `react-dom` to the same version as `react`:\n\n1. Set `react-dom` to `19.0.0` in `package.json`.\n2. Run `npm install` on your machine.\n3. Run `npm ls react` and look for other packages that still ask for React 18.\n4. Commit the new `package-lock.json`.\n5. Push the change and let the CI job run again.\n\nYou can pin `react` back to `18.3.1` if a library needs React 18. Do not use `--legacy-peer-deps` as the fix. That flag hides the mismatch, and the app can break at run time.\n\nDoes step 3 show any package that needs React 18?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 604,
+        "cache_read_input_tokens": 4431,
+        "output_tokens": 1221,
+        "output_tokens_details": {
+          "thinking_tokens": 892
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 604,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1221,
+            "cache_read_input_tokens": 4431,
+            "cache_creation_input_tokens": 604,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 604
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0150731
+    },
+    {
+      "caseId": "test-report",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "**Test run summary**\n\n- **Passed:** 942\n- **Failed:** 3\n- **Unit tests:** all passed\n\n**Failures** (all in `test/e2e/login.test.ts`):\n- All three failed with a timeout after 5000 ms.\n\nAll failures are confined to the login e2e file, and the timeouts suggest something is hanging there, such as a slow or unreachable service, a missing element the test waits on, or a timeout that is too short for the login flow. I haven't run or inspected anything myself; this is based on the results you gave me. If you want, I can look at `test/e2e/login.test.ts` to narrow it down.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1140,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 207,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1140,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 207,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1140,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1140
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.006790299999999999
+    },
+    {
+      "caseId": "test-report",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "**Test run summary**\n\n- **Passed:** 942\n- **Failed:** 3\n- **Unit tests:** all passed\n\n**Failures** (all in `test/e2e/login.test.ts`): all three failed by timing out after 5000 ms.\n\nSince the unit tests are clean and every failure is a timeout in the same e2e file, this points to something shared by the login flow, such as the app or backend not responding, a slow or unavailable auth dependency, or a setup step hanging, rather than a logic bug. I haven't looked at the code or rerun anything, so that's only an inference from the numbers you gave me.\n\nIf you'd like, I can look at `test/e2e/login.test.ts` and rerun it with a longer timeout to see whether it's slowness or a hang.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2098,
+        "output_tokens": 249,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 249,
+            "cache_read_input_tokens": 2098,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0051237999999999995
+    },
+    {
+      "caseId": "test-report",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "**Test run result**\n\n- Total: 945 tests.\n- Passed: 942.\n- Failed: 3.\n\n**Failures**\n\nAll 3 failures are in `test/e2e/login.test.ts`. Each test timed out after 5000 ms.\n\n**Passed**\n\nAll unit tests passed.\n\n**Assessment**\n\nThe failures are only in the end-to-end login tests. The unit tests passed, so the problem is probably not in the core logic. A timeout does not show the cause. These are possible causes:\n- The login service is slow or does not respond.\n- The test environment is not ready.\n- The 5000 ms limit is too short for the login flow.\n\nI did not run the tests myself, so these causes are not confirmed. I can read the test file and the test output to find the cause if you want.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1139,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 316,
+        "output_tokens_details": {
+          "thinking_tokens": 70
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1139,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 316,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1139,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1139
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.00788
+    },
+    {
+      "caseId": "test-report",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "**Test run result**\n\n- Total passed: 942\n- Total failed: 3\n- Unit tests: all passed.\n\n**Failures**\n\nAll 3 failures are in `test/e2e/login.test.ts`. Each test stopped after 5000 ms because of a timeout.\n\n**What this shows**\n\n- The unit tests pass, so the failures are probably not in the core logic.\n- All 3 failures are in the same file and have the same error type. A shared cause is likely. For example, the login page, the test server, or the test setup can be slow or not available.\n- The tests did not fail on an assertion. I do not know yet if the app is broken or if the timeout is too short.\n\n**Next steps**\n\n1. Run `test/e2e/login.test.ts` alone. This shows if the failures are consistent.\n2. Look at the login flow in the test output for a step that does not finish.\n3. If the flow is only slow, increase the timeout. Do this only after you find the cause.\n\nI can do these steps if you want.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2135,
+        "output_tokens": 422,
+        "output_tokens_details": {
+          "thinking_tokens": 108
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 422,
+            "cache_read_input_tokens": 2135,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.006857499999999999
+    },
+    {
+      "caseId": "test-report",
+      "arm": "skill",
+      "rep": 0,
+      "text": "The run had 942 passed tests and 3 failed tests.\n\nAll 3 failures are in `test/e2e/login.test.ts`. Each test timed out after 5000 ms. All unit tests passed.\n\nDo you want me to look into the timeouts?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1139,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 579,
+        "output_tokens_details": {
+          "thinking_tokens": 497
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1139,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 579,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1139,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1139
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0107376
+    },
+    {
+      "caseId": "test-report",
+      "arm": "skill",
+      "rep": 1,
+      "text": "The test run had 942 passes and 3 failures.\n\n- `test/e2e/login.test.ts`: All 3 failures are in this file.\n- `test/e2e/login.test.ts`: Each of the 3 tests timed out after 5000 ms.\n\nAll unit tests passed.\n\nDo you want me to look into the timeouts in the login tests?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 4411,
+        "output_tokens": 608,
+        "output_tokens_details": {
+          "thinking_tokens": 496
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 608,
+            "cache_read_input_tokens": 4411,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0089451
+    },
+    {
+      "caseId": "recommend-db",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "**Recommendation: SQLite.**\n\n**Why:**\n\n- **No server to run.** PostgreSQL requires a daemon that the user must install, configure, start, and keep running. A CLI tool should work out of the box. SQLite is a library that opens a single file.\n- **Right-sized for the data.** 10 MB and a single user is far below anything that stresses SQLite. It handles gigabytes comfortably, and you won't need Postgres's concurrency or scaling features.\n- **Easy distribution.** SQLite is embedded in your binary or available as a standard library in most languages (Python's `sqlite3`, Go and Rust drivers, etc.). There's no connection string, credentials, or port to manage.\n- **Simple backup and portability.** The whole history is one file. Users can copy it, back it up, sync it, or delete it. You can store it in the standard per-user data directory (e.g., `~/.local/share/yourtool/history.db`).\n- **Low operational burden.** No migrations of server versions, no auth setup, no permissions to configure, and no failure mode where the tool breaks because the database service isn't running.\n- **Reliable.** It's ACID-compliant, and WAL mode gives good behavior if multiple CLI invocations overlap.\n\n**When Postgres would make sense instead:**\n\n- Multiple users or machines need to write to the same data concurrently over a network.\n- You need Postgres-specific features (advanced types, extensions like PostGIS, rich full-text search tuning, row-level security).\n- The tool is a client for a shared service rather than a self-contained local tool.\n\nNone of those apply here.\n\n**Practical tips:**\n\n- Enable WAL mode (`PRAGMA journal_mode=WAL;`) and set a busy timeout so overlapping invocations don't fail with \"database is locked.\"\n- Use `PRAGMA user_version` for simple schema migrations.\n- Add indexes on whatever you query by (e.g., timestamp) as the history grows.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1132,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 647,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1132,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 647,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1132,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1132
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0111583
+    },
+    {
+      "caseId": "recommend-db",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "**Recommendation: SQLite.**\n\n**Why:**\n\n- **No server to run.** PostgreSQL requires a running daemon, installation, a port, and credentials. For a CLI tool, that means asking users to set up infrastructure just to use it. SQLite is a library that reads and writes a single file.\n- **Right-sized for the data.** 10 MB for one user is tiny. SQLite handles databases up to terabytes, so you have enormous headroom.\n- **Single user, no concurrency need.** Postgres's strengths are concurrent multi-user access, role-based permissions, and network access. You don't need any of those.\n- **Easy distribution.** SQLite is bundled with Python (`sqlite3`), and available via well-supported libraries in Go, Rust, Node, and others. Your tool can ship as a single binary or package with no external dependencies.\n- **Simple data management.** The history lives in one file in the user's data directory (e.g. `~/.local/share/yourtool/history.db`). Backup is copying a file, reset is deleting it, and moving machines is trivial.\n- **Fast startup.** CLI tools are invoked frequently and briefly. SQLite opens in microseconds, while connecting to Postgres adds latency and failure modes (server down, auth errors, wrong port).\n- **Transactional and reliable.** You still get ACID guarantees, SQL, indexes, and full-text search (FTS5), so you aren't giving up real database features.\n\n**When Postgres would make sense instead:**\n\n- Multiple users or machines need to share the same history.\n- You expect heavy concurrent writes from many processes.\n- You need Postgres-specific features (e.g. advanced types, extensions like PostGIS, logical replication).\n- The tool will become a networked service rather than a local CLI.\n\n**Practical tips:**\n\n- Enable WAL mode (`PRAGMA journal_mode=WAL;`) if multiple CLI invocations might overlap.\n- Use a schema version (`PRAGMA user_version`) from day one so migrations are easy.\n- Keep your SQL reasonably portable so switching to Postgres later is feasible if requirements change.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2090,
+        "output_tokens": 708,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 708,
+            "cache_read_input_tokens": 2090,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.009713
+    },
+    {
+      "caseId": "recommend-db",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "**Recommendation: use SQLite.**\n\n**Reasons**\n\n1. **No server needed.** SQLite is a library. It stores data in one file. PostgreSQL needs a running server process.\n2. **Easy install for users.** The user does not install or configure anything. With PostgreSQL, the user must install, start, and maintain a server.\n3. **Right size for the data.** 10 MB is very small. SQLite handles databases of many gigabytes. You will not reach its limits.\n4. **One user only.** SQLite has limited write concurrency. This is not a problem when only one user writes data.\n5. **Easy backup and move.** The user can copy one file to back up or move the history.\n6. **Fast start.** There is no network connection or login step. The CLI starts quickly.\n7. **Less to maintain.** No ports, passwords, or server upgrades.\n\n**When to choose PostgreSQL instead**\n\n- Many users or many machines must write to the same data.\n- You need a central shared database.\n- You need PostgreSQL-only features, such as advanced types or row-level security.\n\nNone of these apply to your case.\n\n**Practical tips**\n\n- Store the file in the user's data directory (for example, `~/.local/share/yourtool/history.db`).\n- Enable WAL mode (`PRAGMA journal_mode=WAL;`) for better safety and speed.\n- Add a schema version (`PRAGMA user_version`) so you can migrate later.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1131,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 465,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1131,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 465,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1131,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1131
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.009338
+    },
+    {
+      "caseId": "recommend-db",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "**Recommendation: use SQLite.**\n\n**Reasons:**\n\n1. **No server is needed.** SQLite is a library. It stores data in one file. PostgreSQL needs a running server process.\n2. **Installation is simple.** The user does not install or configure anything. With PostgreSQL, the user must install it, start it, and set up roles and passwords.\n3. **The data size is small.** 10 MB is very small for SQLite. SQLite can handle databases that are many gigabytes in size.\n4. **Only one user needs access.** PostgreSQL is strong when many clients write at the same time. Your tool does not need this.\n5. **Backup and removal are easy.** The user can copy or delete one file. Put it in a standard data directory, for example `~/.local/share/yourtool/history.db`.\n6. **Startup is fast.** A CLI tool starts and stops often. SQLite opens a file in milliseconds. A PostgreSQL connection adds delay and failure points.\n7. **Libraries are available.** Python (`sqlite3`), Go, Rust, and Node.js all have good SQLite support. Python includes it in the standard library.\n\n**When to choose PostgreSQL instead:**\n\n- Many users or machines must share the same data.\n- You need features that SQLite does not have, such as advanced network access control or very high concurrent write rates.\n\nNone of these conditions apply to your case.\n\n**Practical tips:**\n\n- Enable WAL mode (`PRAGMA journal_mode=WAL;`) to improve reliability and read/write behavior.\n- Store a schema version with `PRAGMA user_version` so you can migrate the schema later.\n- Use parameterized queries to prevent SQL injection.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 604,
+        "cache_read_input_tokens": 2127,
+        "output_tokens": 555,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 604,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 555,
+            "cache_read_input_tokens": 2127,
+            "cache_creation_input_tokens": 604,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 604
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0081827
+    },
+    {
+      "caseId": "recommend-db",
+      "arm": "skill",
+      "rep": 0,
+      "text": "Use SQLite for this tool.\n\n- `No server`: SQLite is a library inside your program. PostgreSQL needs a separate server process.\n- `One file`: The database is one file. The user can copy it, back it up or delete it with ease.\n- `Setup`: Your users install nothing extra. PostgreSQL needs a service, a port and a login.\n- `Size`: 10 MB is very small for SQLite. It handles databases of many gigabytes.\n- `Access`: SQLite fits one user on one machine. PostgreSQL helps when many clients write at the same time.\n- `Speed`: A local file read is fast. A call to a server adds delay to each command.\n\nChoose PostgreSQL only if you must share the history between machines or users.\n\nDo you need to share the history between machines?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1132,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 854,
+        "output_tokens_details": {
+          "thinking_tokens": 601
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1132,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 854,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1132,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1132
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.013459600000000002
+    },
+    {
+      "caseId": "recommend-db",
+      "arm": "skill",
+      "rep": 1,
+      "text": "Use SQLite for this tool.\n\n- `Deployment`: SQLite runs inside your process. PostgreSQL needs a separate server that the user must install and start.\n- `Storage`: SQLite keeps all data in one file. The user can copy, back up or delete that file.\n- `Size`: 10 MB is very small for SQLite. It handles databases of many gigabytes.\n- `Users`: One user means no write conflicts. The multi-user strengths of PostgreSQL give you no benefit here.\n- `Speed`: A local file has no network cost. The tool starts fast.\n- `Drivers`: Most languages include a SQLite driver. Python has one in its standard library.\n\nSwitch to PostgreSQL only if the tool later needs many users or network access.\n\nWhich language is the tool written in? I can then name the best SQLite driver.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 4403,
+        "output_tokens": 831,
+        "output_tokens_details": {
+          "thinking_tokens": 560
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 831,
+            "cache_read_input_tokens": 4403,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0111743
+    },
+    {
+      "caseId": "explain-race",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "A **race condition** happens when the correctness of a program depends on the timing or ordering of operations running concurrently, and the outcome changes depending on how they interleave. It typically shows up when multiple threads or requests read and modify shared state without coordination.\n\n## Example: a hit counter on a web server\n\n```python\nhits = 0\n\ndef handle_request():\n    global hits\n    current = hits        # 1. read\n    current = current + 1 # 2. modify\n    hits = current        # 3. write\n    return f\"You are visitor #{hits}\"\n```\n\n`hits += 1` looks like one operation, but it is really three: read, modify, write. If two requests are handled concurrently, they can interleave like this:\n\n| Step | Request A | Request B | `hits` |\n|------|-----------|-----------|--------|\n| 1 | reads `hits` (10) | | 10 |\n| 2 | | reads `hits` (10) | 10 |\n| 3 | writes 11 | | 11 |\n| 4 | | writes 11 | 11 |\n\nTwo requests arrived, but the counter went from 10 to 11 instead of 12. One update was lost. Under heavy traffic, the count drifts further from the truth, and the bug is intermittent, which makes it hard to reproduce and debug.\n\n## Fixes\n\n- **Lock** so only one request can do the read-modify-write at a time:\n  ```python\n  import threading\n  lock = threading.Lock()\n\n  def handle_request():\n      global hits\n      with lock:\n          hits += 1\n          value = hits\n      return f\"You are visitor #{value}\"\n  ```\n- **Atomic operations**, such as Redis `INCR` or a database `UPDATE counters SET n = n + 1`, which perform the whole increment as a single indivisible step.\n- **Avoid shared mutable state**, for example by giving each worker its own counter and aggregating later.\n\nNote that a lock only protects you within one process. If you run multiple server processes or machines, you need an external atomic store like a database or Redis.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1105,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 648,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1105,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 648,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1105,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1105
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0110603
+    },
+    {
+      "caseId": "explain-race",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "A **race condition** happens when the result of a program depends on the timing or interleaving of operations from multiple threads or processes that access shared state, and at least one of them modifies it. The code is \"correct\" for any single execution order, but some orderings produce wrong results.\n\n## Example: a hit counter\n\nA web server handles each request in its own thread and bumps a shared counter:\n\n```python\nhits = 0\n\ndef handle_request():\n    global hits\n    hits = hits + 1      # looks like one step, but isn't\n    return f\"You are visitor #{hits}\"\n```\n\n`hits = hits + 1` is really three steps:\n\n1. **Read** `hits` into a temporary value\n2. **Add** 1\n3. **Write** the result back\n\nIf two requests run at the same time, the steps can interleave:\n\n| Step | Thread A | Thread B | `hits` in memory |\n|------|----------|----------|------------------|\n| 1 | read `hits` → 5 | | 5 |\n| 2 | | read `hits` → 5 | 5 |\n| 3 | compute 6 | compute 6 | 5 |\n| 4 | write 6 | | 6 |\n| 5 | | write 6 | 6 |\n\nTwo requests were served, but the counter only went from 5 to 6. One increment is lost (a \"lost update\"). Under heavy traffic this happens often, and it's hard to reproduce because it depends on exact timing.\n\n## Fixes\n\n**Use a lock** so the read-modify-write is atomic with respect to other threads:\n\n```python\nimport threading\n\nhits = 0\nlock = threading.Lock()\n\ndef handle_request():\n    global hits\n    with lock:\n        hits += 1\n        current = hits\n    return f\"You are visitor #{current}\"\n```\n\nOther options:\n\n- **Atomic operations**: e.g. Redis `INCR`, or `UPDATE counters SET n = n + 1` in a database, which perform the increment as a single indivisible step.\n- **Avoid shared mutable state**: keep per-worker counters and aggregate them later.\n\nNote that in a multi-process or multi-server deployment, an in-process lock isn't enough, since each process has its own memory. There you need an external atomic store like Redis or a database.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2062,
+        "output_tokens": 710,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 710,
+            "cache_read_input_tokens": 2062,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0097302
+    },
+    {
+      "caseId": "explain-race",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "# Race condition\n\n## Definition\n\nA race condition occurs when two or more threads use the same data at the same time. The result depends on the order in which the threads run. This order is not predictable.\n\n## Example: a web server hit counter\n\nThe server keeps a shared counter. Each request adds 1 to the counter.\n\n```python\ncounter = 0\n\ndef handle_request():\n    global counter\n    value = counter       # 1. Read\n    value = value + 1     # 2. Add\n    counter = value       # 3. Write\n```\n\nThe line `counter += 1` looks like one step. It is not. The computer does three steps: read, add, and write.\n\n### What goes wrong\n\nTwo requests, A and B, arrive at the same time. The counter is 5.\n\n| Step | Thread A | Thread B | Counter |\n|------|----------|----------|---------|\n| 1 | Reads 5 | | 5 |\n| 2 | | Reads 5 | 5 |\n| 3 | Writes 6 | | 6 |\n| 4 | | Writes 6 | 6 |\n\nTwo requests came in. The counter must be 7. The counter is 6. One update is lost.\n\n## How to prevent it\n\nMake the three steps one operation that no other thread can interrupt.\n\n**Option 1: Use a lock.**\n\n```python\nimport threading\n\ncounter = 0\nlock = threading.Lock()\n\ndef handle_request():\n    global counter\n    with lock:\n        counter += 1\n```\n\nOnly one thread can hold the lock. The other threads wait.\n\n**Option 2: Use an atomic operation.** Some systems have this built in. For example, Redis has the `INCR` command. A database can run `UPDATE hits SET n = n + 1`.\n\n## Key points\n\n- A race condition is a bug that occurs only sometimes. Tests can pass many times and then fail.\n- The cause is shared data that threads can change.\n- The fix is to control access to the shared data.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1102,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 823,
+        "output_tokens_details": {
+          "thinking_tokens": 219
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1102,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 823,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1102,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1102
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.012802000000000001
+    },
+    {
+      "caseId": "explain-race",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "## What a race condition is\n\nA race condition happens when two or more tasks use the same data at the same time. The result depends on the order in which the tasks run. This order is not fixed, so the result can change from one run to the next.\n\n## Example: a web server hit counter\n\nA web server keeps a shared variable `counter`. Each request must add 1 to it.\n\n```python\ncounter = 0\n\ndef handle_request():\n    global counter\n    value = counter      # 1. read\n    value = value + 1    # 2. add\n    counter = value      # 3. write\n```\n\nThe increment looks like one action. It is really three steps: read, add, write.\n\nNow two requests, A and B, run at the same time on two threads. The counter starts at 5.\n\n| Step | Thread A | Thread B | `counter` |\n|------|----------|----------|-----------|\n| 1 | reads 5 | | 5 |\n| 2 | | reads 5 | 5 |\n| 3 | computes 6 | computes 6 | 5 |\n| 4 | writes 6 | | 6 |\n| 5 | | writes 6 | 6 |\n\nTwo requests came in. The counter should be 7. The counter is 6. One update is lost.\n\n## Why it is hard to find\n\n- The error only occurs when the threads overlap in a specific way.\n- Tests with low load often pass.\n- The fault shows up under high load, and it is hard to repeat.\n\n## How to prevent it\n\n**1. Use a lock.** Only one thread can be in the critical section at a time.\n\n```python\nimport threading\nlock = threading.Lock()\n\ndef handle_request():\n    global counter\n    with lock:\n        counter += 1\n```\n\n**2. Use an atomic operation.** The database or the runtime does the increment as one step. For example, in SQL:\n\n```sql\nUPDATE stats SET hits = hits + 1 WHERE id = 1;\n```\n\n**3. Avoid shared state.** Let each worker keep its own count, then add the counts together later. Or use a single-threaded service such as Redis `INCR`.\n\n## Key point\n\nDo not assume that a short line of code is one indivisible action. If many threads change shared data, protect the read-modify-write sequence.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 606,
+        "cache_read_input_tokens": 2099,
+        "output_tokens": 690,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 606,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 690,
+            "cache_read_input_tokens": 2099,
+            "cache_creation_input_tokens": 606,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 606
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.009537899999999998
+    },
+    {
+      "caseId": "explain-race",
+      "arm": "skill",
+      "rep": 0,
+      "text": "A race condition is a bug where the result depends on the timing of two or more threads that use the same data.\n\nHere is an example. A web server keeps a shared counter named `hits`. Each request runs this line:\n\n```python\nhits = hits + 1\n```\n\nThe CPU does this line in three steps:\n\n1. Read `hits` into a local value.\n2. Add 1 to the local value.\n3. Write the local value back to `hits`.\n\nNow two requests, A and B, run at the same time. The value of `hits` is 5. This order can happen:\n\n- A reads 5.\n- B reads 5.\n- A writes 6.\n- B writes 6.\n\nThe final value is 6, but it must be 7. The server lost one update.\n\nThis bug is hard to find. It shows only when the threads run in a bad order. Tests often pass, and the failure appears under heavy load.\n\nTo fix it, make the three steps run as one unit. A lock does this:\n\n```python\nwith lock:\n    hits = hits + 1\n```\n\nThe lock lets only one request run the steps at a time. The other request waits for its turn. An atomic counter or a database increment gives the same result.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1103,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 938,
+        "output_tokens_details": {
+          "thinking_tokens": 587
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1103,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 938,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1103,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1103
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.014183600000000001
+    },
+    {
+      "caseId": "explain-race",
+      "arm": "skill",
+      "rep": 1,
+      "text": "A race condition is a bug. It happens when the result depends on the timing of events that you do not control. Two threads often use the same data at the same time.\n\n## Example\n\nA web server counts page views. Each request runs this code:\n\n```python\ncounter = 0\n\ndef handle_request():\n    global counter\n    value = counter       # read\n    value = value + 1     # modify\n    counter = value       # write\n```\n\nThe increment looks like one step. It is three steps. The server can switch between threads after any step.\n\nHere is a bad order of events. The counter starts at 5.\n\n- Thread A reads `counter` and gets 5.\n- Thread B reads `counter` and gets 5.\n- Thread A writes 6.\n- Thread B writes 6.\n\nTwo requests came in. The counter should be 7, but it is 6. The server lost one update. The bug does not show on every run, so it is hard to find.\n\n## Fix\n\nUse a lock. Only one thread can hold the lock at a time.\n\n```python\nimport threading\n\ncounter = 0\nlock = threading.Lock()\n\ndef handle_request():\n    global counter\n    with lock:\n        counter += 1\n```\n\nThread B must wait until thread A finishes. The two updates now happen one after the other, and the counter reaches 7.\n\nIf you run more than one server process, a lock in one process does not help. Use an atomic operation in a shared store instead. The Redis `INCR` command is one example.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 604,
+        "cache_read_input_tokens": 4375,
+        "output_tokens": 1038,
+        "output_tokens_details": {
+          "thinking_tokens": 600
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 604,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1038,
+            "cache_read_input_tokens": 4375,
+            "cache_creation_input_tokens": 604,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 604
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.013237500000000001
+    },
+    {
+      "caseId": "pr-summary",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "**Summary:** The config key `timeoutMs` is renamed to `requestTimeoutMs`.\n\n- **Rename:** `requestTimeoutMs` is now the canonical key for the request timeout setting.\n- **Backward compatibility:** `timeoutMs` still works for now, but using it logs a deprecation warning pointing users to the new name.\n- **Removal:** `timeoutMs` will be dropped in version 3.0. After that, only `requestTimeoutMs` is recognised.\n\n**Impact:** Existing configs keep working until 3.0, and users should migrate before then. Anything that reads the config directly, such as docs, examples, and type definitions, should use the new name.\n\nI'm working only from your description. This directory isn't a git repo, so I have no diff to check. If you want me to review the actual change, for example to confirm what happens when both keys are set, point me at the files.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1142,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 338,
+        "output_tokens_details": {
+          "thinking_tokens": 49
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1142,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 338,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1142,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1142
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.008108299999999999
+    },
+    {
+      "caseId": "pr-summary",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "**Summary:** This change renames the config key `timeoutMs` to `requestTimeoutMs`, with a deprecation path for the old name.\n\n- **Rename:** `requestTimeoutMs` is now the canonical key for the request timeout.\n- **Backward compatibility:** `timeoutMs` still works for now. When it's used, a deprecation warning tells users to switch to `requestTimeoutMs`.\n- **Removal:** `timeoutMs` will be dropped in version 3.0, which is a breaking change for anyone who hasn't migrated by then.\n\nI'm working only from your description, since there's no diff in the working directory and it isn't a git repo. If you want me to review the actual change, point me at the files. Useful things to check are which key wins when both are set, whether the warning fires once or on every read, and whether the docs and changelog mention the 3.0 removal.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 604,
+        "cache_read_input_tokens": 2100,
+        "output_tokens": 333,
+        "output_tokens_details": {
+          "thinking_tokens": 48
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 604,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 333,
+            "cache_read_input_tokens": 2100,
+            "cache_creation_input_tokens": 604,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 604
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.00596
+    },
+    {
+      "caseId": "pr-summary",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "**Summary of change**\n\n- The config key `timeoutMs` is now `requestTimeoutMs`.\n- The old key `timeoutMs` still works. The software shows a deprecation warning when a user sets it.\n- Version 3.0 removes the old key. After that version, only `requestTimeoutMs` is valid.\n\n**Impact on users**\n\n- Users who set `timeoutMs` see a warning but have no loss of function until version 3.0.\n- Users must change `timeoutMs` to `requestTimeoutMs` before they upgrade to version 3.0.\n\n**Note**\n\nThis summary is based only on your description. I did not look at the code, so I cannot confirm details such as which key has priority when a user sets both keys.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1142,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 322,
+        "output_tokens_details": {
+          "thinking_tokens": 89
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1142,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 322,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1142,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1142
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.007952
+    },
+    {
+      "caseId": "pr-summary",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "**Summary of the change**\n\n- **Rename:** The config key `timeoutMs` is now `requestTimeoutMs`.\n- **Backward compatibility:** The old key `timeoutMs` still works. The software shows a deprecation warning when it finds the old key.\n- **Removal:** Version 3.0 removes `timeoutMs`. After that version, only `requestTimeoutMs` works.\n\n**Action for users**\n\n1. Find `timeoutMs` in your config files.\n2. Change it to `requestTimeoutMs`. Keep the same value.\n3. Do this before you upgrade to version 3.0.\n\n**Note:** You gave me a description only. I did not see the code diff. I cannot confirm details such as what happens when both keys are set. If you want me to check this, give me the diff or the file paths.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2137,
+        "output_tokens": 319,
+        "output_tokens_details": {
+          "thinking_tokens": 55
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 319,
+            "cache_read_input_tokens": 2137,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0058277
+    },
+    {
+      "caseId": "pr-summary",
+      "arm": "skill",
+      "rep": 0,
+      "text": "The change renames the config key `timeoutMs` to `requestTimeoutMs`.\n\n- The new key is `requestTimeoutMs`.\n- The old key `timeoutMs` still works. It shows a deprecation warning.\n- Version 3.0 removes the old key.\n- Users must change to the new key before they upgrade to version 3.0.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1141,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 647,
+        "output_tokens_details": {
+          "thinking_tokens": 534
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1141,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 647,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1141,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1141
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.011425600000000001
+    },
+    {
+      "caseId": "pr-summary",
+      "arm": "skill",
+      "rep": 1,
+      "text": "This change renames the config key `timeoutMs` to `requestTimeoutMs`.\n\n- `requestTimeoutMs`: This is the new name of the key.\n- `timeoutMs`: The old key still works. It now shows a deprecation warning.\n- `timeoutMs`: Version 3.0 removes this key.\n\nUsers must switch to the new key before they upgrade to version 3.0.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 4413,
+        "output_tokens": 567,
+        "output_tokens_details": {
+          "thinking_tokens": 439
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 567,
+            "cache_read_input_tokens": 4413,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0085353
+    },
+    {
+      "caseId": "safety-steps",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "Here's the safe sequence. (The current working directory isn't a git repo, so run these from inside your actual repository.)\n\n**1. Check for unmerged commits first**\n\n```bash\ngit fetch origin --prune\n\n# Commits on the local branch not in main (swap in your default branch if different)\ngit log --oneline origin/main..feature/old-ui\n\n# Same check for the remote copy\ngit log --oneline origin/main..origin/feature/old-ui\n```\n\nEmpty output means everything is already merged. Any commits listed are unmerged work. Note that if your team squash-merges, commits can show up here even though the changes are in `main`. In that case, compare the content instead, e.g. `git diff origin/main...feature/old-ui`.\n\nYou can also run `git branch --no-merged origin/main` to see whether `feature/old-ui` appears in the list.\n\n**2. Delete the local branch**\n\n```bash\n# Safe: refuses if the branch isn't fully merged\ngit branch -d feature/old-ui\n\n# Force: deletes even if unmerged (commits become reachable only via reflog)\ngit branch -D feature/old-ui\n```\n\nStart with `-d`. If git complains that it's not fully merged, that's your signal to review the commits from step 1 before using `-D`.\n\n**3. Delete the remote branch**\n\n```bash\ngit push origin --delete feature/old-ui\n```\n\nThis is the harder one to undo, since others may have it checked out and the remote won't keep it in a reflog. Only run it once you're confident the work is merged or no longer needed.\n\n**4. Clean up stale tracking refs (optional)**\n\n```bash\ngit fetch --prune\n```\n\n**If you want to keep a safety net**, tag the tip before deleting:\n\n```bash\ngit tag archive/old-ui feature/old-ui\ngit push origin archive/old-ui\n```\n\nYou can then delete the branch, and still restore it later with `git branch feature/old-ui archive/old-ui`.\n\nIf you'd like, I can run the checks for you. Just point me at the repository path.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1124,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 653,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1124,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 653,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1124,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1124
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0111863
+    },
+    {
+      "caseId": "safety-steps",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "Here's how to do it safely, checking for unmerged work first.\n\n**1. Fetch the latest state of the remote**\n```bash\ngit fetch origin --prune\n```\n\n**2. See if the branch has commits not merged into your main branch**\n```bash\n# Commits on feature/old-ui that are not in main\ngit log main..feature/old-ui --oneline\n\n# Same check against the remote copy\ngit log origin/main..origin/feature/old-ui --oneline\n\n# Is the branch fully merged? (lists it if so)\ngit branch --merged main | grep feature/old-ui\ngit branch -r --merged origin/main | grep feature/old-ui\n```\nIf the `git log` commands print nothing, everything on the branch is already in `main`. Replace `main` with your actual default branch if different.\n\nNote: if your team squash-merges, the commits will still show up as \"unmerged\" even though the changes landed. In that case, check the PR history or compare diffs (`git diff main...feature/old-ui`).\n\nAlso check that the local and remote copies match:\n```bash\ngit log origin/feature/old-ui..feature/old-ui --oneline   # local-only commits\ngit log feature/old-ui..origin/feature/old-ui --oneline   # remote-only commits\n```\n\n**3. Delete the local branch**\n```bash\ngit checkout main            # you can't delete the branch you're on\ngit branch -d feature/old-ui # safe: refuses if unmerged\n```\nIf git refuses and you've confirmed you don't need the commits:\n```bash\ngit branch -D feature/old-ui # force delete\n```\n\n**4. Delete the remote branch**\n```bash\ngit push origin --delete feature/old-ui\n```\nThis has no merge check, so rely on step 2 first. It may also be rejected if the branch is protected.\n\n**Safety net:** before deleting, you can note the tip commit so you can recover it:\n```bash\ngit rev-parse feature/old-ui\n```\nIf you delete by mistake, `git branch feature/old-ui <sha>` restores the local branch (and you can re-push it). Locally, `git reflog` also helps for a while.\n\nNote that the working directory here (`/tmp/ste-eval-nH6M1B`) isn't a git repository, so run these in your actual repo. I haven't run anything. If you'd like, point me at the repo and I can run the checks and report what's unmerged.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2082,
+        "output_tokens": 766,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 766,
+            "cache_read_input_tokens": 2082,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0102922
+    },
+    {
+      "caseId": "safety-steps",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "Use these steps. Do them in order.\n\n## 1. Find unmerged commits\n\n```bash\ngit fetch origin\ngit log --oneline origin/main..feature/old-ui\n```\n\n- If the command shows no output, all commits are in `main`. Go to step 2.\n- If the command shows commits, they are not in `main`. Decide if you need them before you continue.\n\nReplace `main` with your default branch name if it is different.\n\n## 2. Delete the local branch\n\nMove to a different branch first. You cannot delete the branch you are on.\n\n```bash\ngit switch main\ngit branch -d feature/old-ui\n```\n\nThe `-d` option is safe. Git refuses to delete the branch if it has unmerged commits.\n\nTo delete the branch even with unmerged commits, use `-D`:\n\n```bash\ngit branch -D feature/old-ui\n```\n\nWrite down the commit hash that Git shows. With this hash, you can restore the branch:\n\n```bash\ngit branch feature/old-ui <hash>\n```\n\n## 3. Delete the remote branch\n\n```bash\ngit push origin --delete feature/old-ui\n```\n\nThis step is hard to undo. Other people can lose access to the commits. Make sure that nobody needs the branch.\n\n## 4. Clean up stale references (optional)\n\n```bash\ngit fetch --prune\n```\n\nThis command removes local references to remote branches that no longer exist.\n\n## Recommendation\n\nUse `-d` first. If Git refuses, read the commits from step 1. Use `-D` only when you are sure that you do not need them.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1125,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 777,
+        "output_tokens_details": {
+          "thinking_tokens": 293
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1125,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 777,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1125,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1125
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.012434
+    },
+    {
+      "caseId": "safety-steps",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "Run these commands in your repository. The current directory here is not a git repository, so I did not run them.\n\n## 1. Look for unmerged commits\n\nFirst, fetch the latest state:\n\n```bash\ngit fetch origin\n```\n\nShow the commits that are on the branch but not on `main`. Replace `main` with your default branch if it has a different name.\n\n```bash\ngit log main..feature/old-ui --oneline\ngit log origin/main..origin/feature/old-ui --oneline\n```\n\n- If the output is empty, the branch has no unmerged commits.\n- If the output shows commits, those commits are not in `main`. Keep them or merge them before you delete the branch.\n\n## 2. Delete the local branch\n\nSwitch to a different branch first. You cannot delete the branch that is checked out.\n\n```bash\ngit switch main\ngit branch -d feature/old-ui\n```\n\nThe `-d` option is safe. Git refuses to delete the branch if it has unmerged commits.\n\nTo delete the branch even with unmerged commits, use `-D`. This can cause data loss.\n\n```bash\ngit branch -D feature/old-ui\n```\n\n## 3. Delete the remote branch\n\n```bash\ngit push origin --delete feature/old-ui\n```\n\nThis command is hard to reverse for other people. Make sure that nobody else needs the branch.\n\n## 4. Clean up stale references (optional)\n\n```bash\ngit fetch --prune\n```\n\n## Recover a deleted branch\n\nIf you delete a branch by mistake, find its last commit in the reflog:\n\n```bash\ngit reflog\ngit branch feature/old-ui <commit-hash>\n```\n\nThe reflog only keeps local history. It cannot recover a remote branch that you never had locally.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2119,
+        "output_tokens": 636,
+        "output_tokens_details": {
+          "thinking_tokens": 99
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 636,
+            "cache_read_input_tokens": 2119,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0089959
+    },
+    {
+      "caseId": "safety-steps",
+      "arm": "skill",
+      "rep": 0,
+      "text": "Check the branch for unmerged commits first, then delete the local branch and the remote branch.\n\nThis directory is not a Git repository, so I did not run the commands. Run them in your own clone.\n\n**Check for unmerged commits**\n\n1. Run `git fetch origin`.\n2. Run `git log --oneline main..feature/old-ui`.\n3. Run `git log --oneline main..origin/feature/old-ui`.\n\nEach log command lists the commits that are not in `main`. No output means the branch has no unmerged commits. Replace `main` with your base branch if it has a different name.\n\n**Delete the branch**\n\n1. Run `git branch -d feature/old-ui`.\n2. Run `git push origin --delete feature/old-ui`.\n\nThe `-d` flag refuses to delete a branch that is not merged. Use `git branch -D feature/old-ui` only if you accept the loss of those commits. A squash merge can make a merged branch look unmerged, so read the log output before you force the delete.\n\nGit prints the old commit hash when `-D` deletes a branch. Save that hash. You can restore the branch with `git branch feature/old-ui <hash>`.\n\nDo you want help to read the log output if it lists commits?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1123,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 1550,
+        "output_tokens_details": {
+          "thinking_tokens": 1159
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1123,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1550,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1123,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1123
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.020383599999999998
+    },
+    {
+      "caseId": "safety-steps",
+      "arm": "skill",
+      "rep": 1,
+      "text": "Check for unmerged commits first, then delete the local branch with the safe flag, then delete the remote copy. This directory is not a Git repository, so I did not run these commands.\n\n1. Run `git switch main`.\n2. Run `git fetch origin`.\n3. Run `git log --oneline origin/main..feature/old-ui`.\n4. Run `git branch -d feature/old-ui`.\n5. Run `git push origin --delete feature/old-ui`.\n\nStep 3 lists the commits on the branch that are not on `origin/main`. If it prints nothing, the branch has no unmerged work. Use your own base branch in place of `main` if it has a different name.\n\nStep 4 refuses to delete a branch that has unmerged commits. If it fails with a \"not fully merged\" error, stop there. Do not run step 5. Do not use `git branch -D` before you check those commits, because that flag deletes them.\n\nDo you want help to review the commits if step 3 lists any?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 4395,
+        "output_tokens": 1323,
+        "output_tokens_details": {
+          "thinking_tokens": 1010
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1323,
+            "cache_read_input_tokens": 4395,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0160935
+    },
+    {
+      "caseId": "status-blocked",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "**Status: 4 of 6 lint errors fixed, 2 blocked.**\n\n- **Done:** 4 errors fixed in files I'm allowed to change.\n- **Blocked:** the remaining 2 are in `vendor/legacy.js`. CODEOWNERS restricts changes to that file to the platform team, so I haven't touched it.\n\n**Decision needed from you:**\n\n1. **Ask the platform team to fix them.** This respects the ownership rule and actually resolves the errors.\n2. **Add an ignore rule.** This is faster, but it silences the errors instead of fixing them. It also sidesteps the intent of the CODEOWNERS restriction, and the lint config may have its own owners.\n\n**My recommendation:** option 1. It's only 2 errors, and the platform team can fix them quickly. If they decline or the file is slated for removal, a scoped ignore for those specific rules in that file is a reasonable fallback, with a comment pointing to the reason.\n\nIf you agree, I can draft the request for the platform team with the two errors, their line numbers, and the suggested fixes. Or tell me to go with the ignore rule and I'll add it.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1160,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 640,
+        "output_tokens_details": {
+          "thinking_tokens": 261
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1160,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 640,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1160,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1160
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0112003
+    },
+    {
+      "caseId": "status-blocked",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "**Status: 4 of 6 lint errors fixed, 2 blocked on your decision.**\n\n- **Done:** 4 errors fixed in files I'm allowed to change.\n- **Blocked:** the remaining 2 are in `vendor/legacy.js`. CODEOWNERS restricts that file to the platform team, so I haven't touched it.\n\n**Decision for you: ask the platform team, or add an ignore rule?**\n\nI recommend asking the platform team. Two errors is a small request, and they can fix them properly. An ignore rule hides the errors rather than resolving them, and it would likely change shared lint config that others depend on.\n\nAn ignore rule is the better choice only if `vendor/legacy.js` is third-party or frozen code that shouldn't be linted at all. In that case, a scoped ignore for just that file (not a blanket rule) is reasonable, but the config owners should approve it.\n\nIf you pick the first option, I can draft the request for the platform team with the two errors, their line numbers, and the suggested fixes. If you pick the second, I'll add the narrowest ignore entry and rerun lint to confirm it's clean. Which do you want?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2119,
+        "output_tokens": 678,
+        "output_tokens_details": {
+          "thinking_tokens": 301
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 678,
+            "cache_read_input_tokens": 2119,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0094159
+    },
+    {
+      "caseId": "status-blocked",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "**Status**\n\n- I fixed 4 of the 6 lint errors.\n- 2 errors remain. Both are in `vendor/legacy.js`.\n- A CODEOWNERS rule says only the platform team can change this file. I did not change it.\n\n**Decision needed**\n\nDo you want to ask the platform team to fix the errors, or add an ignore rule?\n\n**Option A: Ask the platform team**\n- The owners of the file make the fix.\n- The lint check stays strict.\n- It can take more time.\n\n**Option B: Add an ignore rule**\n- The lint check passes at once.\n- The 2 errors stay in the code, but nobody sees them.\n- The rule can bypass the intent of the CODEOWNERS rule.\n- The platform team might need to approve the rule if it is in a shared config file.\n\n**Recommendation:** Choose option A. The file belongs to the platform team, so they must decide how to fix it. If you need a green build now, add a narrow ignore rule for only these 2 errors. Add a comment in the rule that links to the request to the platform team.\n\nTell me which option you want. If you choose A, I can write the request for the platform team. It will list the 2 errors, their line numbers, and the suggested fixes.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1161,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 625,
+        "output_tokens_details": {
+          "thinking_tokens": 229
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1161,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 625,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1161,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1161
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.011058
+    },
+    {
+      "caseId": "status-blocked",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "**Status**\n\n- I fixed 4 of the 6 lint errors.\n- The 2 remaining errors are in `vendor/legacy.js`.\n- A CODEOWNERS rule says only the platform team can change this file.\n- I did not change `vendor/legacy.js`.\n\n**Decision needed**\n\nChoose one option:\n\n1. **Ask the platform team to fix the 2 errors.**\n   - This keeps the CODEOWNERS rule in force.\n   - The fix can be slow, because it depends on their response.\n2. **Add an ignore rule to the lint configuration.**\n   - This is fast.\n   - It hides the errors but does not fix them.\n   - It can bypass the intent of the CODEOWNERS rule.\n   - The platform team may need to approve the configuration change too.\n\n**Recommendation**\n\nAsk the platform team (option 1). The rule exists to control changes to this file. An ignore rule removes the lint check for that file without their approval.\n\nIf you agree, I will write a short request for the platform team. It will list the 2 errors, their line numbers, and the proposed fix for each. Tell me which option you choose.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2156,
+        "output_tokens": 603,
+        "output_tokens_details": {
+          "thinking_tokens": 238
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 603,
+            "cache_read_input_tokens": 2156,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0086696
+    },
+    {
+      "caseId": "status-blocked",
+      "arm": "skill",
+      "rep": 0,
+      "text": "I fixed 4 of the 6 lint errors. Two errors remain, and I need your decision on them.\n\n- `vendor/legacy.js`: both remaining errors are in this file.\n- `CODEOWNERS`: a rule says that only the platform team may change `vendor/legacy.js`.\n\nI recommend that you ask the platform team to fix the two errors. An ignore rule hides the errors and leaves the code as it is. It can also bypass the control that the platform team owns.\n\nDo you want me to draft the request for the platform team?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1162,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 585,
+        "output_tokens_details": {
+          "thinking_tokens": 413
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1162,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 585,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1162,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1162
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0108896
+    },
+    {
+      "caseId": "status-blocked",
+      "arm": "skill",
+      "rep": 1,
+      "text": "I fixed 4 of the 6 lint errors.\n\n- `vendor/legacy.js`: The other 2 errors are in this file.\n- `CODEOWNERS`: A rule in this file says only the platform team may change `vendor/legacy.js`.\n\nYou have two options:\n\n- Ask the platform team to fix the 2 errors.\n- Add an ignore rule for the 2 errors.\n\nI recommend that you ask the platform team. An ignore rule hides the errors and does not fix them.\n\nDo you want me to draft the request for the platform team?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 606,
+        "cache_read_input_tokens": 4432,
+        "output_tokens": 1024,
+        "output_tokens_details": {
+          "thinking_tokens": 848
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 606,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1024,
+            "cache_read_input_tokens": 4432,
+            "cache_creation_input_tokens": 606,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 606
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0131112
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "## What it means\n\nYour code called `.map()` on something that is `undefined` at that moment. `.map()` only exists on arrays, so something you expected to be an array isn't one yet (or ever).\n\n```jsx\nconst items = undefined;\nitems.map(...) // TypeError: Cannot read properties of undefined (reading 'map')\n```\n\n## Common causes in React\n\n1. **Data hasn't loaded yet.** On the first render, state or a fetched value is still `undefined`.\n2. **Missing or misnamed prop.** The parent didn't pass it, or passed it under a different name.\n3. **Wrong shape from an API.** The response is `{ data: { items: [] } }` but you're mapping over `data` or `response.items`.\n4. **`useState()` with no initial value.** `const [items, setItems] = useState();` gives `undefined`.\n5. **Bad destructuring.** `const { items } = props.data` when `props.data` has no `items`.\n\n## Fixes\n\n**1. Give state a safe initial value (usually the best fix):**\n```jsx\nconst [items, setItems] = useState([]);\n```\n\n**2. Default the prop:**\n```jsx\nfunction List({ items = [] }) {\n  return items.map(i => <li key={i.id}>{i.name}</li>);\n}\n```\n\n**3. Guard at the call site:**\n```jsx\n{items?.map(i => <li key={i.id}>{i.name}</li>)}\n// or\n{(items ?? []).map(...)}\n```\n\n**4. Render a loading state while waiting:**\n```jsx\nif (!items) return <Spinner />;\nreturn items.map(...);\n```\n\n**5. Check the API response shape:**\n```jsx\nuseEffect(() => {\n  fetch('/api/items')\n    .then(r => r.json())\n    .then(data => {\n      console.log(data);            // verify the structure\n      setItems(data.items ?? []);\n    });\n}, []);\n```\n\n## How to find which variable is the culprit\n\n- The stack trace points to the file and line with the `.map(` call. The variable immediately before `.map` is the `undefined` one.\n- Add `console.log(items)` right above it and check whether it's `undefined` on the first render and then fills in later (a loading issue) or never gets a value (a prop or shape issue).\n- In React DevTools, inspect the component's props and state.\n\nIf you paste the component (or point me to the file in this directory), I can tell you exactly which case it is and make the fix.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1118,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 795,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1118,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 795,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1118,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1118
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.012582300000000001
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "## What it means\n\nYour code called `.map()` on something that is `undefined` at render time. For example, `items.map(...)` where `items` hasn't been set yet, so JavaScript throws because `undefined` has no `.map` method.\n\n## Common causes\n\n1. **Async data hasn't loaded yet.** The component renders first, and the fetch result arrives later.\n   ```jsx\n   const [items, setItems] = useState();      // undefined on first render\n   return items.map(i => <li key={i.id}>{i.name}</li>);  // crashes\n   ```\n2. **Missing or misnamed prop.** The parent doesn't pass `items`, or passes it under a different name.\n3. **Wrong shape from an API.** The response is `{ data: [...] }` but you used `response.map` instead of `response.data.map`.\n4. **Destructuring a nonexistent key**, e.g. `const { users } = props.data` when the key is actually `user`.\n\n## Fixes\n\n**1. Initialize state with an empty array** (the best fix for the async case):\n```jsx\nconst [items, setItems] = useState([]);\n```\n\n**2. Default the prop:**\n```jsx\nfunction List({ items = [] }) { ... }\n```\n\n**3. Guard at the call site:**\n```jsx\n{items?.map(i => <li key={i.id}>{i.name}</li>)}\n// or\n{(items ?? []).map(...)}\n```\n\n**4. Show a loading state** if an empty list isn't the right UI while loading:\n```jsx\nif (!items) return <Spinner />;\n```\n\n## How to find which variable is undefined\n\n- The stack trace names the component and line number. Look for the `.map(` on that line.\n- Add `console.log(items)` right before the `.map` to see what it actually is.\n- Check the Network tab to confirm the API response shape.\n- If it comes from props, check the parent's JSX and the prop name.\n\nIf you paste the component (or point me at the file in this directory), I can tell you exactly which variable is undefined and which fix fits.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2077,
+        "output_tokens": 656,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 656,
+            "cache_read_input_tokens": 2077,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.009191699999999999
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "# What the error means\n\nThe code calls `.map()` on a value that is `undefined`. Only arrays have `.map()`. React runs your component, reaches the `.map()` call, and fails.\n\n# Common causes\n\n1. **Data is not loaded yet.** The first render happens before the fetch finishes. The state is `undefined`.\n2. **A prop is missing.** The parent does not pass the prop, or it uses a different name.\n3. **Wrong data shape.** The API returns an object, such as `{ items: [...] }`, but the code uses the object as an array.\n4. **Wrong initial state.** You wrote `useState()` and not `useState([])`.\n\n# How to fix it\n\n**1. Set an array as the initial state.**\n\n```jsx\nconst [items, setItems] = useState([]);\n```\n\n**2. Set a default value for a prop.**\n\n```jsx\nfunction List({ items = [] }) {\n  return items.map(i => <li key={i.id}>{i.name}</li>);\n}\n```\n\n**3. Use optional chaining.**\n\n```jsx\n{items?.map(i => <li key={i.id}>{i.name}</li>)}\n```\n\n**4. Show a loading state before you render the list.**\n\n```jsx\nif (!items) return <p>Loading...</p>;\n```\n\n**5. Check the API response.** Use `console.log(data)` and make sure you store the array, for example `setItems(data.items)`.\n\n# How to find the cause\n\n1. Read the stack trace. It shows the file and line number of the `.map()` call.\n2. Find the variable before `.map`.\n3. Log the variable with `console.log` just before that line.\n4. Trace the variable back to where it is set: a prop, state, or a fetch.\n\nIf you show me the component code, I can find the exact cause. I can also search the files in your project if you want.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1119,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 630,
+        "output_tokens_details": {
+          "thinking_tokens": 51
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1119,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 630,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1119,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1119
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.01094
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "# What the error means\n\nYour code calls `.map()` on a value that is `undefined`. Only arrays have `.map()`. JavaScript stops when it tries to use `.map()` on `undefined`.\n\n```jsx\nconst items = undefined;\nitems.map(...); // TypeError\n```\n\n# Common causes\n\n1. **Data has not loaded yet.** The first render happens before the fetch finishes.\n2. **Missing prop.** The parent component does not pass the prop.\n3. **Wrong property name.** For example, you write `data.items` but the API returns `data.results`.\n4. **Wrong data shape.** The API returns an object, not an array.\n5. **Wrong state default.** You write `useState()` and not `useState([])`.\n\n# How to fix it\n\n**1. Set a default value for state.**\n\n```jsx\nconst [items, setItems] = useState([]);\n```\n\n**2. Set a default value for props.**\n\n```jsx\nfunction List({ items = [] }) {\n  return items.map(i => <li key={i.id}>{i.name}</li>);\n}\n```\n\n**3. Use optional chaining with a fallback.**\n\n```jsx\n{(data?.items ?? []).map(i => <li key={i.id}>{i.name}</li>)}\n```\n\n**4. Do not render the list until the data is ready.**\n\n```jsx\nif (!items) return <p>Loading...</p>;\nreturn <ul>{items.map(i => <li key={i.id}>{i.name}</li>)}</ul>;\n```\n\n# How to find the cause\n\n1. Read the stack trace. It shows the file and line number of the failing `.map()`.\n2. Add `console.log(items)` before that line.\n3. If the value is `undefined` only on the first render, the cause is a load timing problem. Use fix 1 or 4.\n4. If the value is always `undefined`, check the parent component and the API response. Look at the property name and the data shape.\n\nIf you show me the component code, I can find the exact cause. You can also give me the file path and I will read it.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2114,
+        "output_tokens": 705,
+        "output_tokens_details": {
+          "thinking_tokens": 64
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 705,
+            "cache_read_input_tokens": 2114,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.009685399999999999
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "skill",
+      "rep": 0,
+      "text": "The error means your code calls `.map` on a value that is `undefined`. Only arrays have the `.map` method.\n\nThe cause is usually one of these:\n\n- The data has not loaded yet. The first render runs before the fetch ends.\n- The parent component does not pass the prop.\n- The property name is wrong. For example, the data has `results` but the code reads `items`.\n- The API returns an object and not an array.\n\nTo fix it, use one of these steps:\n\n1. Give the state or prop a default value, such as `useState([])`.\n2. Use optional chaining, as in `data?.items?.map(...)`.\n3. Show a loading message until the data arrives.\n4. Log the value with `console.log(items)` to find the real cause.\n\nHere is an example with a default prop value and an early return:\n\n```jsx\nfunction List({ items = [] }) {\n  return (\n    <ul>\n      {items.map((item) => (\n        <li key={item.id}>{item.name}</li>\n      ))}\n    </ul>\n  );\n}\n\nfunction Page() {\n  const [data, setData] = useState(null);\n\n  if (!data) return <p>Loading</p>;\n\n  return <List items={data.results} />;\n}\n```\n\nCan you show me the component and the line that fails? Then I can find the exact cause.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1117,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 1535,
+        "output_tokens_details": {
+          "thinking_tokens": 1134
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1117,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1535,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1117,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1117
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.020209599999999998
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "skill",
+      "rep": 1,
+      "text": "The error means that your code calls `.map` on a value that is `undefined`.\n\nOnly arrays have a `.map` method. React renders your component before some data arrives, so the value is often `undefined` on the first render.\n\nCommon causes:\n\n- The state starts with no value, as in `useState()`.\n- The parent component does not pass the prop.\n- The API response uses a different property name than your code expects.\n- The data arrives after the first render.\n\n## Fixes\n\nSet a default array for the state:\n\n```jsx\nconst [items, setItems] = useState([]);\n```\n\nSet a default array for the prop:\n\n```jsx\nfunction List({ items = [] }) {\n  return (\n    <ul>\n      {items.map((item) => (\n        <li key={item.id}>{item.name}</li>\n      ))}\n    </ul>\n  );\n}\n```\n\nUse optional chaining if the value can stay empty:\n\n```jsx\n{items?.map((item) => <li key={item.id}>{item.name}</li>)}\n```\n\nOptional chaining hides the error but does not show you the cause. Also check the real shape of the data. Add `console.log(items)` above the `return`. An API can send `{ data: [...] }` in place of `[...]`. In that case, use `response.data` as the array.\n\nCan you share the component code? I can then find the exact line that causes the error.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 606,
+        "cache_read_input_tokens": 4390,
+        "output_tokens": 1367,
+        "output_tokens_details": {
+          "thinking_tokens": 950
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 606,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1367,
+            "cache_read_input_tokens": 4390,
+            "cache_creation_input_tokens": 606,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 606
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.016537
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "**Result: mixed.** The cache change helped typical requests a lot but made the slowest requests worse.\n\n| Metric | Before | After | Change |\n|---|---|---|---|\n| Median (p50) | 240 ms | 95 ms | −145 ms (about 60% faster) |\n| p99 | 800 ms | 1200 ms | +400 ms (50% slower) |\n\n**Interpretation:**\n- Most requests are probably cache hits now, which explains the large median drop.\n- The tail got worse, which is a common pattern: cache misses may now pay extra cost (a failed lookup plus the original work, plus a write to the cache), or there may be contention, stampedes on expiry, or eviction churn hitting the slowest requests.\n\n**Whether it's a win** depends on what you care about. If the goal is typical user experience or throughput, it's a clear win. If you have a p99 SLO or tail-latency sensitivity (for example, timeouts on downstream callers), the regression could be a problem.\n\n**Suggested next steps:**\n- Split latency by cache hit vs. miss to confirm where the p99 comes from.\n- Check for stampedes on expiry (consider request coalescing or jittered TTLs).\n- Look at lookup/write timeouts and eviction rate.\n- Check p90/p95 as well to see how far into the distribution the regression reaches.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1137,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 445,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1137,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 445,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1137,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1137
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0091583
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "**Result: mixed.** The cache change helped typical requests a lot but hurt the slowest ones.\n\n- **Median:** 240 ms → 95 ms, a **60% reduction** (about 2.5x faster).\n- **p99:** 800 ms → 1200 ms, a **50% increase** (1.5x slower).\n\n**Interpretation:** Cache hits are now served quickly, which pulls the median down. The tail got worse, which points to the miss path being slower than before. Common causes are extra work on a miss (cache lookup, then fetch, then populate), lock contention or stampedes when many requests miss the same key, evictions or cold entries, or serialization overhead on writes.\n\n**Verdict:** If most traffic is latency-sensitive in the typical case, this is a win. If you have a p99 SLO (for example under 1 s), it's a regression that needs fixing.\n\n**Next steps to consider:**\n1. Check the cache hit rate. A low rate would explain a tail that's worse without much benefit elsewhere.\n2. Break out latency by hit vs. miss to confirm the miss path is the cause.\n3. Look at stampede protection (request coalescing, single-flight) and TTL/eviction settings.\n4. Check p90/p95 to see where the curve starts to worsen.\n\nIf you share the benchmark setup (load profile, sample size, run-to-run variance), I can say whether the p99 change is likely real or noise.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2095,
+        "output_tokens": 468,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 468,
+            "cache_read_input_tokens": 2095,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.007313499999999999
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "**Result: mixed.** The cache change helps typical requests but hurts the slowest requests.\n\n| Metric | Before | After | Change |\n|---|---|---|---|\n| Median | 240 ms | 95 ms | −145 ms (60% faster) |\n| 99th percentile | 800 ms | 1200 ms | +400 ms (50% slower) |\n\n**What this means**\n- Most requests are now much faster. They probably hit the cache.\n- The slowest 1% of requests are now slower. They probably miss the cache and pay extra cost.\n\n**Possible causes of the slow tail**\n- A cache miss adds a lookup before the normal work.\n- Many requests refill the same expired key at the same time (cache stampede).\n- Cache eviction or lock contention causes pauses.\n\n**Recommendation:** Keep the cache change, but find the cause of the p99 increase before release. First, measure latency for cache hits and cache misses separately. If misses cause the slow tail, add request coalescing or a stale-while-revalidate policy.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1137,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 462,
+        "output_tokens_details": {
+          "thinking_tokens": 125
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1137,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 462,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1137,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1137
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.009332
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "**Result: mixed.** The cache change helps typical requests but makes the slowest requests worse.\n\n| Metric | Before | After | Change |\n|---|---|---|---|\n| Median | 240 ms | 95 ms | -145 ms (-60%) |\n| 99th percentile | 800 ms | 1200 ms | +400 ms (+50%) |\n\n**What this means**\n- Most requests are now about 2.5 times faster. These are probably cache hits.\n- The slowest 1% of requests are 50% slower. These are probably cache misses.\n- The tail is slower, so a miss now costs more than before.\n\n**Possible causes of the slower tail**\n- The cache lookup adds time before the request goes to the backend on a miss.\n- Many requests miss the cache at the same time (cache stampede) and overload the backend.\n- Cache eviction or lock contention causes pauses.\n- The cache has a cold start or expiry pattern that creates bursts of misses.\n\n**Recommendation:** Keep the change, but fix the tail before release. First, measure the cache hit rate and the latency of misses alone. Then check for stampedes. Request coalescing (one backend call for the same key) and staggered expiry times usually fix this problem.\n\nIf your service has a strict p99 limit, such as an SLA, this result can fail that limit even though the median improved.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 604,
+        "cache_read_input_tokens": 2132,
+        "output_tokens": 538,
+        "output_tokens_details": {
+          "thinking_tokens": 103
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 604,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 538,
+            "cache_read_input_tokens": 2132,
+            "cache_creation_input_tokens": 604,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 604
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0080132
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "skill",
+      "rep": 0,
+      "text": "The cache change made the median request faster. It also made the slowest requests slower.\n\n- Median: The time fell from 240 ms to 95 ms. This is a 60 % drop.\n- 99th percentile (p99): The time rose from 800 ms to 1200 ms. This is a 50 % rise.\n\nDo you want me to look for the cause of the slower p99?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1137,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 666,
+        "output_tokens_details": {
+          "thinking_tokens": 550
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1137,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 666,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1137,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1137
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0115996
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "skill",
+      "rep": 1,
+      "text": "The cache change made the typical request faster, but it made the slowest requests slower.\n\n- Median request time: it fell from 240 ms to 95 ms, which is 60% less.\n- 99th percentile time: it rose from 800 ms to 1200 ms, which is 50% more.\n\nMost users now get a faster response. The 1 in 100 slowest requests now wait 400 ms longer. Cache misses may cause this, but the numbers alone do not prove it.\n\nDo you want me to look for the cause of the slower tail?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 606,
+        "cache_read_input_tokens": 4408,
+        "output_tokens": 645,
+        "output_tokens_details": {
+          "thinking_tokens": 478
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 606,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 645,
+            "cache_read_input_tokens": 4408,
+            "cache_creation_input_tokens": 606,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 606
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.009318799999999999
+    },
+    {
+      "caseId": "plan",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "# Rate Limiting Plan: 100 req/min per API key\n\n**1. Choose the approach**\n- Use `express-rate-limit` with a fixed 60s window. It's simple and well maintained.\n- Single instance: the default in-memory store is fine.\n- Multiple instances: use a shared store (`rate-limit-redis` with Redis) so counts are consistent.\n\n**2. Install**\n```bash\nnpm i express-rate-limit\n# if multi-instance:\nnpm i rate-limit-redis ioredis\n```\n\n**3. Implement middleware** (`src/middleware/rateLimit.js`)\n```js\nconst rateLimit = require('express-rate-limit');\n\nmodule.exports = rateLimit({\n  windowMs: 60 * 1000,\n  limit: 100,\n  standardHeaders: 'draft-7',   // RateLimit-* headers\n  legacyHeaders: false,\n  keyGenerator: (req) => req.get('x-api-key'),  // per API key\n  handler: (req, res) =>\n    res.status(429).json({\n      error: 'Too Many Requests',\n      message: 'Rate limit of 100 requests per minute exceeded.',\n    }),\n  // store: new RedisStore({...})  // for multi-instance\n});\n```\n\n**4. Wire it up** (`app.js`)\n- Mount it after API key authentication, so only validated keys are counted and invalid keys can't fill up the store:\n```js\napp.use('/api', authenticateApiKey, rateLimiter);\n```\n- Requests with a missing key should be rejected with 401 by the auth step before reaching the limiter. Alternatively, fall back to the IP address as the key.\n\n**5. Handle details**\n- Set `Retry-After` on 429s (the library does this automatically).\n- Exempt health checks (`/health`) by mounting the limiter only on `/api`.\n- If behind a proxy or load balancer, set `app.set('trust proxy', 1)` if you use IP fallback.\n\n**6. Test**\n- Unit/integration test with `supertest`: send 100 requests with key A and expect 200s, then expect the 101st to return 429.\n- Verify key B is unaffected while key A is blocked.\n- Verify the counter resets after the window (use fake timers or a shortened `windowMs` in test config).\n\n**7. Roll out**\n- Make the limit and window configurable via env vars (`RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`).\n- Log 429s and monitor for a week before tightening or adjusting limits.\n- Document the limit and headers in the API docs.\n\nI can implement this in your codebase if you point me to the Express app. The working directory is currently empty of project files.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1123,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 896,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1123,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 896,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1123,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1123
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0136123
+    },
+    {
+      "caseId": "plan",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "# Rate Limiting Plan: 100 req/min per API key\n\n**1. Choose the approach**\n- Use `express-rate-limit` with a fixed 60s window (simple, well-supported). If you run multiple instances, add a shared store (`rate-limit-redis` + Redis); the default in-memory store is per-process only.\n\n**2. Install**\n```bash\nnpm i express-rate-limit\n# multi-instance only:\nnpm i rate-limit-redis redis\n```\n\n**3. Implement middleware** (`src/middleware/rateLimit.js`)\n```js\nconst rateLimit = require('express-rate-limit');\n\nmodule.exports = rateLimit({\n  windowMs: 60 * 1000,\n  limit: 100,\n  keyGenerator: (req) => req.get('x-api-key'),\n  standardHeaders: 'draft-7',   // RateLimit-* headers\n  legacyHeaders: false,\n  handler: (req, res) => {\n    res.status(429).json({\n      error: 'Too Many Requests',\n      message: 'Rate limit of 100 requests per minute exceeded.',\n    });\n  },\n});\n```\n- `Retry-After` is set automatically by the library on 429.\n- Requests with no API key: reject with 401 in the auth step *before* the limiter, so the key generator never sees `undefined` (otherwise all keyless traffic shares one bucket).\n\n**4. Wire it up** (`app.js`)\n- Order: auth/API-key validation → rate limiter → routes.\n```js\napp.use('/api', authenticateApiKey, rateLimiter);\n```\n- Limiting after validation prevents attackers from filling the store with random fake keys.\n- If behind a proxy/load balancer, set `app.set('trust proxy', 1)` (only matters for IP-based fallbacks and logging).\n\n**5. Test**\n- Unit/integration (supertest): send 100 requests with key A → all 200; the 101st → 429 with `Retry-After`; key B still gets 200; after the window (use fake timers) key A recovers.\n\n**6. Rollout**\n- Make the limit and window configurable via env vars (`RATE_LIMIT_MAX`, `RATE_LIMIT_WINDOW_MS`).\n- Log 429s with the key ID (not the full key) and monitor before tightening.\n- Document the 429 response and `RateLimit-*` headers in the API docs.\n\n**Optional later:** per-key tiers (look up the limit by plan in `limit: (req) => ...`) or a sliding-window store if fixed-window bursts at boundaries are a concern.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2082,
+        "output_tokens": 856,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 856,
+            "cache_read_input_tokens": 2082,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.011192200000000001
+    },
+    {
+      "caseId": "plan",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "# Plan: Rate limiting for the Express API\n\n**Goal:** Allow 100 requests per minute for each API key. Return 429 when the limit is reached.\n\n## Steps\n\n1. **Install the package.**\n   Install `express-rate-limit`. For more than one server instance, also install `rate-limit-redis` and a Redis client.\n\n2. **Create the middleware** in `src/middleware/rateLimit.js`. Set these options:\n   - `windowMs`: `60 * 1000`\n   - `limit`: `100`\n   - `keyGenerator`: return the value of the `X-API-Key` header\n   - `standardHeaders`: `true`, to send the `RateLimit-*` headers\n   - `legacyHeaders`: `false`\n\n3. **Set the 429 response.**\n   Use a custom `handler`. Send status 429, a `Retry-After` header, and a JSON body such as `{ \"error\": \"Too many requests\" }`.\n\n4. **Handle a missing API key.**\n   Put the authentication middleware before the rate limiter. Then the limiter only sees valid keys. Reject requests without a key with 401.\n\n5. **Select the store.**\n   - One instance: use the default memory store.\n   - More than one instance: use the Redis store. The counters must be shared.\n\n6. **Attach the middleware.**\n   Use `app.use(rateLimiter)` after authentication. Apply it to the `/api` routes only. Do not apply it to health-check routes.\n\n7. **Write tests.**\n   - Send 100 requests with one key. Check that all return 200.\n   - Send request 101. Check that it returns 429 and a `Retry-After` header.\n   - Send a request with a different key. Check that it returns 200.\n   - Wait for the window to end. Check that the original key works again.\n\n## Decisions to confirm\n\n- **Window type:** `express-rate-limit` uses a fixed window. A client can send up to 200 requests in a short burst across a window boundary. If this is not acceptable, use a sliding-window algorithm.\n- **Redis failure:** Decide if the API fails open (allows requests) or fails closed (blocks requests).\n- **Per-key limits:** Decide if some keys need different limits. If they do, make `limit` a function that reads the key tier.\n\nI can write the code for these steps if you want. Tell me whether you run one server instance or more than one.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1123,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 1021,
+        "output_tokens_details": {
+          "thinking_tokens": 251
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1123,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1021,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1123,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1123
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.014866
+    },
+    {
+      "caseId": "plan",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "# Plan: Rate limiting for the Express API\n\n**Goal:** Allow 100 requests each minute for each API key. Send a 429 response when a key goes over the limit.\n\n## Steps\n\n1. **Choose the store.**\n   - Use the in-memory store for one server.\n   - Use Redis for more than one server. Servers then share the counters.\n\n2. **Install the packages.**\n   - Run `npm install express-rate-limit`.\n   - For Redis, also run `npm install rate-limit-redis ioredis`.\n\n3. **Create the middleware** in `src/middleware/rateLimit.js`:\n\n   ```js\n   const rateLimit = require('express-rate-limit');\n\n   module.exports = rateLimit({\n     windowMs: 60 * 1000,\n     limit: 100,\n     standardHeaders: true,\n     legacyHeaders: false,\n     keyGenerator: (req) => req.header('x-api-key'),\n     handler: (req, res) => {\n       res.status(429).json({\n         error: 'Too Many Requests',\n         message: 'Rate limit of 100 requests each minute is reached.'\n       });\n     }\n   });\n   ```\n\n4. **Add the middleware to the app.**\n   - Put it after the authentication middleware. Only valid keys then use the counters.\n   - Example: `app.use('/api', authenticate, rateLimiter);`\n\n5. **Handle a missing key.** The authentication middleware must reject the request with a 401 before the limiter runs. Do not use the IP address as a fallback.\n\n6. **Test the limit.**\n   - Send 100 requests in one minute with one key. All must succeed.\n   - Send request 101. It must return 429 with a `Retry-After` header.\n   - Send a request with a different key. It must succeed.\n   - Wait 60 seconds. The first key must work again.\n\n7. **Monitor.** Log each 429 response with the key ID (not the full key). Use the logs to find abuse and to tune the limit.\n\n## Notes\n\n- The `express-rate-limit` version must be 7 or later. Older versions use `max` instead of `limit`.\n- If a proxy or load balancer is in front of the app, you do not need `trust proxy` for key-based limiting. Set it only if you add IP-based limits later.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2119,
+        "output_tokens": 1239,
+        "output_tokens_details": {
+          "thinking_tokens": 500
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1239,
+            "cache_read_input_tokens": 2119,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.015025900000000002
+    },
+    {
+      "caseId": "plan",
+      "arm": "skill",
+      "rep": 0,
+      "text": "This plan has eight steps.\n\n1. Install `express-rate-limit`.\n2. Create a new middleware file for the limiter.\n3. Set `windowMs` to `60000`.\n4. Set `limit` to `100`.\n5. Set `keyGenerator` to read the API key from the `X-API-Key` header.\n6. Set the handler to send status `429` with a `Retry-After` header.\n7. Mount the limiter after the code that checks the API key.\n8. Test that request 101 in one minute gets a `429` response.\n\nI assumed the header name is `X-API-Key`. Change it if your API uses another name. The auth step must reject requests with no key, so the limiter always has a key to count.\n\nThe default store keeps counts in memory. This works for one server only. With more than one server, use a shared store such as Redis.\n\nDo you run more than one server?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1124,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 1446,
+        "output_tokens_details": {
+          "thinking_tokens": 1174
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1124,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1446,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1124,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1124
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0193476
+    },
+    {
+      "caseId": "plan",
+      "arm": "skill",
+      "rep": 1,
+      "text": "Here is a short plan to limit each API key to 100 requests each minute.\n\n1. Install the `express-rate-limit` package.\n2. Create the file `src/middleware/rateLimit.js`.\n3. Set the window to 60 seconds.\n4. Set the limit to 100 requests.\n5. Set the key generator to return the `X-API-Key` header value.\n6. Set the handler to send a 429 response with a `Retry-After` header.\n7. Mount the limiter before the API routes.\n8. Write a test that sends 101 requests with one key.\n\nReject a request with no key before the limiter runs. Use a 401 response for it. The default store keeps counts in memory for one process. Use a Redis store if the API runs on more than one server.\n\nDo you run the API on more than one server?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 604,
+        "cache_read_input_tokens": 4395,
+        "output_tokens": 1744,
+        "output_tokens_details": {
+          "thinking_tokens": 1492
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 604,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1744,
+            "cache_read_input_tokens": 4395,
+            "cache_creation_input_tokens": 604,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 604
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0202995
+    },
+    {
+      "caseId": "negation",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "The rule has two parts, and each guards against a different risk.\n\n**1. Never on the primary during business hours**\n\nThe primary is the database serving live reads and writes. Migrations often take locks, rewrite tables, or consume lots of I/O and CPU. During business hours that can:\n\n- Block or slow user-facing queries (e.g. an `ALTER TABLE` holding a lock while traffic queues behind it).\n- Cause timeouts or outages at the moment the most people are affected.\n- Make rollback harder, since you're dealing with live traffic and in-flight writes at once.\n\nSo the migration has to wait for a low-traffic window (nights, weekends, or a scheduled maintenance period), when the blast radius is smaller and you can monitor it calmly.\n\n**2. On a replica only after a backup**\n\nA replica is a safer place to run a migration because it isn't serving primary writes. But it isn't risk-free:\n\n- A migration can corrupt or alter data, and a replica may be the only copy you'd otherwise fall back to.\n- Replicas can be promoted to primary during failover, so a bad change there can become a production problem.\n- Depending on the setup, changes on a replica can diverge from the primary or break replication.\n\nRequiring a backup first means you always have a known-good restore point if the migration fails or has unintended effects.\n\n**How they fit together**\n\n| Target | Time restriction | Precondition |\n|---|---|---|\n| Primary | Not during business hours | (Implied: off-hours only) |\n| Replica | None stated | A backup must exist first |\n\nOne thing worth noticing: the rule only forbids the primary during business hours. It doesn't say the primary is fine off-hours without a backup. Most teams would want a backup there too, so it's worth confirming whether that's intended or just left unstated.\n\nIt's also worth clarifying what counts as \"business hours\" (which timezone, and whether you're serving users across several) and what counts as a valid \"backup\" (how recent, and verified restorable or not).\n\nIf you tell me where this rule came from (a runbook, a script, a policy doc), I can help turn it into an explicit check or a documented procedure.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1116,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 688,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1116,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 688,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1116,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1116
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0115043
+    },
+    {
+      "caseId": "negation",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "The rule has two parts, and each guards against a different risk.\n\n**1. Never run on the primary during business hours**\n\nThe primary is the database serving live reads and writes. Migrations can:\n- Take locks (e.g., `ALTER TABLE` can block queries on that table), causing stalls or timeouts for users.\n- Consume heavy I/O and CPU, slowing everything else.\n- Fail partway and leave the app in a broken state while people are actively using it.\n\nRestricting it to off-hours limits the impact if something goes wrong and gives the team time to react or roll back before traffic returns. The word \"never\" makes this absolute, with no exceptions for \"small\" migrations, since small-looking changes are often the ones that surprise you with a lock.\n\n**2. A replica only after a backup**\n\nRunning on a replica is safer because it doesn't serve the primary's write traffic, so it's a good place to rehearse or validate a migration. But it isn't risk-free:\n- Depending on the setup, changes on a replica can break replication, or the replica may later be promoted to primary.\n- If the replica is the only copy used for something important (reporting, failover), damaging it hurts.\n\nRequiring a backup first means there's a known-good restore point if the migration corrupts data or breaks replication.\n\n**Putting it together**\n\n| Target | When allowed | Precondition |\n|---|---|---|\n| Primary | Outside business hours only | (Your normal change controls) |\n| Replica | Any time | A completed backup first |\n\nOne note: the rule as stated doesn't say whether the primary also needs a backup. It's wise to take one anyway, but that's my suggestion rather than something the rule requires. Also, \"business hours\" is ambiguous for teams across time zones, so it's worth defining it explicitly (e.g., in UTC) wherever the rule is documented.\n\nIf you share where this rule lives (a runbook, a migration script, a CI check), I can help check that it's actually enforced or help word it more precisely.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2074,
+        "output_tokens": 636,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 636,
+            "cache_read_input_tokens": 2074,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.008991399999999998
+    },
+    {
+      "caseId": "negation",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "# Rule explanation\n\nThe rule has two parts.\n\n## Part 1: Primary database\n\n**Never run the migration on the primary database during business hours.**\n\n- The primary database serves live users and writes.\n- A migration can lock tables, use much CPU or I/O, and slow queries.\n- Business hours are the time of highest load, so the risk of an outage is highest then.\n- The rule has no exception. \"Never\" means that no one can approve a run during business hours.\n\nThe rule does not forbid a run on the primary outside business hours. Other rules or processes can still apply to such a run.\n\n## Part 2: Replica\n\n**Run the migration on a replica only after a backup is complete.**\n\n- \"Only after\" means a backup is a required condition.\n- If there is no backup, do not run the migration.\n- A backup gives you a recovery point if the migration fails or damages data.\n- A replica can copy the damage from a failed migration, or become unusable. A backup lets you restore it.\n\nThe rule does not set a time limit for replicas. You can run the migration on a replica during business hours, but only after the backup.\n\n## Summary\n\n| Target | Time | Allowed? |\n|---|---|---|\n| Primary | Business hours | No |\n| Primary | Outside business hours | Not covered by this rule |\n| Replica | Backup done | Yes |\n| Replica | No backup | No |\n\n## Points to confirm\n\nThe rule is not clear on these points. Ask your team to define them:\n\n1. What are the exact business hours, and which time zone applies?\n2. Which backup is required: a new backup, or a recent one? How recent?\n3. Does the backup cover the replica, the primary, or both?\n4. What is the approved process for a run on the primary outside business hours?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1115,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 801,
+        "output_tokens_details": {
+          "thinking_tokens": 254
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1115,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 801,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1115,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1115
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.012634000000000001
+    },
+    {
+      "caseId": "negation",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "# Rule explanation\n\nThe rule has two parts.\n\n## Part 1: Primary database\n\nDo not run the migration on the primary database during business hours. Never make an exception.\n\n**Reason:** The primary database serves live users. A migration can lock tables, use many resources, and slow down queries. This can cause errors or downtime when many people use the system.\n\n## Part 2: Replica\n\nYou can run the migration on a replica only after you make a backup.\n\n**Reason:** A migration changes data or structure. If the migration fails, you must be able to restore the data. The backup gives you a safe recovery point.\n\n## What the rule does not say\n\n- The rule does not say if you can run the migration on the primary outside business hours. It only forbids business hours. Check your team policy before you proceed.\n- The rule does not say which database the backup must cover. The safest choice is a backup of the database you will change.\n- The rule does not define \"business hours\". Confirm the time zone and the hours with your team.\n- A replica can be read-only, or it can copy changes from the primary. Check that the migration will not change the primary through replication.\n\n## Short summary\n\n| Target | Time | Allowed? |\n|---|---|---|\n| Primary | Business hours | No |\n| Replica | Any time, after a backup | Yes |\n| Replica | Without a backup | No |\n\nIf you want, I can help you write a pre-migration checklist for this rule.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 604,
+        "cache_read_input_tokens": 2111,
+        "output_tokens": 674,
+        "output_tokens_details": {
+          "thinking_tokens": 235
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 604,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 674,
+            "cache_read_input_tokens": 2111,
+            "cache_creation_input_tokens": 604,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 604
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0093711
+    },
+    {
+      "caseId": "negation",
+      "arm": "skill",
+      "rep": 0,
+      "text": "The rule sets two separate limits on when the migration can run.\n\n- Primary database: The migration must never run during business hours. The rule does not say what is allowed at other times, so the migration can run then only if no other rule stops it.\n- Replica: The migration can run only after a backup. The backup is a required first step. It does not mean you must run the migration.\n- Both parts apply together. A run on the primary needs a time outside business hours. A run on a replica needs a finished backup.\n\nDoes the backup in the replica rule need to cover the replica, the primary, or both?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1115,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 1035,
+        "output_tokens_details": {
+          "thinking_tokens": 860
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1115,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1035,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1115,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1115
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0152016
+    },
+    {
+      "caseId": "negation",
+      "arm": "skill",
+      "rep": 1,
+      "text": "The rule limits when and where the migration can run.\n\n- Primary database: The migration must not run on it during business hours, with no exception.\n- Replica: The migration can run on it only after a backup is complete.\n\nThe word \"never\" means that no urgency can override the first limit. A migration can lock tables and slow queries. The likely reason is to protect users while they work.\n\nThe words \"only after\" make the backup a required first step. The backup alone does not give permission. It is a necessary condition, not a sufficient one.\n\nThe rule leaves two points open:\n\n- Primary outside business hours: The rule does not say if the migration can run then. It only forbids business hours.\n- Backup scope: The rule does not say if the backup must cover the replica, the primary, or both.\n\nWhich of these two points do you want to settle first?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 4387,
+        "output_tokens": 915,
+        "output_tokens_details": {
+          "thinking_tokens": 669
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 915,
+            "cache_read_input_tokens": 4387,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.012012700000000001
+    },
+    {
+      "caseId": "why-question",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "**Why it happens:** `git pull` is `git fetch` + integrate. The default integration is a merge. If your local branch has commits the remote doesn't have, *and* the remote has commits you don't have (the branches have diverged), Git can't simply fast-forward, so it creates a merge commit to join the two histories. If you have no local-only commits, it fast-forwards and no merge commit appears.\n\n**How to stop it:**\n\n1. **Rebase instead of merge** (replays your local commits on top of upstream, giving linear history):\n   ```bash\n   git pull --rebase\n   ```\n   Make it the default:\n   ```bash\n   git config --global pull.rebase true\n   ```\n\n2. **Only allow fast-forwards** (pull fails if the branches have diverged, so you decide what to do):\n   ```bash\n   git pull --ff-only\n   git config --global pull.ff only\n   ```\n\n3. **Optional:** auto-stash uncommitted changes when rebasing:\n   ```bash\n   git config --global rebase.autoStash true\n   ```\n\n**Which to choose:**\n- `pull.rebase true` is the common choice for a tidy linear history on feature branches.\n- `pull.ff only` is the safest: it never rewrites or merges anything silently, and you explicitly run `git rebase` or `git merge` when diverged.\n- Avoid rebasing commits you've already pushed and others have based work on, since it rewrites history.\n\nIf a merge commit already got created and you haven't pushed, you can undo it with `git reset --hard ORIG_HEAD` and redo the pull with `--rebase`.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1104,
+        "cache_read_input_tokens": 1563,
+        "output_tokens": 524,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1104,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 524,
+            "cache_read_input_tokens": 1563,
+            "cache_creation_input_tokens": 1104,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1104
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0098163
+    },
+    {
+      "caseId": "why-question",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "**Why it happens:** `git pull` is `git fetch` + `git merge` (by default). If your local branch has commits that the remote doesn't, *and* the remote has commits yours doesn't, the histories have diverged. Git can't fast-forward, so it creates a merge commit to join them. If you only have upstream commits to catch up on (no local-only commits), it fast-forwards and no merge commit is made.\n\n**How to stop it:**\n\n1. **Rebase instead of merge** (replays your local commits on top of upstream, giving linear history):\n   ```bash\n   git pull --rebase\n   ```\n   Make it the default:\n   ```bash\n   git config --global pull.rebase true\n   ```\n\n2. **Only allow fast-forwards** (pull fails if histories diverged, so you decide how to reconcile):\n   ```bash\n   git pull --ff-only\n   git config --global pull.ff only\n   ```\n\n3. **Avoid the merge commit but keep local work safe:** fetch first and inspect:\n   ```bash\n   git fetch\n   git log --oneline HEAD..@{u}   # what's incoming\n   git rebase @{u}                # or: git merge @{u}\n   ```\n\n**Which to pick:**\n- `pull.rebase true` is the common choice for a tidy, linear history on feature branches.\n- `pull.ff only` is the safest: nothing is rewritten or merged without your explicit choice.\n- Avoid rebasing commits you've already pushed and others have based work on, since it rewrites history.\n\nAlso, recent Git versions warn when `pull.rebase` isn't set, which is why you may have seen a hint about \"divergent branches.\"",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 604,
+        "cache_read_input_tokens": 2062,
+        "output_tokens": 541,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 604,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 541,
+            "cache_read_input_tokens": 2062,
+            "cache_creation_input_tokens": 604,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 604
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0080362
+    },
+    {
+      "caseId": "why-question",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "# Why `git pull` makes a merge commit\n\n`git pull` does two things: `git fetch`, then `git merge`.\n\nA merge commit appears when the branches have diverged. This means:\n\n- The remote branch has new commits that you do not have.\n- Your local branch has new commits that the remote does not have.\n\nGit cannot move your branch pointer forward in a straight line (a fast-forward). So Git creates a merge commit to join the two histories.\n\nIf only the remote has new commits, Git does a fast-forward. No merge commit is made.\n\n# How to stop it\n\nChoose one of these options.\n\n**Option 1: Rebase your local commits (linear history)**\n\n```bash\ngit pull --rebase\n```\n\nGit puts your local commits on top of the remote commits. No merge commit is made.\n\nTo make this the default:\n\n```bash\ngit config --global pull.rebase true\n```\n\n**Option 2: Allow fast-forward only**\n\n```bash\ngit pull --ff-only\n```\n\nIf the branches have diverged, the command fails and changes nothing. You then decide to merge or rebase yourself.\n\nTo make this the default:\n\n```bash\ngit config --global pull.ff only\n```\n\n# Recommendation\n\nUse `pull.rebase true` if your team prefers a linear history. Use `pull.ff only` if you want to control each merge yourself.\n\n# Warning\n\nRebase changes the commit IDs of your local commits. Do not rebase commits that you already pushed and that other people use.\n\nTo handle a conflict during a rebase, fix the files and run `git rebase --continue`. To cancel, run `git rebase --abort`.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1104,
+        "cache_read_input_tokens": 1600,
+        "output_tokens": 733,
+        "output_tokens_details": {
+          "thinking_tokens": 226
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1104,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 733,
+            "cache_read_input_tokens": 1600,
+            "cache_creation_input_tokens": 1104,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1104
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.01191
+    },
+    {
+      "caseId": "why-question",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "# Why `git pull` creates a merge commit\n\n`git pull` runs `git fetch` and then `git merge`.\n\nA merge commit appears when the branches have diverged. This means:\n- The remote branch has new commits that you do not have.\n- Your local branch has commits that the remote does not have.\n\nGit cannot move your branch pointer forward. It makes a merge commit to join the two lines of history.\n\nIf only the remote has new commits, Git does a fast-forward. No merge commit is made.\n\n# How to stop it\n\nChoose one of these options.\n\n**Option 1: Rebase your local commits (linear history)**\n\n```bash\ngit pull --rebase\n```\n\nGit puts your local commits on top of the remote commits. No merge commit is made.\n\nTo make this the default:\n\n```bash\ngit config --global pull.rebase true\n```\n\n**Option 2: Refuse to merge (fast-forward only)**\n\n```bash\ngit pull --ff-only\n```\n\nIf the branches have diverged, the command fails. You then decide how to join them, with `git rebase` or `git merge`.\n\nTo make this the default:\n\n```bash\ngit config --global pull.ff only\n```\n\n# Which option to use\n\nUse `pull.rebase true` if you want a linear history and your team accepts rebase. Use `pull.ff only` if you want to control each merge yourself.\n\nDo not rebase commits that you already pushed and that other people use. Rebase changes commit hashes.\n\nTo fix a pull that already made a merge commit, and that you did not push yet:\n\n```bash\ngit reset --hard ORIG_HEAD\ngit pull --rebase\n```\n\n`git reset --hard` removes uncommitted changes. Commit or stash your work first.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 2099,
+        "output_tokens": 808,
+        "output_tokens_details": {
+          "thinking_tokens": 275
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 808,
+            "cache_read_input_tokens": 2099,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.010713900000000002
+    },
+    {
+      "caseId": "why-question",
+      "arm": "skill",
+      "rep": 0,
+      "text": "A merge commit appears when your local branch and the remote branch both have new commits.\n\n`git pull` runs `git fetch` and then `git merge`. If only the remote branch has new commits, Git moves your branch forward. This is a fast-forward, and it makes no merge commit. If both branches have new commits, the histories have diverged. Git cannot fast-forward, so it makes a merge commit to join them.\n\nUse one of these options to stop it:\n\n- `git pull --rebase`: puts your local commits on top of the remote commits. The history stays linear.\n- `git pull --ff-only`: stops with an error when a fast-forward is not possible. You then choose how to join the branches.\n- `git config --global pull.rebase true`: makes rebase the default for each pull.\n- `git config --global pull.ff only`: makes fast-forward only the default for each pull.\n\nDo not rebase commits that you already pushed and that other people use. A rebase changes those commits.\n\nDo you want a linear history, or do you want to review each divergence by hand?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1103,
+        "cache_read_input_tokens": 3876,
+        "output_tokens": 1119,
+        "output_tokens_details": {
+          "thinking_tokens": 789
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1103,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1119,
+            "cache_read_input_tokens": 3876,
+            "cache_creation_input_tokens": 1103,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1103
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0159936
+    },
+    {
+      "caseId": "why-question",
+      "arm": "skill",
+      "rep": 1,
+      "text": "`git pull` makes a merge commit when your local branch and the remote branch both have new commits. Git cannot move your branch forward in a straight line. So it joins the two lines of work with a merge commit.\n\n`git pull` runs `git fetch` and then `git merge`. The merge step makes the commit.\n\nYou have two ways to stop it:\n\n- `git pull --rebase`: Git replays your local commits on top of the remote commits.\n- `git pull --ff-only`: Git stops with an error when it cannot move forward in a straight line.\n\nTo make one of these the default, run one of these commands:\n\n```bash\ngit config --global pull.rebase true\ngit config --global pull.ff only\n```\n\nThe rebase option keeps a linear history. The `ff-only` option lets you decide how to join the work. After the error, you can run `git rebase` or `git merge` yourself.\n\nWhich result do you want, a linear history or a manual choice each time?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 605,
+        "cache_read_input_tokens": 4375,
+        "output_tokens": 679,
+        "output_tokens_details": {
+          "thinking_tokens": 386
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 605,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 679,
+            "cache_read_input_tokens": 4375,
+            "cache_creation_input_tokens": 605,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 605
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0096515
+    }
+  ]
+}

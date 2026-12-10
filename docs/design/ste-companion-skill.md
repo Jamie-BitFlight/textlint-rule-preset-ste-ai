@@ -339,7 +339,7 @@ Acceptance: the drift test fails when one pack entry changes. The coverage test 
 
 Dependency: steps 5 and 6.
 
-The trigger test from the guide uses about 20 queries with near-miss negatives. The output test counts how often a first reply passes the hook, with the skill and without it.
+The trigger test from the guide uses about 20 queries with near-miss negatives. The output test counts how often a first reply passes the hook, with the skill and without it. `evals/ste-companion/` holds the output test. It compares the skill with a one-line ASD-STE100 instruction, not only with no instruction.
 
 ### Step 8: commit and pull request text
 

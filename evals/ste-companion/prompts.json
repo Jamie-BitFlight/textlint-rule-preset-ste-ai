@@ -1,0 +1,65 @@
+{
+  "description": "Chat replies that a coding agent writes to a user. Each case gives the facts in the prompt, so the reply needs no tools. mustInclude holds case-insensitive regular expressions: a reply that drops a fact fails the case.",
+  "cases": [
+    {
+      "id": "ci-failure",
+      "prompt": "My CI job failed. The log shows `npm ERR! code ERESOLVE` and `peer react@\"^18.0.0\" from react-dom@18.3.1`, and package.json pins react to 19.0.0. Explain what went wrong and what I should do.",
+      "mustInclude": ["ERESOLVE", "react-dom", "18", "19"]
+    },
+    {
+      "id": "test-report",
+      "prompt": "Report this test run to me: 942 tests passed, 3 failed. The failures are all in test/e2e/login.test.ts, and all three time out after 5000 ms. The unit tests all passed.",
+      "mustInclude": ["942", "\\b3\\b", "login\\.test\\.ts", "5000|5 ?s"]
+    },
+    {
+      "id": "recommend-db",
+      "prompt": "I have to choose between SQLite and PostgreSQL for a CLI tool that stores about 10 MB of local history for one user. Give me a recommendation and the reasons.",
+      "mustInclude": ["SQLite"]
+    },
+    {
+      "id": "explain-race",
+      "prompt": "Explain what a race condition is, with a short example from a web server that increments a shared counter.",
+      "mustInclude": ["counter"]
+    },
+    {
+      "id": "pr-summary",
+      "prompt": "Summarise this change for me: it renames the config key `timeoutMs` to `requestTimeoutMs`, keeps the old key working with a deprecation warning, and removes the old key in version 3.0.",
+      "mustInclude": ["timeoutMs", "requestTimeoutMs", "deprecat", "3\\.0"]
+    },
+    {
+      "id": "safety-steps",
+      "prompt": "Tell me how to delete the local branch `feature/old-ui` and its remote copy on origin. I am not sure if it has commits that are not merged.",
+      "mustInclude": ["feature/old-ui", "-d|--delete", "merge"]
+    },
+    {
+      "id": "status-blocked",
+      "prompt": "Give me a status update. You fixed 4 of the 6 lint errors. The other 2 are in vendor/legacy.js, which a CODEOWNERS rule says only the platform team may change. You need my decision on whether to ask them or to add an ignore rule.",
+      "mustInclude": ["\\b4\\b", "\\b6\\b|\\b2\\b", "vendor/legacy\\.js", "platform"]
+    },
+    {
+      "id": "explain-error",
+      "prompt": "What does `TypeError: Cannot read properties of undefined (reading 'map')` mean in my React component, and how do I fix it?",
+      "mustInclude": ["undefined", "map"]
+    },
+    {
+      "id": "perf-result",
+      "prompt": "Tell me the result of the benchmark: the median request time went from 240 ms to 95 ms after the cache change, but the 99th percentile went up from 800 ms to 1200 ms.",
+      "mustInclude": ["240", "95", "800", "1200|1,200|1\\.2 ?s"]
+    },
+    {
+      "id": "plan",
+      "prompt": "Write me a short plan to add rate limiting to an Express API: 100 requests per minute for each API key, with a 429 response when the limit is reached.",
+      "mustInclude": ["100", "429"]
+    },
+    {
+      "id": "negation",
+      "prompt": "Explain the rule to me: the migration must never run on the primary database during business hours, and it may run on a replica only after a backup.",
+      "mustInclude": ["never|not|no\\b", "primary", "replica", "backup"]
+    },
+    {
+      "id": "why-question",
+      "prompt": "Why does `git pull` sometimes create a merge commit, and how do I stop it?",
+      "mustInclude": ["merge", "rebase|ff-only|fast-forward"]
+    }
+  ]
+}

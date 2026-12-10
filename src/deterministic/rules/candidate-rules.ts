@@ -492,7 +492,13 @@ export const ambiguousPronounCandidateRule: DeterministicRule<
       const previous = doc.sentences[s - 1];
       const words = sentence.words;
 
+      // The antecedents are counted on first use. A sentence with no pronoun to test and no finding
+      // to report never needs them. A finding for a bare demonstrative still carries them.
       let antecedents: string[] | undefined;
+      const antecedentsNow = (): string[] => {
+        antecedents ??= countAntecedents(sentence, previous, posIndexFor);
+        return antecedents;
+      };
 
       for (let i = 0; i < words.length; i += 1) {
         const word = words[i];
@@ -507,19 +513,16 @@ export const ambiguousPronounCandidateRule: DeterministicRule<
           next.protectedKind === undefined &&
           BARE_DEMONSTRATIVE_FOLLOWERS.has(next.lower);
 
-        const needsAntecedents =
-          word.lower === 'it' || word.lower === 'they' || word.lower === 'them';
-        if (needsAntecedents && antecedents === undefined) {
-          antecedents = countAntecedents(sentence, previous, posIndexFor);
-        }
         const isMultiAntecedent =
-          needsAntecedents && (antecedents?.length ?? 0) >= options.minAntecedents;
+          (word.lower === 'it' || word.lower === 'they' || word.lower === 'them') &&
+          antecedentsNow().length >= options.minAntecedents;
 
         if (!isBareDemonstrative && !isMultiAntecedent) continue;
+        const found = antecedentsNow();
 
         const reason = isBareDemonstrative
           ? 'Demonstrative used as a bare subject.'
-          : `Pronoun with ${antecedents?.length ?? 0} possible antecedents.`;
+          : `Pronoun with ${found.length} possible antecedents.`;
 
         if (options.adjudicate) {
           candidates.push(
@@ -530,7 +533,7 @@ export const ambiguousPronounCandidateRule: DeterministicRule<
               {
                 pronoun: word.text,
                 offsetInPassage: word.range.start - sentence.range.start,
-                possibleAntecedents: antecedents ?? [],
+                possibleAntecedents: found,
                 previousSentence: previous?.masked ?? null,
               },
               reason,
@@ -543,7 +546,7 @@ export const ambiguousPronounCandidateRule: DeterministicRule<
               message: `${pronounSpec.reviewMessage} (${reason})`,
               range: word.range,
               evidence: excerpt(sentence.raw),
-              meta: { pronoun: word.lower, antecedents: antecedents?.length ?? 0 },
+              meta: { pronoun: word.lower, antecedents: found.length },
             }),
           );
         }

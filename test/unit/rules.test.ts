@@ -1279,6 +1279,26 @@ describe('candidate rules never assert violations', () => {
     expect(quotes).toContain('This');
   });
 
+  it.each([true, false])(
+    'ambiguous-pronoun-candidate counts the antecedents of a bare demonstrative (adjudicate %s)',
+    (adjudicate) => {
+      // The count goes to the evaluator and into the diagnostic, even though a bare demonstrative
+      // is reported without it. Counting only for `it`, `they` and `them` reported 0 here.
+      const text = 'The pump drives the valve and the filter. This prevents cavitation.\n';
+      const result = run(text, { rules: { 'ambiguous-pronoun-candidate': { adjudicate } } });
+      const counts = adjudicate
+        ? result.candidates
+            .filter((c) => c.ruleId === 'ambiguous-pronoun-candidate')
+            .map((c) => {
+              const found = c.payload['possibleAntecedents'];
+              return Array.isArray(found) ? found.length : undefined;
+            })
+        : result.forRule('ambiguous-pronoun-candidate').map((d) => d.meta?.['antecedents']);
+      expect(counts).toHaveLength(1);
+      expect(counts[0]).toBeGreaterThan(0);
+    },
+  );
+
   it('ambiguous-pronoun-candidate flags a pronoun with several antecedents', () => {
     const result = run('Connect the sensor to the controller. It must be earthed.\n', {
       rules: { 'ambiguous-pronoun-candidate': { adjudicate: false } },

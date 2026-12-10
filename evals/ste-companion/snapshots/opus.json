@@ -2342,6 +2342,621 @@
         "fallback_credit": null
       },
       "costUsd": 0.031183199999999998
+    },
+    {
+      "caseId": "plan",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "# Plan: Rate Limiting for the Express API\n\n**Goal:** Limit each API key to 100 requests per minute. When a client goes above the limit, send a 429 response.\n\n## 1. Install the packages\n\n- Install `express-rate-limit`.\n- If the API runs on more than one server, also install `rate-limit-redis` and a Redis client. A memory store counts requests on one server only.\n\n## 2. Make sure that each request has an API key\n\n- Put an authentication middleware before the rate limiter.\n- If a request does not have an API key, send a 401 response.\n- If the key is not valid, send a 401 response.\n\nThis step prevents clients without a key from sharing one counter.\n\n## 3. Configure the rate limiter\n\n```js\nconst rateLimit = require('express-rate-limit');\n\nconst apiKeyLimiter = rateLimit({\n  windowMs: 60 * 1000,          // 1 minute\n  limit: 100,                   // 100 requests in each window\n  keyGenerator: (req) => req.get('x-api-key'),\n  standardHeaders: 'draft-7',   // Sends RateLimit headers\n  legacyHeaders: false,\n  handler: (req, res, next, options) => {\n    res.status(429).json({\n      error: 'Too Many Requests',\n      message: 'Limit is 100 requests per minute for each API key.',\n    });\n  },\n  // store: new RedisStore({ ... }),  // Use for more than one server\n});\n```\n\n- The limiter sends a `Retry-After` header with the 429 response. The client uses this header to know when to try again.\n\n## 4. Attach the middleware\n\n- Attach the limiter after the authentication middleware:\n\n  ```js\n  app.use('/api', authenticateApiKey, apiKeyLimiter);\n  ```\n\n- If the API is behind a proxy or load balancer, set `app.set('trust proxy', 1)`.\n\n## 5. Test the limit\n\n- Send 100 requests with one key. Make sure that each response is 200.\n- Send request 101. Make sure that the response is 429 and has a `Retry-After` header.\n- Send a request with a different key. Make sure that the response is 200.\n- Wait 60 seconds. Make sure that the first key works again.\n\n## 6. Monitor the limit\n\n- Write a log entry for each 429 response. Include the API key ID, but do not include the full key.\n- Examine the logs after release. Change the limit if valid clients get 429 responses too frequently.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 2193,
+        "output_tokens": 1055,
+        "output_tokens_details": {
+          "thinking_tokens": 255
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1055,
+            "cache_read_input_tokens": 2193,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.026354600000000002
+    },
+    {
+      "caseId": "plan",
+      "arm": "skill",
+      "rep": 0,
+      "text": "Here is a short plan to limit each API key to 100 requests per minute.\n\n**Steps**\n\n1. Install the `express-rate-limit` package.\n2. Create the limiter in `src/middleware/rateLimit.js`.\n3. Set `windowMs` to `60_000` and `limit` to `100`.\n4. Set `keyGenerator` to read the API key from the `x-api-key` header.\n5. Set `handler` to send status 429 with a JSON error body.\n6. Set `standardHeaders` to `'draft-7'`.\n7. Mount the limiter after the API key check and before the routes.\n8. Write a test that sends 101 requests with one key.\n9. Make sure that the last request gets a 429 response.\n10. Make sure that a different key still gets a 200 response.\n\n**Example**\n\n```js\nconst rateLimit = require('express-rate-limit');\n\nmodule.exports = rateLimit({\n  windowMs: 60_000,\n  limit: 100,\n  standardHeaders: 'draft-7',\n  legacyHeaders: false,\n  keyGenerator: (req) => req.get('x-api-key'),\n  handler: (req, res) =>\n    res.status(429).json({ error: 'Rate limit reached. Try again later.' }),\n});\n```\n\n**Notes**\n\n- The `standardHeaders` option sends the `RateLimit` and `Retry-After` headers. Clients use them to know when to try again.\n- The API key check runs first. It rejects a request with no key or a bad key before the limiter counts it.\n- The default store keeps counts in the memory of one process. Each server instance counts on its own, so a client can go above the limit.\n- The `rate-limit-redis` package gives one shared count for all instances.\n\nDo you run more than one instance of the API?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1117,
+        "cache_read_input_tokens": 3952,
+        "output_tokens": 1367,
+        "output_tokens_details": {
+          "thinking_tokens": 793
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1117,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1367,
+            "cache_read_input_tokens": 3952,
+            "cache_creation_input_tokens": 1117,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1117
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0370744
+    },
+    {
+      "caseId": "plan",
+      "arm": "skill",
+      "rep": 1,
+      "text": "Here is a short plan to limit each API key to 100 requests per minute.\n\n1. Install the `express-rate-limit` package.\n2. Write a `keyGenerator` function that returns the value of the `x-api-key` header.\n3. Set `windowMs` to `60000`.\n4. Set `limit` to `100`.\n5. Set `statusCode` to `429`.\n6. Set `message` to a short JSON error body.\n7. Set `standardHeaders` to `'draft-7'`.\n8. Add the limiter after the middleware that checks the API key.\n9. Write a test that sends 101 requests with one key.\n10. Make sure that the last response has the status `429`.\n\nThe limiter must run after the key check. This order makes sure that each request has a valid key before the limiter counts it.\n\nThe default store keeps the counts in the memory of one process. If you run more than one server instance, use a shared store such as `rate-limit-redis`.\n\n```js\nconst rateLimit = require('express-rate-limit');\n\nconst apiKeyLimiter = rateLimit({\n  windowMs: 60 * 1000,\n  limit: 100,\n  statusCode: 429,\n  standardHeaders: 'draft-7',\n  legacyHeaders: false,\n  keyGenerator: (req) => req.get('x-api-key'),\n  message: { error: 'Too many requests. Try again later.' },\n});\n\napp.use('/api', requireApiKey, apiKeyLimiter);\n```\n\nDo you want me to add this to your project?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 4469,
+        "output_tokens": 1226,
+        "output_tokens_details": {
+          "thinking_tokens": 739
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1226,
+            "cache_read_input_tokens": 4469,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0302298
+    },
+    {
+      "caseId": "negation",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "This rule has two independent constraints, one per type of database.\n\n## 1. Primary database: time restriction\n\n**\"Must never run on the primary during business hours.\"**\n\n- The primary takes live writes and serves real users. Migrations can lock tables, consume I/O and CPU, or slow queries, so running one at peak time risks outages or degraded service.\n- This is a **prohibition with a time window**. Outside business hours (nights, weekends, a maintenance window), the rule doesn't forbid it.\n- The rule doesn't say a backup is required on the primary. That may be an oversight (see below).\n\n## 2. Replica: precondition\n\n**\"May run on a replica only after a backup.\"**\n\n- \"May… only after\" makes the backup a **gate**. No backup, no migration on the replica.\n- There's **no time restriction** for replicas. With a backup in place, it can run during business hours.\n- The reasoning is that replicas often serve read traffic, failover, or reporting. A bad migration can corrupt the replica or break replication, so you need a restore point.\n\n## Summary\n\n| Target  | Business hours            | Outside business hours    |\n|---------|---------------------------|---------------------------|\n| Primary | ❌ Never                  | ✅ Allowed (per this rule) |\n| Replica | ✅ Only after a backup    | ✅ Only after a backup    |\n\n## Ambiguities to clarify with whoever owns the rule\n\n1. **Backup on the primary.** It seems odd that the riskier target needs no backup. Many teams would want a backup before any primary migration, too.\n2. **Which backup counts?** Does it need to be a backup of the replica itself, or of the primary? How recent does it have to be (e.g., taken right before the migration versus last night's scheduled one)? Does it need to be verified as restorable?\n3. **What are \"business hours\"?** Which time zone, and do holidays or weekends count? This matters if users span regions.\n4. **Replication side effects.** On many systems you can't run schema changes on a read-only replica independently. Migrations usually run on the primary and replicate downstream. If so, a \"replica-only\" migration may mean a promoted or detached replica, which is worth confirming.\n\nA compact way to state it: *Primary means outside business hours only. Replica means any time, but backup first.*",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1109,
+        "cache_read_input_tokens": 1639,
+        "output_tokens": 758,
+        "output_tokens_details": {
+          "thinking_tokens": 16
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1109,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 758,
+            "cache_read_input_tokens": 1639,
+            "cache_creation_input_tokens": 1109,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1109
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0243678
+    },
+    {
+      "caseId": "negation",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "The rule has two independent conditions, one for each kind of database.\n\n## 1. Primary database: never during business hours\n\n- **Outside business hours:** this rule doesn't forbid it. Other approvals may still apply.\n- **During business hours:** it is always forbidden. \"Never\" means there are no exceptions, not even for small or \"safe\" migrations.\n\n**Why:** the primary handles live reads and writes. A migration can lock tables, slow queries, or fail halfway. Any of these would hit real users while they're working.\n\n## 2. Replica: only after a backup\n\n- **A backup exists first:** the migration is allowed on a replica.\n- **No backup yet:** it is not allowed.\n\nThe rule doesn't mention time of day for replicas. On its own wording, a replica migration during business hours is fine as long as the backup comes first.\n\n**Why:** replicas carry less live traffic, so timing matters less. But a bad migration can still corrupt data or break replication. The backup gives you a guaranteed way to restore.\n\n## Quick reference\n\n| Target | Business hours | Off hours |\n|---|---|---|\n| Primary | ❌ Never | ✅ Not blocked by this rule |\n| Replica, backup taken | ✅ Allowed | ✅ Allowed |\n| Replica, no backup | ❌ Not allowed | ❌ Not allowed |\n\n## Ambiguities to clarify with your team\n\n1. **Does the primary also need a backup?** The rule only requires one for replicas. Most teams would expect one for the primary too, so this may be an oversight.\n2. **What counts as \"business hours\"?** Which time zone, and do weekends or holidays count?\n3. **What counts as a valid backup?** Does it have to be recent, verified, or tested for restore? Is it a backup of the replica itself or of the source data?\n4. **What about replication?** Schema changes on a replica can conflict with changes streaming from the primary. Check whether this rule assumes the replica is detached or promoted first.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 2148,
+        "output_tokens": 662,
+        "output_tokens_details": {
+          "thinking_tokens": 16
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 662,
+            "cache_read_input_tokens": 2148,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0184856
+    },
+    {
+      "caseId": "negation",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "# The Migration Rule\n\nThe rule has two parts. Each part applies to a different database.\n\n## Part 1: The primary database\n\n- Do not run the migration on the primary database during business hours.\n- The rule does not prohibit a migration on the primary database outside business hours.\n- The rule does not require a backup before a migration on the primary database.\n\n## Part 2: A replica\n\n- You can run the migration on a replica.\n- Before you run it, you must make a backup.\n- The rule does not limit the time. Thus, you can run it on a replica during business hours, but only after the backup.\n\n## Decision table\n\n| Target | Time | Backup done? | Permitted? |\n|---|---|---|---|\n| Primary | Business hours | Yes or No | **No** |\n| Primary | Outside business hours | Yes or No | Yes (the rule does not prohibit it) |\n| Replica | Any time | No | **No** |\n| Replica | Any time | Yes | Yes |\n\n## Unclear items\n\nThe rule does not give these data. Get answers from the rule owner before you use the rule.\n\n1. **Business hours.** The rule does not give the start time, the end time, or the time zone. It also does not say if weekends and holidays are included.\n2. **The backup.** The rule does not say which database to back up: the replica or the primary.\n3. **Backup age.** The rule does not say how recent the backup must be. A backup from last week is possibly not sufficient.\n4. **Backup check.** The rule does not say that you must verify the backup. An unverified backup can be unusable.\n5. **Primary backup.** The rule does not require a backup for the primary database. This is possibly a gap, because the primary database usually has the most important data.\n\n## Caution\n\nA schema change on a replica only can stop replication from the primary. Make sure that the team knows the result of a migration on a replica before you start.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1110,
+        "cache_read_input_tokens": 1676,
+        "output_tokens": 960,
+        "output_tokens_details": {
+          "thinking_tokens": 372
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1110,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 960,
+            "cache_read_input_tokens": 1676,
+            "cache_creation_input_tokens": 1110,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1110
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.028423200000000003
+    },
+    {
+      "caseId": "negation",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "# The migration rule\n\nThe rule has two parts. Each part applies to a different type of database.\n\n## Part 1: The primary database\n\n- Do not run the migration on the primary database during business hours.\n- The rule does not prohibit a migration on the primary database outside business hours.\n- The rule does not require a backup before a migration on the primary database.\n\n## Part 2: A replica\n\n- You can run the migration on a replica only after you make a backup.\n- The rule does not limit the time of day for a replica. A replica migration can occur during business hours if a backup exists.\n\n## Decision table\n\n| Database | Time | Backup done? | Result |\n|---|---|---|---|\n| Primary | Business hours | Yes or no | **Not permitted** |\n| Primary | Outside business hours | Yes or no | Not prohibited by this rule |\n| Replica | Any time | No | **Not permitted** |\n| Replica | Any time | Yes | Permitted |\n\n## Points to clarify\n\nThe rule does not define some terms. Before you use the rule, get answers to these questions:\n\n1. **Business hours:** What are the hours, the days, and the time zone?\n2. **Backup:** Is the backup of the replica, the primary, or both? How recent must it be? Must someone verify that the backup can be restored?\n3. **Primary backup:** Does the team also want a backup before a migration on the primary database? The rule does not say so, but it is a usual precaution. A primary migration is usually a higher risk than a replica migration.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 2185,
+        "output_tokens": 939,
+        "output_tokens_details": {
+          "thinking_tokens": 464
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 939,
+            "cache_read_input_tokens": 2185,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.024033
+    },
+    {
+      "caseId": "negation",
+      "arm": "skill",
+      "rep": 0,
+      "text": "The rule has two parts. Each part applies to a different database.\n\n**Part 1: the primary database**\n\n- The migration must not run on the primary database during business hours.\n- The rule does not stop the migration on the primary database outside business hours.\n\n**Part 2: a replica**\n\n- The migration can run on a replica at any time of day.\n- A backup must come first. If no backup exists, the migration must not run on the replica.\n\n**A summary table**\n\n| Target | During business hours | Outside business hours |\n|---|---|---|\n| Primary database | Not permitted | Permitted |\n| Replica, no backup | Not permitted | Not permitted |\n| Replica, after a backup | Permitted | Permitted |\n\n**Gaps in the rule**\n\nThe rule does not answer these questions. Your team must agree on the answers before the migration runs.\n\n- The rule does not define \"business hours\". It gives no days, no hours and no time zone.\n- The rule does not say which database the backup is for. The backup can be of the replica, of the primary database, or of both.\n- The rule does not ask for a backup before a migration on the primary database. Many teams make a backup in all cases, because the primary database holds the live data.\n- The rule does not say how recent the backup must be. An old backup can satisfy the words of the rule but not its purpose.\n\n**The purpose of the rule**\n\nThe primary database serves live traffic. A migration can lock tables or slow queries, so the rule keeps this risk out of business hours. A replica is a lower risk, but a migration can still damage data. The backup gives you a way to restore the replica if the migration fails.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1110,
+        "cache_read_input_tokens": 3952,
+        "output_tokens": 751,
+        "output_tokens_details": {
+          "thinking_tokens": 246
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1110,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 751,
+            "cache_read_input_tokens": 3952,
+            "cache_creation_input_tokens": 1110,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1110
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.024698400000000002
+    },
+    {
+      "caseId": "negation",
+      "arm": "skill",
+      "rep": 1,
+      "text": "The rule has two parts: one part is for the primary database, and the other part is for a replica.\n\n## Part 1: The primary database\n\n- The migration must not run on the primary database during business hours.\n- This part has no exceptions. A backup does not make a run during business hours safe.\n- The rule does not forbid a run outside business hours. But it also does not say that such a run is safe.\n\n## Part 2: A replica\n\n- The migration can run on a replica.\n- A backup must come first. If no backup exists, the migration must not run on the replica.\n- This part gives no time limit. So the migration can run on a replica during business hours, if the backup is complete.\n\n## Summary\n\n| Target | During business hours | Outside business hours |\n|---|---|---|\n| Primary | Not permitted | Not forbidden by the rule |\n| Replica, no backup | Not permitted | Not permitted |\n| Replica, after backup | Permitted | Permitted |\n\n## Open points\n\nThe rule does not answer these questions. Your team must define them:\n\n- Business hours: The rule does not give the hours, the days or the time zone.\n- Backup target: The rule does not say if the backup is of the replica or of the primary.\n- Backup age: The rule does not say how recent the backup must be.\n- Backup check: The rule does not say if a person must test the backup before the run.\n\nDo you want me to write these points into a checklist for your migration procedure?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 4461,
+        "output_tokens": 675,
+        "output_tokens_details": {
+          "thinking_tokens": 234
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 675,
+            "cache_read_input_tokens": 4461,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0192082
+    },
+    {
+      "caseId": "why-question",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "## Why it happens\n\n`git pull` is `git fetch` followed by an integration step, which is `git merge` by default. What that merge does depends on how your branch and the remote branch relate:\n\n- **Only the remote has new commits:** your branch can simply be moved forward (a *fast-forward*). No merge commit.\n- **Both sides have new commits** (you committed locally while someone else pushed): the histories have **diverged**. Git can't fast-forward, so it creates a merge commit joining the two lines.\n\nThat's why it happens only \"sometimes\": it depends on whether you made local commits that aren't on the remote yet.\n\n(Recent Git versions, 2.33+, print a \"You have divergent branches and need to specify how to reconcile them\" warning or error if you haven't configured a preference.)\n\n## How to stop it\n\n**Option 1: Rebase instead of merge (most common choice)**\n\n```bash\ngit config --global pull.rebase true\n```\n\nYour local commits are replayed on top of the fetched remote commits, which gives a linear history. For a one-off, use `git pull --rebase`.\n\nUseful companion setting, which stashes uncommitted changes around the rebase automatically:\n\n```bash\ngit config --global rebase.autoStash true\n```\n\n**Option 2: Fast-forward only (strictest)**\n\n```bash\ngit config --global pull.ff only\n```\n\n`git pull` succeeds only when a fast-forward is possible. If the branches have diverged, it refuses and lets you choose what to do, such as `git rebase origin/main`. Use this if you never want pull to rewrite or merge anything behind your back.\n\n**Per-repo or per-branch:** drop `--global` to apply a setting to just one repo, or use `git config branch.<name>.rebase true` for a single branch.\n\n## Caveats with rebasing\n\n- Rebasing rewrites your **local, unpushed** commits. That's fine. Don't rebase commits you've already pushed and others have built on.\n- Conflicts are resolved commit by commit (`git rebase --continue` / `--abort`) instead of all at once in a merge.\n- If you *want* a merge commit on a particular pull, `git pull --no-rebase` overrides the config.\n\n**Recommendation:** set `pull.rebase true` plus `rebase.autoStash true` for everyday work. Use `pull.ff only` instead if you'd rather be told explicitly whenever histories have diverged.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1099,
+        "cache_read_input_tokens": 1639,
+        "output_tokens": 797,
+        "output_tokens_details": {
+          "thinking_tokens": 14
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1099,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 797,
+            "cache_read_input_tokens": 1639,
+            "cache_creation_input_tokens": 1099,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1099
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0250678
+    },
+    {
+      "caseId": "why-question",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "`git pull` is `git fetch` followed by `git merge` (by default). Whether you get a merge commit depends on how your local branch and the remote branch relate:\n\n- **Only the remote has new commits:** Git fast-forwards your branch pointer. No merge commit.\n- **Both you and the remote have new commits (diverged):** A fast-forward is impossible, so Git creates a merge commit joining the two histories.\n\nSo the merge commits show up when you committed locally while someone else pushed to the same branch.\n\n## How to stop it\n\n**Option 1: Rebase instead of merge (most common)**\n\n```bash\ngit config --global pull.rebase true\n```\n\nNow `git pull` replays your local commits on top of the remote ones, giving you linear history. For a single pull: `git pull --rebase`.\n\nUseful companion setting, which stashes uncommitted changes around the rebase:\n\n```bash\ngit config --global rebase.autoStash true\n```\n\n**Option 2: Only allow fast-forwards**\n\n```bash\ngit config --global pull.ff only\n```\n\nIf the branches have diverged, `git pull` refuses and makes you decide explicitly, for example with `git pull --rebase` or `git merge`. This is the safest option if you want no surprises.\n\n**Note:** In Git 2.27 and later, if you set neither option, Git warns about divergent branches. In newer versions it may refuse to pull until you choose one. Setting either option makes the warning go away.\n\n## Caveats with rebasing\n\n- Rebasing rewrites *your local, unpushed* commits, which is fine. Don't rebase commits you've already pushed and others have built on.\n- If you hit conflicts, fix them, then run `git add <files>` and `git rebase --continue`. To bail out, run `git rebase --abort`.\n- If your local branch contains merges you want to keep, use `pull.rebase merges` instead of `true`.\n\n**My recommendation:** use `pull.rebase true` with `rebase.autoStash true` for everyday work. Use `pull.ff only` instead if you'd rather always handle divergence by hand.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 2136,
+        "output_tokens": 690,
+        "output_tokens_details": {
+          "thinking_tokens": 14
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 690,
+            "cache_read_input_tokens": 2136,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0190432
+    },
+    {
+      "caseId": "why-question",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "## Why `git pull` makes a merge commit\n\nThe `git pull` command does two operations:\n\n1. It runs `git fetch` to get new commits from the remote.\n2. It runs `git merge` to join those commits with your branch.\n\nA merge commit occurs when your branch and the remote branch both have new commits. In this condition, the histories are divergent. Git cannot move your branch pointer forward. Thus, Git makes a new commit that joins the two histories.\n\nIf only the remote has new commits, Git does a \"fast-forward.\" Git moves your branch pointer forward. Git does not make a merge commit.\n\n## How to stop merge commits\n\n### Option 1: Rebase when you pull\n\nThis option puts your local commits on top of the remote commits. The result is a linear history.\n\nTo do this one time, use this command:\n\n```bash\ngit pull --rebase\n```\n\nTo make this the default for all repositories, use this command:\n\n```bash\ngit config --global pull.rebase true\n```\n\n### Option 2: Permit only fast-forward pulls\n\nThis option stops the pull if the histories are divergent. Git does not merge and does not rebase. You then select the correct action.\n\nTo do this one time, use this command:\n\n```bash\ngit pull --ff-only\n```\n\nTo make this the default, use this command:\n\n```bash\ngit config --global pull.ff only\n```\n\n## Recommendation\n\nUse Option 1 (`pull.rebase true`) for most work. It keeps the history clean and does not stop your work.\n\nUse Option 2 (`pull.ff only`) if you want full control. Git tells you when the histories are divergent. You then rebase or merge manually.\n\n## Cautions\n\n- Do not rebase commits that you already pushed to a shared branch. Rebase changes commit IDs. Other users can get conflicts.\n- During a rebase, conflicts can occur on each commit. Resolve each conflict. Then run `git rebase --continue`.\n- To stop a rebase and go back to the start, run `git rebase --abort`.\n\n## Note about recent Git versions\n\nGit 2.27 and later show a warning if you do not set `pull.rebase` or `pull.ff`. Newer versions stop the pull when histories are divergent. Set one of the options above to remove this warning.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1098,
+        "cache_read_input_tokens": 1676,
+        "output_tokens": 770,
+        "output_tokens_details": {
+          "thinking_tokens": 63
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1098,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 770,
+            "cache_read_input_tokens": 1676,
+            "cache_creation_input_tokens": 1098,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1098
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0245272
+    },
+    {
+      "caseId": "why-question",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "## Why `git pull` creates a merge commit\n\n`git pull` does two operations:\n\n1. It runs `git fetch`. This gets the new commits from the remote.\n2. It integrates those commits into your local branch. By default, this step is `git merge`.\n\nA merge commit occurs when your local branch and the remote branch have **diverged**. This means:\n\n- You have local commits that the remote does not have.\n- The remote has commits that your local branch does not have.\n\nIn this condition, Git cannot move your branch pointer forward (a \"fast-forward\"). Thus, Git makes a new commit that joins the two histories. This is the merge commit.\n\nIf you have no local commits, Git does a fast-forward. No merge commit occurs.\n\n## How to stop it\n\n### Option 1: Rebase instead of merge (recommended)\n\nRebase puts your local commits on top of the remote commits. The history stays linear.\n\nFor one pull, use this command:\n\n```bash\ngit pull --rebase\n```\n\nTo make this the default for all repositories, use this command:\n\n```bash\ngit config --global pull.rebase true\n```\n\n### Option 2: Permit only fast-forward pulls\n\nThis option stops the pull if the branches have diverged. Git does not merge or rebase. You then select the action yourself.\n\n```bash\ngit config --global pull.ff only\n```\n\nIf the pull stops, do one of these steps:\n\n- Run `git pull --rebase` to rebase your commits.\n- Run `git merge origin/<branch>` if you want a merge commit.\n\n### Option 3: Do the steps manually\n\n```bash\ngit fetch\ngit rebase origin/<branch>\n```\n\n## Cautions\n\n- Rebase changes the commit hashes of your local commits. Do not rebase commits that you already pushed and that other persons use.\n- If a conflict occurs during a rebase, correct the files. Then run `git add <file>` and `git rebase --continue`. To cancel, run `git rebase --abort`.\n- To keep uncommitted changes safe during a rebase pull, set this option:\n\n```bash\ngit config --global rebase.autoStash true\n```\n\n## Recommendation\n\nSet `pull.rebase true` and `rebase.autoStash true`. This gives a linear history for most daily work.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 602,
+        "cache_read_input_tokens": 2173,
+        "output_tokens": 761,
+        "output_tokens_details": {
+          "thinking_tokens": 52
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 602,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 761,
+            "cache_read_input_tokens": 2173,
+            "cache_creation_input_tokens": 602,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 602
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0204786
+    },
+    {
+      "caseId": "why-question",
+      "arm": "skill",
+      "rep": 0,
+      "text": "`git pull` makes a merge commit when your local branch and the remote branch both have new commits.\n\n## Why it happens\n\n`git pull` runs two commands. First, it runs `git fetch`. Then it runs `git merge` with the remote branch.\n\nThe result depends on the history:\n\n- **No local commits**: Git moves your branch pointer forward. This is a fast-forward. Git makes no merge commit.\n- **Local and remote commits**: The two histories diverge. Git cannot do a fast-forward, so it makes a merge commit to join them.\n\n## How to stop it\n\nYou can choose one of three settings.\n\n**Option 1: Rebase on pull.** Git puts your local commits on top of the remote commits. The history stays linear.\n\n```bash\ngit config --global pull.rebase true\n```\n\nTo do this for one pull only, use this command:\n\n```bash\ngit pull --rebase\n```\n\n**Option 2: Allow fast-forward only.** Git refuses the pull when the histories diverge. You then decide how to join them.\n\n```bash\ngit config --global pull.ff only\n```\n\n**Option 3: Use autostash with rebase.** This setting saves your uncommitted changes before the rebase. Git restores them after the rebase.\n\n```bash\ngit config --global rebase.autoStash true\n```\n\n## Which option to use\n\nI recommend Option 1 for most work on a shared branch. It keeps the history clean and needs no manual step.\n\nUse Option 2 when you want full control. Git stops, and you choose `git rebase` or `git merge` yourself.\n\nDo not rebase commits that you already pushed to a shared branch. A rebase changes the commit IDs, and other people then get conflicts.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1099,
+        "cache_read_input_tokens": 3952,
+        "output_tokens": 743,
+        "output_tokens_details": {
+          "thinking_tokens": 209
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1099,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 743,
+            "cache_read_input_tokens": 3952,
+            "cache_creation_input_tokens": 1099,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1099
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.024450399999999997
+    },
+    {
+      "caseId": "why-question",
+      "arm": "skill",
+      "rep": 1,
+      "text": "`git pull` creates a merge commit when your local branch and the remote branch both have new commits.\n\n## Why this occurs\n\nThe `git pull` command runs two commands. It runs `git fetch` first. Then it runs `git merge` to join the remote commits to your branch.\n\nThe result depends on the history of the two branches:\n\n- **Only the remote has new commits.** Git moves your branch pointer forward. This is a fast-forward. Git makes no merge commit.\n- **Both branches have new commits.** The histories are divergent. Git cannot move the pointer forward, so it makes a merge commit to join the two lines of work.\n\nFor example, you commit on `main`. At the same time, a colleague pushes to `origin/main`. Your next `git pull` makes a merge commit.\n\n## How to stop it\n\nSelect one of these options.\n\n**Option 1: Rebase on each pull.** Git puts your local commits on top of the remote commits. The history stays linear.\n\n```bash\ngit pull --rebase\n```\n\nTo make this the default for all repositories, use this command:\n\n```bash\ngit config --global pull.rebase true\n```\n\n**Option 2: Permit only fast-forward pulls.** Git stops with an error when the branches are divergent. Git does not make a merge commit. You then decide how to continue.\n\n```bash\ngit config --global pull.ff only\n```\n\nWhen the pull stops, run `git rebase origin/main` or `git merge origin/main`. Use the name of your branch in place of `main`.\n\n## Recommendation\n\nI recommend `pull.rebase true` for most personal branches. It keeps the history clean and needs no manual step.\n\nDo not rebase commits that other people already use. A rebase writes new commits, and this can cause problems for your colleagues. Your local commits that you did not push are safe to rebase.\n\nNew versions of Git can stop and ask you to set `pull.rebase` or `pull.ff`. When you set one of these values, the message stops.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 602,
+        "cache_read_input_tokens": 4449,
+        "output_tokens": 926,
+        "output_tokens_details": {
+          "thinking_tokens": 310
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 602,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 926,
+            "cache_read_input_tokens": 4449,
+            "cache_creation_input_tokens": 602,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 602
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0242338
     }
   ]
 }

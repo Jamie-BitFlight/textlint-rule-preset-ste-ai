@@ -1,5 +1,7 @@
-import winkNLP, { type ItemToken, type PartOfSpeech } from 'wink-nlp';
-import model from 'wink-eng-lite-web-model';
+import { createRequire } from 'node:module';
+import type winkNLPType from 'wink-nlp';
+import type { ItemToken, PartOfSpeech } from 'wink-nlp';
+import type modelType from 'wink-eng-lite-web-model';
 
 /**
  * POS-tagging substrate for `passive-voice-candidate`'s prototype tag-conditioned check.
@@ -22,11 +24,21 @@ import model from 'wink-eng-lite-web-model';
  * initialization cost on every run, even when `passive-voice-candidate` is disabled or no
  * regex-level passive match exists in the document. Deferring construction to first actual use
  * inside {@link buildWinkPosIndex} means that cost is paid only when a passive-voice check
- * genuinely runs.
+ * genuinely runs. The module load itself is deferred the same way.
  */
-let nlp: ReturnType<typeof winkNLP> | undefined;
-function ensureNlp(): ReturnType<typeof winkNLP> {
-  nlp ??= winkNLP(model);
+let nlp: ReturnType<typeof winkNLPType> | undefined;
+function ensureNlp(): ReturnType<typeof winkNLPType> {
+  if (nlp === undefined) {
+    // Both packages are CommonJS. They are loaded on first use, not at import time, so a run with
+    // `passive-voice-candidate` turned off (the preset default) does not load them at all.
+    const require = createRequire(import.meta.url);
+    // `require` returns `any`; the `import type` declarations above name the real module shapes.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const winkNLP = require('wink-nlp') as typeof winkNLPType;
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const model = require('wink-eng-lite-web-model') as typeof modelType;
+    nlp = winkNLP(model);
+  }
   return nlp;
 }
 

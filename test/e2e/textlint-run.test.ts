@@ -683,8 +683,10 @@ describe('run-level notices, reported once regardless of which rules are enabled
 
 describe('preset shape', () => {
   it('exposes every rule and keeps semantic candidate generators opt-in', () => {
-    // The preset starts every deterministic rule. The bundled pack's `enabled` decides inside the
-    // shared configuration merge, so `.ste-ai.json` can turn on a rule that the pack turns off.
+    // The preset starts the three candidate generators off. textlint then never runs them, so
+    // `.ste-ai.json` cannot turn them on: only the textlint configuration can. The preset starts
+    // every other rule, and the pack's `enabled` decides each of those inside the shared
+    // configuration merge, so `.ste-ai.json` can turn on a rule that the pack turns off.
     expect(Object.keys(rules)).toHaveLength(14);
     expect(
       Object.entries(rulesConfig)

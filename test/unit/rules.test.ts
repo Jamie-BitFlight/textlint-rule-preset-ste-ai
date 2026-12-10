@@ -1185,9 +1185,19 @@ describe('one-instruction-per-sentence', () => {
     'Remove the cover and install it.\n',
     'Install `pkg` and configure `pkg-config`.\n',
     'Configure and build LLVM and Clang.\n',
+    // A particle, an adverb or a spelled-out number after the second verb also shows a verb.
+    // Base 1b64e3e reports each of these as a violation, before the object check existed.
+    'Remove the cover and turn off the power.\n',
+    'Remove the cover and set up the jig.\n',
+    'Loosen the bolt and lift up the cover.\n',
+    'Install the driver and restart quickly.\n',
+    'Disconnect the cable and remove two screws.\n',
+    'Remove the cover and remove several screws.\n',
   ])('still reports a second action that takes an object: %s', (text) => {
     const result = run(text);
     expect(result.forRule(id).map((d) => d.category)).toEqual(['deterministic-violation']);
+    const quiet = run(text, { diagnostics: { reportReviewRequired: false } });
+    expect(quiet.forRule(id).map((d) => d.category)).toEqual(['deterministic-violation']);
   });
 
   it('does not flag an inflected third-person verb inside a descriptive relative clause', () => {

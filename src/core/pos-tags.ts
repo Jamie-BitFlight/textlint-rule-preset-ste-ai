@@ -926,9 +926,9 @@ export function isImperativeOpenerWord(word: Word, index: SentencePosIndex): boo
 }
 
 /**
- * Words that open the object of a transitive verb: determiners, quantifiers and object pronouns.
- * Many lexicon verbs are also nouns ("seal", "record"). A lexicon verb with one of these words
- * after it is a verb with its object. Without one, the lexicon cannot decide.
+ * Words that open the object of a transitive verb: determiners, quantifiers, spelled-out numbers
+ * and object pronouns. Many verbs are also nouns ("seal", "record"). A verb with one of these words
+ * after it is a verb with its object.
  */
 const OBJECT_OPENERS: ReadonlySet<string> = new Set([
   'a',
@@ -959,15 +959,50 @@ const OBJECT_OPENERS: ReadonlySet<string> = new Set([
   'him',
   'me',
   'us',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'several',
+  'many',
+  'few',
+  'more',
+  'most',
+  'no',
 ]);
 
 /**
- * True when `next`, the word after a lexicon verb, shows that the verb takes an object. A
- * protected literal (code, identifier, path), a number, or a capitalised name ("LLVM") also counts
- * as an object.
+ * `compromise` tags that, on the word after a verb, show the verb is used as a verb: an object
+ * opener, a particle or preposition of a phrasal verb ("turn off", "lift up"), an adverb
+ * ("restart quickly") or a number ("remove two screws").
  */
-export function opensObjectPhrase(next: Word | undefined): boolean {
+const VERB_FOLLOWER_TAGS: ReadonlySet<string> = new Set([
+  'Determiner',
+  'Pronoun',
+  'Preposition',
+  'Particle',
+  'Adverb',
+  'Value',
+  'Cardinal',
+]);
+
+/**
+ * True when `next`, the word after a verb, shows that the word before it is used as a verb. An
+ * object opener, a protected literal (code, identifier, path), a number or a capitalised name
+ * ("LLVM") counts. So does a word that `compromise` tags as a particle, preposition, adverb or
+ * number in this sentence (see {@link VERB_FOLLOWER_TAGS}). With no such word, or with a noun
+ * after it ("and record sheet"), the word can be a noun, and a reviewer decides.
+ */
+export function opensObjectPhrase(next: Word | undefined, index?: SentencePosIndex): boolean {
   if (next === undefined) return false;
   if (next.protectedKind !== undefined) return true;
-  return OBJECT_OPENERS.has(next.lower) || /^[\p{N}\p{Lu}]/u.test(next.text);
+  if (OBJECT_OPENERS.has(next.lower) || /^[\p{N}\p{Lu}]/u.test(next.text)) return true;
+  const tags = index?.tagsAt(next.range.start);
+  return tags !== undefined && tags.some((tag) => VERB_FOLLOWER_TAGS.has(tag));
 }

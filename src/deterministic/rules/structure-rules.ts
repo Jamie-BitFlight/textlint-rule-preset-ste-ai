@@ -182,8 +182,8 @@ export const oneInstructionPerSentenceRule: DeterministicRule<
       const posIndex = posIndexFor(sentence);
 
       let conjunctionHit: { index: number; verb: (typeof words)[number] } | null = null;
-      // A lexicon verb after a conjunction with no object after it can be a noun
-      // ("Replace the gasket and seal."). The lexicon cannot decide, so a reviewer does.
+      // A verb after a conjunction with no object, particle or adverb after it can be a noun
+      // ("Replace the gasket and seal."). The tags cannot decide, so a reviewer does.
       let unconfirmedVerb: (typeof words)[number] | undefined;
       for (let i = 1; i < words.length - 1; i += 1) {
         const word = words[i];
@@ -196,7 +196,7 @@ export const oneInstructionPerSentenceRule: DeterministicRule<
         if (!isImperativeOpenerWord(candidateVerb, posIndex)) continue;
         // Read the next word from the full list, so that a protected literal counts as an object.
         const afterVerb = sentence.words.find((w) => w.range.start >= candidateVerb.range.end);
-        if (!opensObjectPhrase(afterVerb)) {
+        if (!opensObjectPhrase(afterVerb, posIndex)) {
           unconfirmedVerb ??= candidateVerb;
           continue;
         }

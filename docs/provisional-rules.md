@@ -133,15 +133,17 @@ As above with `limits.descriptiveMaxGradeLevel` (bundled default 8) and the same
 
 ### one-instruction-per-sentence
 
-**Triggers as a violation** only on the unambiguous shape. The shape is an instruction that starts with an imperative verb. It contains a coordinating conjunction (`and`, `then`, `and then`, `or`) followed by another imperative verb. That verb must have an object after it. These words can start an object:
+**Triggers as a violation** only on the unambiguous shape. The shape is an instruction that starts with an imperative verb. It contains a coordinating conjunction (`and`, `then`, `and then`, `or`) followed by another imperative verb. The word after that verb must show that it is a verb. These words show it:
 
-- A determiner, such as `the`.
+- A determiner or a quantifier, such as `the` or `several`.
 - An object pronoun, such as `it`.
-- A number.
+- A number, in digits or in words, such as `two`.
 - A word with a capital letter, such as `LLVM`.
 - A protected literal, such as a code span.
+- A particle or a preposition, such as `off` in `turn off`.
+- An adverb, such as `quickly`.
 
-**Triggers as a candidate** on two ambiguous shapes. The first is a comma-joined clause with a second imperative verb. The second is a verb from the list after a conjunction, with no object after it. Many words in the list are also nouns. In `Replace the gasket and seal.`, the word `seal` is a noun. Each candidate goes to the `one-instruction-per-sentence` evaluator, or is reported as `review-required` when adjudication is off.
+**Triggers as a candidate** on two ambiguous shapes. The first is a comma-joined clause with a second imperative verb. The second is a verb after a conjunction, with none of these words after it. Many such words are also nouns. In `Replace the gasket and seal.`, the word `seal` is a noun. Each candidate goes to the `one-instruction-per-sentence` evaluator, or is reported as `review-required` when adjudication is off.
 
 **No fix.** Splitting a sentence is a decision about procedural order.
 

@@ -153,7 +153,7 @@ As above with `limits.descriptiveMaxGradeLevel` (bundled default 8) and the same
 
 ## Candidate-only rules
 
-These never assert a violation. They detect a shape that cannot be decided lexically. They hand it to a named semantic evaluator. With semantic analysis disabled, they degrade to `review-required`. The textlint preset turns off `passive-voice-candidate`, `noun-cluster-candidate` and `ambiguous-pronoun-candidate` by default. This keeps edit-time feedback fast. Turn them on explicitly for a deeper, noisier review pass. The deterministic `one-instruction-per-sentence` rule stays on.
+These never assert a violation. They detect a shape that cannot be decided lexically. They hand it to a named semantic evaluator. With semantic analysis disabled, they degrade to `review-required`. The textlint preset turns off every rule in this section by default. This keeps edit-time feedback fast. Turn them on explicitly for a deeper, noisier review pass. See [fast and deep passes](configuration.md#fast-and-deep-passes).
 
 ### Measured precision of the candidate heuristics
 

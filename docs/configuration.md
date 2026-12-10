@@ -40,7 +40,7 @@ Or select and tune individual rules. Per-rule options are **nested under the pre
 
 ### Fast and deep passes
 
-The normal preset turns on every rule except the candidate generators `passive-voice-candidate`, `noun-cluster-candidate` and `ambiguous-pronoun-candidate`. These stay off, so an agent can run the fast pass after every write. Run `npx ste-ai rules --json` to list every rule. For a broader human or semantic review, turn on the candidate generators in a separate textlint configuration:
+The preset turns off these candidate generators: `passive-voice-candidate`, `noun-cluster-candidate` and `ambiguous-pronoun-candidate`. They stay off, so an agent can run the fast pass after every write. The rule pack decides every other rule through its `enabled` flags. The provisional pack turns off these rules: `abbreviation-introduction`. `test/architecture/preset-defaults-doc.test.ts` derives both lists from the code and compares them with this paragraph. Run `npx ste-ai rules --json` to list every rule. For a broader human or semantic review, turn on the candidate generators in a separate textlint configuration:
 
 ```json
 {

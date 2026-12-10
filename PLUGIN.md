@@ -7,13 +7,13 @@ This repository can act as a Claude Code plugin. Use it in projects that enable 
 - `skills/pre-push-review/SKILL.md` runs a namespaced, read-only plugin reviewer in a foreground fork. Its bundled preparer collects committed, staged, unstaged, and untracked input with fixed argument arrays. It keeps Claude and Cursor scope rules distinct. It reports uncertain Apply Intelligently rules and conflicting Claude memory as incomplete.
 - `hooks/block-noncompliant-prose.cjs` checks Claude Code `Write` and `Edit` calls for lowercase `.md` files. The nearest `.textlintrc.json` must enable `preset-ste-ai`. The hook compares the current findings with the proposed findings. It exits with code 2 only when the write adds a finding.
 
-The hook sends content to textlint over stdin. It passes the real target path through `--stdin-filename`. It does not create a scratch copy. It does not modify the target. The hook prechecks `.textlintignore` with the target textlint installation's glob matcher. This precheck is necessary because textlint stdin mode does not apply that file.
+The hook sends both content versions to one isolated worker. For each hook invocation, the worker loads the target textlint API and configuration once. It calls `lintText` with the real target path for each version. It does not create a scratch copy. It does not modify the target. The hook prechecks `.textlintignore` with the target textlint installation's glob matcher. This precheck is necessary because the programmatic `lintText` API does not apply that file.
 
 ## Enforcement boundary
 
 The write hook is fail-open. A missing package allows the write. An unsupported dependency allows the write. An unreadable policy also allows the write. Timeouts and malformed output have the same result. This behavior prevents a broken check from blocking all authoring. The hook is a guardrail, not an absolute guarantee. Run the project's ordinary textlint check before merging. Run its continuous integration checks too.
 
-The hook executes the target project's textlint command-line interface (CLI). It also loads that project's configuration and rules. Enable the hook only in a trusted workspace.
+The worker executes the target project's textlint programmatic API. It also loads that project's configuration and rules. Enable the hook only in a trusted workspace.
 
 The hook needs a Node-resolvable textlint installation. Textlint must declare a compatible `glob` dependency. That dependency must expose the public `Glob` and `Ignore` APIs. Integration tests cover the textlint version pinned by this repository. The hook checks the APIs at runtime. It fails open when they are unavailable. The preset itself keeps its wider peer range.
 

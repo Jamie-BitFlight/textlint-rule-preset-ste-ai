@@ -372,8 +372,11 @@ function withLexicons<T>(extraVerbs: readonly string[], fn: () => T): T {
  * check the gauge first.` as imperative — the leading adverb defeats its verb-initial heuristic.
  * This prefix check is a documented supplement to `compromise`'s own tagging, not a replacement
  * for it, and matches the previous heuristic's own special case exactly.
+ *
+ * A space must follow the adverb. A hyphenated compound such as `Always-on monitoring` is an
+ * adjective, so it goes to `compromise` instead of counting as an instruction.
  */
-const NEGATIVE_IMPERATIVE_PREFIX = /^(?:do not|don't|never|always)\b/i;
+const NEGATIVE_IMPERATIVE_PREFIX = /^(?:do not|don['’]t|never|always)(?=\s)/iu;
 
 /**
  * Words `compromise`'s stock lexicon tags as a possible bare-imperative verb, but that corpus
@@ -437,8 +440,7 @@ export function sentenceOpensImperative(text: string, extraVerbs: readonly strin
   // exactly the "unknown, non-imperative opener" reading this case needs, and every check below
   // (`#Imperative`, the colon-label guard, the bare-verb-tag-set fallback) already treats a
   // non-verb-tagged first term as "not imperative" on its own, with no additional guard required.
-  const leading = new RegExp(`^[\\s>*_-]+`, 'u');
-  const stripped = text.replace(leading, '');
+  const stripped = stripOpeningMarkup(text);
   if (stripped.length === 0) return false;
   if (NEGATIVE_IMPERATIVE_PREFIX.test(stripped)) return true;
   // Domain + extra lexicon teaching/restoration is scoped to this one call (see
@@ -446,35 +448,88 @@ export function sentenceOpensImperative(text: string, extraVerbs: readonly strin
   // before this function returns, so `compromise`'s shared singleton is never left mutated once
   // control passes back to this function's own caller.
   const extraEntries = normalizeExtraVerbs(extraVerbs);
-  return withLexicons(extraVerbs, () => {
-    const first = nlp(stripped).terms().first();
-    if (!first.found) return false;
-    const firstWord = /^[\p{L}]+/u.exec(stripped)?.[0]?.toLowerCase();
-    if (
-      firstWord !== undefined &&
-      FALSE_IMPERATIVE_OPENERS.has(firstWord) &&
-      !extraEntries.includes(firstWord)
-    ) {
-      return false;
-    }
-    if (first.has('#Imperative')) return true;
-    // A word immediately followed by a colon ("Note:", "Exception:") is a label, not a verb taking
-    // an object — confirmed directly: without this guard, "Note: Exception: The employer need not
-    // document..." misclassifies as procedural because "Note" alone is a bare present-tense verb.
-    if (/^[\p{L}]+:/u.test(stripped)) return false;
-    // `compromise` reliably tags a lone sentence-initial imperative ("Install the driver.") but not
-    // one that opens a coordinated list of imperatives ("Build, flash, and run a sample
-    // application." — confirmed directly: none of the three verbs get `#Imperative` there). A bare
-    // (infinitive, non-passive, non-gerund) verb as the very first word of a sentence is otherwise a
-    // vanishingly rare shape in declarative English, so it is accepted as the same signal
-    // `compromise` itself uses for `#Imperative`, just without the positional condition that is
-    // defeating its tagger on this shape. Uses {@link isImperativeOpenerTagSet}, not the broader
-    // {@link isBareVerbTagSet}: this is deciding whether the sentence *opens an imperative clause*,
-    // exactly the purpose that predicate's own PROVENANCE note says needs the stricter, `Infinitive`
-    // -only check.
-    const firstTags = firstTermTags(stripped);
-    return firstTags !== undefined && isImperativeOpenerTagSet(firstTags);
-  });
+  return withLexicons(extraVerbs, () => opensImperativeInScope(stripped, extraEntries));
+}
+
+/** Leading whitespace and structural markup, stripped before classification. See above. */
+const OPENING_MARKUP = /^[\s>*_-]+/u;
+
+function stripOpeningMarkup(text: string): string {
+  return text.replace(OPENING_MARKUP, '');
+}
+
+/**
+ * The `compromise` part of {@link sentenceOpensImperative}, for text already stripped by
+ * {@link stripOpeningMarkup} and not matched by {@link NEGATIVE_IMPERATIVE_PREFIX}. The caller must
+ * run it inside {@link withLexicons}.
+ *
+ * It parses `stripped` once. The `#Imperative` test and the tag-set fallback both read the first
+ * term of that one parse. An earlier version parsed the text a second time for the fallback. Both
+ * parses ran on the same text with the same lexicon, so they gave the same first term.
+ */
+function opensImperativeInScope(stripped: string, extraEntries: readonly string[]): boolean {
+  const first = nlp(stripped).terms().first();
+  if (!first.found) return false;
+  const firstWord = /^[\p{L}]+/u.exec(stripped)?.[0]?.toLowerCase();
+  if (
+    firstWord !== undefined &&
+    FALSE_IMPERATIVE_OPENERS.has(firstWord) &&
+    !extraEntries.includes(firstWord)
+  ) {
+    return false;
+  }
+  if (first.has('#Imperative')) return true;
+  // A word immediately followed by a colon ("Note:", "Exception:") is a label, not a verb taking
+  // an object — confirmed directly: without this guard, "Note: Exception: The employer need not
+  // document..." misclassifies as procedural because "Note" alone is a bare present-tense verb.
+  if (/^[\p{L}]+:/u.test(stripped)) return false;
+  // `compromise` reliably tags a lone sentence-initial imperative ("Install the driver.") but not
+  // one that opens a coordinated list of imperatives ("Build, flash, and run a sample
+  // application." — confirmed directly: none of the three verbs get `#Imperative` there). A bare
+  // (infinitive, non-passive, non-gerund) verb as the very first word of a sentence is otherwise a
+  // vanishingly rare shape in declarative English, so it is accepted as the same signal
+  // `compromise` itself uses for `#Imperative`, just without the positional condition that is
+  // defeating its tagger on this shape. Uses {@link isImperativeOpenerTagSet}, not the broader
+  // {@link isBareVerbTagSet}: this is deciding whether the sentence *opens an imperative clause*,
+  // exactly the purpose that predicate's own PROVENANCE note says needs the stricter, `Infinitive`
+  // -only check.
+  // Same untyped-`.json()` cast as `firstTermTags` above; see its comment for provenance.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const data = first.json() as readonly CompromiseOffsetSentence[];
+  const firstTags = data[0]?.terms?.[0]?.tags;
+  return firstTags !== undefined && isImperativeOpenerTagSet(firstTags);
+}
+
+/**
+ * {@link sentenceOpensImperative} for each text, in order, with the same result for each text.
+ *
+ * The domain and extra lexicons are taught once for the whole batch, not once for each text. A
+ * text that occurs more than once in the batch is classified once. The batch runs synchronously,
+ * so no other code can change the `compromise` lexicon between two texts of the batch.
+ */
+export function sentencesOpenImperative(
+  texts: readonly string[],
+  extraVerbs: readonly string[] = [],
+): readonly boolean[] {
+  const extraEntries = normalizeExtraVerbs(extraVerbs);
+  const stripped = texts.map(stripOpeningMarkup);
+  const needsTagger = stripped.some(
+    (text) => text.length > 0 && !NEGATIVE_IMPERATIVE_PREFIX.test(text),
+  );
+  const classify = (): readonly boolean[] => {
+    const seen = new Map<string, boolean>();
+    return stripped.map((text) => {
+      if (text.length === 0) return false;
+      if (NEGATIVE_IMPERATIVE_PREFIX.test(text)) return true;
+      let result = seen.get(text);
+      if (result === undefined) {
+        result = opensImperativeInScope(text, extraEntries);
+        seen.set(text, result);
+      }
+      return result;
+    });
+  };
+  return needsTagger ? withLexicons(extraVerbs, classify) : classify();
 }
 
 // ---------------------------------------------------------------------------
@@ -765,6 +820,14 @@ export function buildSentencePosIndex(
  * member of the closed-class {@link FUNCTION_WORDS} list. See that list's comment for why this is
  * a union rather than a tag-first-list-as-fallback design.
  */
+/**
+ * Is `word` in the closed {@link FUNCTION_WORDS} list? {@link isFunctionWord} returns true for
+ * every such word, whatever its tags, so a caller can use this test without the tagger.
+ */
+export function isKnownFunctionWord(word: Word): boolean {
+  return FUNCTION_WORDS.has(word.lower);
+}
+
 export function isFunctionWord(word: Word, index: SentencePosIndex): boolean {
   const tags = index.tagsAt(word.range.start);
   if (tags !== undefined && isFunctionTagSet(tags)) return true;
@@ -860,4 +923,86 @@ export function isImperativeOpenerWord(word: Word, index: SentencePosIndex): boo
   const tags = index.tagsAt(word.range.start);
   if (tags === undefined) return IMPERATIVE_VERBS.has(word.lower);
   return isImperativeOpenerTagSet(tags) && !AMBIGUOUS_AUXILIARY_VERBS.has(word.lower);
+}
+
+/**
+ * Words that open the object of a transitive verb: determiners, quantifiers, spelled-out numbers
+ * and object pronouns. Many verbs are also nouns ("seal", "record"). A verb with one of these words
+ * after it is a verb with its object.
+ */
+const OBJECT_OPENERS: ReadonlySet<string> = new Set([
+  'a',
+  'an',
+  'the',
+  'this',
+  'that',
+  'these',
+  'those',
+  'its',
+  'their',
+  'your',
+  'our',
+  'his',
+  'her',
+  'my',
+  'each',
+  'every',
+  'all',
+  'both',
+  'any',
+  'some',
+  'another',
+  'either',
+  'neither',
+  'it',
+  'them',
+  'him',
+  'me',
+  'us',
+  'one',
+  'two',
+  'three',
+  'four',
+  'five',
+  'six',
+  'seven',
+  'eight',
+  'nine',
+  'ten',
+  'several',
+  'many',
+  'few',
+  'more',
+  'most',
+  'no',
+]);
+
+/**
+ * `compromise` tags that, on the word after a verb, show the verb is used as a verb: an object
+ * opener, a particle or preposition of a phrasal verb ("turn off", "lift up"), an adverb
+ * ("restart quickly") or a number ("remove two screws").
+ */
+const VERB_FOLLOWER_TAGS: ReadonlySet<string> = new Set([
+  'Determiner',
+  'Pronoun',
+  'Preposition',
+  'Particle',
+  'Adverb',
+  'Value',
+  'Cardinal',
+]);
+
+/**
+ * True when `next`, the word after a verb, shows that the word before it is used as a verb. An
+ * object opener, a protected literal (code, identifier, path), a number or a capitalised name
+ * ("LLVM") counts. So does a word that `compromise` tags as a particle, preposition, adverb or
+ * number in this sentence (see {@link VERB_FOLLOWER_TAGS}). With no such word, or with a noun
+ * after it ("and record sheet"), the word can be a noun, and a reviewer decides.
+ */
+export function opensObjectPhrase(next: Word | undefined, index?: SentencePosIndex): boolean {
+  if (next === undefined) return false;
+  if (next.protectedKind !== undefined) return true;
+  if (OBJECT_OPENERS.has(next.lower) || /^[\p{N}\p{Lu}]/u.test(next.text)) return true;
+  const tags = index?.tagsAt(next.range.start);
+  return tags !== undefined && tags.some((tag) => VERB_FOLLOWER_TAGS.has(tag));
 }

@@ -491,8 +491,9 @@ describe('a suppressed candidate is never sent to the model', () => {
   });
 
   it('redacts a directive comment from a surviving candidate that merely shares its sentence', async () => {
-    // No blank line between the comment and the prose, so sentence-splitter does not treat the
-    // directive as its own sentence: the candidate for "is opened by" is anchored in the prose,
+    // No blank line and no full stop between the comment and the prose. So `segmentSentences`
+    // (`src/core/segmentation.ts`) puts the directive in the same sentence as the prose. The
+    // candidate for "is opened by" is anchored in the prose,
     // outside the comment's own span, and is NOT claimed — the directive names a different rule
     // entirely. It survives to be dispatched. Its `passage`, built from the whole sentence, would
     // carry the comment's raw text without the redaction this test is for.

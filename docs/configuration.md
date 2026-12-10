@@ -38,6 +38,24 @@ Or select and tune individual rules. Per-rule options are **nested under the pre
 
 [`examples/`](../examples/) has a complete working file in this shape, plus a sample document to run it against — see [`examples/README.md`](../examples/README.md) to try it. Two separate checks keep it honest. `test/e2e/example-config.test.ts` validates its JSON shape: only known rule ids, and plugins declared as real dependencies. `scripts/ci/check-textlint-configs-resolve.sh` runs the example through the real `textlint` CLI's own module resolution. It asserts the CLI reports real findings. Shape-valid is not the same as resolvable. A gap between the two is what broke in pull request (PR) [#86](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/pull/86).
 
+### Fast and deep passes
+
+The preset turns off these candidate generators: `passive-voice-candidate`, `noun-cluster-candidate` and `ambiguous-pronoun-candidate`. They stay off, so an agent can run the fast pass after every write. The rule pack decides every other rule through its `enabled` flags. The provisional pack turns off these rules: `abbreviation-introduction`. `test/architecture/preset-defaults-doc.test.ts` derives both lists from the code and compares them with this paragraph. Run `npx ste-ai rules --json` to list every rule. For a broader human or semantic review, turn on the candidate generators in a separate textlint configuration:
+
+```json
+{
+  "rules": {
+    "preset-ste-ai": {
+      "passive-voice-candidate": { "adjudicate": true },
+      "noun-cluster-candidate": { "adjudicate": true },
+      "ambiguous-pronoun-candidate": { "adjudicate": true }
+    }
+  }
+}
+```
+
+With semantic analysis off, this pass reports candidates as `review-required`. To ask the optional local model to decide them, also set `semantic.enabled` in the shared configuration below. The candidate options can narrow the pass: `requireByAgent` for passive voice, `maxClusterLength` for noun clusters, and `minAntecedents` for pronouns. The fast pass calls the semantic service only when `semantic.enabled` is true. It then sends `one-instruction-per-sentence` candidates, and `unapproved-vocabulary` sense checks when `adjudicateSense` is on. `test/integration/fast-pass-semantic.test.ts` pins this.
+
 ### Severity
 
 Each diagnostic carries one severity. The adapter maps it onto textlint's own severity levels. As a result, `error`, `warning`, and `info` findings are distinguishable in textlint output and to `--max-warnings`.
@@ -220,6 +238,14 @@ A suppressed finding is withheld from `diagnostics` but recorded in `AnalysisRes
 This is the default. With `semantic.enabled` false, no network call is made at all — proven by `test/integration/semantic-service.test.ts`, which asserts the fake server received zero requests.
 
 Passages that would have needed adjudication are reported as `review-required`. A `semantic-disabled` run notice records how many there were. Nothing is silently treated as compliant.
+
+In this mode, `analyseText` does not create the semantic broker. So its result has this shape:
+
+- Each `review-required` diagnostic has `producedBy: 'deterministic'`.
+- The `traces` array is empty.
+- A `brokerDeps.trace` observer gets no call.
+
+The `review-required` diagnostics are the same as the ones from `analyseTextDeterministic`. `test/integration/semantic-service.test.ts` pins this shape.
 
 To be explicit in continuous integration (CI):
 

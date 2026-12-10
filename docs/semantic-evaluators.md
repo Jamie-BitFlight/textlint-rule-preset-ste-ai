@@ -104,6 +104,8 @@ JSON is extracted from a fenced block, or from surrounding prose, before validat
 
 ## Broker guarantees
 
+The broker runs only when `semantic.enabled` is true. With semantic analysis off, `analyseText` does not create the broker, and the broker records no trace. The [offline mode section](configuration.md#offline-deterministic-only-mode) gives the result shape.
+
 | Guarantee | How |
 | --- | --- |
 | bounded concurrency | worker pool sized to `min(maxConcurrency, queue length)` |

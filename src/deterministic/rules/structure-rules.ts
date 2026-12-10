@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { isImperativeOpenerWord, sentenceOpensImperative } from '../../core/pos-tags.js';
+import {
+  isImperativeOpenerWord,
+  opensObjectPhrase,
+  sentenceOpensImperative,
+} from '../../core/pos-tags.js';
+import { nlpGatesEnabled } from '../../core/nlp-gates.js';
 import { buildDiagnostic, type DeterministicRule, type RuleOutput } from '../../core/rule.js';
 import type { CandidatePassage, Diagnostic, RuleMetadata } from '../../core/types.js';
 import { excerpt, groupSiblingListItems } from '../helpers.js';
@@ -145,8 +150,9 @@ const oneInstructionMeta: RuleMetadata = {
   inspectsProtectedRegions: false,
   description:
     'Reports an instruction that contains two obvious imperative clauses joined by a ' +
-    'coordinating conjunction. Less clear shapes — comma-joined clauses — become candidates for ' +
-    'semantic adjudication rather than violations. No fix: splitting a sentence is a decision ' +
+    'coordinating conjunction. Less clear shapes become candidates for semantic adjudication ' +
+    'rather than violations: comma-joined clauses, and a word after the conjunction that can be ' +
+    'a noun because no object follows it. No fix: splitting a sentence is a decision ' +
     'about procedural order.',
 };
 
@@ -165,10 +171,20 @@ export const oneInstructionPerSentenceRule: DeterministicRule<
       const words = sentence.words.filter((w) => w.protectedKind === undefined);
       const first = words[0];
       if (first === undefined) continue;
+      // Gate: both shapes need a comma or a conjunction. Without either, no tag can add a finding.
+      if (
+        nlpGatesEnabled() &&
+        !sentence.masked.includes(',') &&
+        !words.some((word) => conjunctions.has(word.lower))
+      )
+        continue;
       if (!sentenceOpensImperative(sentence.masked, extraImperativeVerbs)) continue;
       const posIndex = posIndexFor(sentence);
 
       let conjunctionHit: { index: number; verb: (typeof words)[number] } | null = null;
+      // A verb after a conjunction with no object, particle or adverb after it can be a noun
+      // ("Replace the gasket and seal."). The tags cannot decide, so a reviewer does.
+      let unconfirmedVerb: (typeof words)[number] | undefined;
       for (let i = 1; i < words.length - 1; i += 1) {
         const word = words[i];
         const next = words[i + 1];
@@ -178,6 +194,12 @@ export const oneInstructionPerSentenceRule: DeterministicRule<
         const candidateVerb = next.lower === 'then' ? words[i + 2] : next;
         if (candidateVerb === undefined) continue;
         if (!isImperativeOpenerWord(candidateVerb, posIndex)) continue;
+        // Read the next word from the full list, so that a protected literal counts as an object.
+        const afterVerb = sentence.words.find((w) => w.range.start >= candidateVerb.range.end);
+        if (!opensObjectPhrase(afterVerb, posIndex)) {
+          unconfirmedVerb ??= candidateVerb;
+          continue;
+        }
         conjunctionHit = { index: i, verb: candidateVerb };
         break;
       }
@@ -199,10 +221,17 @@ export const oneInstructionPerSentenceRule: DeterministicRule<
 
       // Comma-joined clause with a second imperative verb: shape is ambiguous, so adjudicate.
       const commaIndex = sentence.masked.indexOf(',');
-      if (commaIndex < 0) continue;
-      const afterComma = words.filter((w) => w.range.start > sentence.range.start + commaIndex);
-      const secondVerb = afterComma.find((w) => isImperativeOpenerWord(w, posIndex));
+      const afterComma =
+        commaIndex < 0
+          ? []
+          : words.filter((w) => w.range.start > sentence.range.start + commaIndex);
+      const commaVerb = afterComma.find((w) => isImperativeOpenerWord(w, posIndex));
+      const secondVerb = commaVerb ?? unconfirmedVerb;
       if (secondVerb === undefined) continue;
+      const reason =
+        commaVerb === undefined
+          ? 'Conjunction-joined word that is a verb or a noun, with no object after it.'
+          : 'Comma-joined clause with a second candidate imperative verb.';
 
       if (!options.adjudicate) {
         if (!policy.reportReviewRequired) continue;
@@ -233,7 +262,7 @@ export const oneInstructionPerSentenceRule: DeterministicRule<
           'identifiers and command syntax',
           'negation and modal force',
         ],
-        reason: 'Comma-joined clause with a second candidate imperative verb.',
+        reason,
         mode: sentence.mode,
         admonition: sentence.admonition,
       });

@@ -61,14 +61,14 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 # Adjudication records, and the four reviewer runs that produced them, per fixtures/verdicts/.
-export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-102}"
-export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-reviewer-a=25,reviewer-b=25,reviewer-c=23,reviewer-d=29}"
+export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-103}"
+export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-agent-pr132-review-fixes-2026-12-09=1,reviewer-a=25,reviewer-b=25,reviewer-c=23,reviewer-d=29}"
 # Rewrite records, and the two rewriter runs, split nine fixtures each.
 export EXPECTED_CHANGES="${EXPECTED_CHANGES:-70}"
 export EXPECTED_CHANGE_REVIEWERS="${EXPECTED_CHANGE_REVIEWERS:-rewriter-a=36,rewriter-b=34}"
 # Every record in the corpus was produced by an agent run. A human-authored record is a real
 # possibility and the schema allows it; it is not something that should arrive unnoticed.
-export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=172}"
+export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=173}"
 # The evaluation partition is a corpus decision, not a mutable label. Pin each assignment so a
 # balanced dev/heldout rearrangement cannot preserve the aggregate split checks and pass.
 export EXPECTED_SPLITS="${EXPECTED_SPLITS:-curl-url-option-reference=heldout
@@ -94,7 +94,7 @@ zephyr-dependency-table=dev}"
 # `sqlite-pragma-hard-negative` names one run because it emits no candidates, so no adjudication
 # reviewer ever touched it. To refresh a digest after an intended edit, run the script — the failure
 # names the fixture and prints the digest its records now have.
-export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=reviewer-b+rewriter-a|f1b401beebf1a071f0ece7d671058debdf916916b5b75f45ac8c01b27ffbb1a7
+export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=agent-pr132-review-fixes-2026-12-09+reviewer-b+rewriter-a|41f405609b0e0b59150d667c20ddabea01df997bac1f47b4ec729e33ecf141a6
 django-settings-configuration=reviewer-d+rewriter-a|2559a366c74e4064ecd9ffa99e0b3610e6c57cc6c2b7d512373fd843f4c95e7d
 httpd-mod-ssl-directive-config=reviewer-a+rewriter-b|05f681d3c67fe3c41fce453d5a65ae3eff8fa9a97f8ad95f8a5f0ad651d5212b
 httpd-mod-ssl-overview=reviewer-b+rewriter-a|1aa9d0e4e3c66595c59a10026b4ea2edb24be0d0b07e0c7768afd085dcc4ae68
@@ -146,7 +146,7 @@ const bump = (map, k) => map.set(k, (map.get(k) ?? 0) + 1);
 // identical forgery one directory over. `fixtures/verdicts/` is where the adjudications are
 // *derived from*, so a duplicated `reviewer`/`reviewerKind` there flows the last value into every
 // record while the committed annotation and its digest stay byte-identical — the file reads as
-// human-audited and `agent=172` still matches. The same trick on `fixtures/manifest.json` makes the
+// human-audited and the `agent` count in `EXPECTED_KINDS` still matches. The same trick on `fixtures/manifest.json` makes the
 // manifest document a share-alike licence while `validate.ts` reads the permissive duplicate,
 // walking straight through the gate that exists to refuse copyleft. Scanning the whole tree also
 // covers files added later without anyone remembering this.

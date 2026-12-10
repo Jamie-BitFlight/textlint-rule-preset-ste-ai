@@ -110,12 +110,23 @@ The separation is enforced three ways. The validator asserts the splits are disj
 
 The corpus holds two populations of record, produced by different runs over different partitions. Conflating them is easy and the distinction matters, so state it first:
 
-| Records | Count | Produced by | Partition | Provenance in the data |
-| --- | --: | --- | --- | --- |
-| `candidateAdjudications` | 102 | `reviewer-a` through `reviewer-d` | 5 / 4 / 4 / 4 fixtures | `reviewerKind`, required |
-| `changes` | 70 | `rewriter-a`, `rewriter-b` | 9 fixtures each | `reviewerKind`, required |
+| Records | Produced by | Partition | Provenance in the data |
+| --- | --- | --- | --- |
+| `candidateAdjudications` | one run for each file in `fixtures/verdicts/` | derived, see below | `reviewerKind`, required |
+| `changes` | `rewriter-a`, `rewriter-b` | 9 fixtures each | `reviewerKind`, required |
 
-**`candidateAdjudications` comes from four independent agent reviewers**, one per `fixtures/verdicts/` file. Each reviewer judges a passage against the rule intent in `provisional-rules.md`, and nothing else. No human produced any of these records. Every record carries `reviewerKind`. That makes the question answerable from the data itself, not from this paragraph. The field is required and undefaulted, so a record can never omit it. Duplicate keys are refused too. The answer a reader gets from the bytes is the answer every consumer gets from the parse. `reviewer` (one of `reviewer-a` through `reviewer-d`) is a label for which run produced a verdict, never a person.
+**`candidateAdjudications` comes from agent reviewer runs.** Each file in `fixtures/verdicts/` holds the verdicts of one run:
+
+- `reviewer-a.json`, `reviewer-b.json`, `reviewer-c.json` and `reviewer-d.json` hold four independent runs. The runs have the same names as the files: `reviewer-a`, `reviewer-b`, `reviewer-c` and `reviewer-d`. Each run judged the candidates of a different set of fixtures.
+- `reviewer-pr132-fixes.json` holds the run `agent-pr132-review-fixes-2026-12-09`. That run judged only the candidate that the `one-instruction-per-sentence` object check added.
+
+`scripts/ci/check-annotation-provenance.sh` declares the record count of each run and the total, and CI checks them. To see the fixtures and records of each run, run this command from the repository root:
+
+```bash
+node -e "const fs=require('fs');for(const f of fs.readdirSync('fixtures/verdicts')){const d=JSON.parse(fs.readFileSync('fixtures/verdicts/'+f,'utf8'));console.log(d.reviewer, Object.keys(d.verdicts).length+' fixtures', Object.values(d.verdicts).flat().length+' records')}"
+```
+
+Each reviewer judges a passage against the rule intent in `provisional-rules.md`, and nothing else. No human produced any of these records. Every record carries `reviewerKind`. That makes the question answerable from the data itself, not from this paragraph. The field is required and undefaulted, so a record can never omit it. Duplicate keys are refused too. The answer a reader gets from the bytes is the answer every consumer gets from the parse. `reviewer` is a label for the run that produced a verdict, never a person.
 
 **`changes` — the rewrite records.** Each has a `status` of accepted, disputed or deferred. These carry the same required `reviewer` and `reviewerKind` as the adjudications. They did not at first, and the gap was not cosmetic. The only trace of who wrote a rewrite used to be the annotation's `reviewers` array. That array was an assertion no record pointed into. So a name could be added to it, or removed from it, without contradicting anything else in the file. It is now derived — exactly the set of names the two record populations carry. `merge-candidate-verdicts.mjs` refuses a file where it is anything else.
 
@@ -137,7 +148,7 @@ One more limit, since the field name invites the wrong reading. `reviewer` names
 
 What the adjudication method establishes, and what it does not:
 
-- **Each passage was judged exactly once**. The four reviewers' fixture sets are pairwise disjoint. Measured, zero fixtures were shared between any pair. `merge-candidate-verdicts.mjs` also rejects a second verdict on the same `(ruleId, span)` as a duplicate. So there is no cross-check to appeal to. No passage was independently confirmed, and `goldLabelFor`'s disagreement path (`labels.size !== 1 → unlabelled`) never fires on this corpus. Agreement between reviewers is not weak evidence here. It is absent, because no two reviewers looked at the same thing.
+- **Each passage was judged exactly once**. The fixture sets of `reviewer-a` through `reviewer-d` are pairwise disjoint. Measured, zero fixtures were shared between any pair. The later run shares a fixture with them, but it judged only a new candidate. `merge-candidate-verdicts.mjs` also rejects a second verdict on the same `(ruleId, span)` as a duplicate. So there is no cross-check to appeal to. No passage was independently confirmed, and `goldLabelFor`'s disagreement path (`labels.size !== 1 → unlabelled`) never fires on this corpus. Agreement between reviewers is not weak evidence here. It is absent, because no two reviewers looked at the same thing.
 - **The binding is enforced even though the judgement is not corroborated**. The merge tool binds each verdict to a `(ruleId, span, quote)` triple. A verdict that does not bind to a live passage fails the build.
 - **The labels are model-authored ground truth for a model-based evaluator**. The semantic evaluators are scored against these records. A favourable score is therefore partly a measure of agreement between two similar applications of judgement. It is not an external check.
 - **The reference documents were not written as controlled language**. A "false positive" here means a finding a reviewer judged wrong against the rule's stated intent. It does not mean a finding that contradicts any external standard. The corpus can therefore say a good deal about precision and very little about recall.

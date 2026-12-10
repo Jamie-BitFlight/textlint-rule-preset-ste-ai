@@ -2,9 +2,15 @@ import { describe, expect, it } from 'vite-plus/test';
 import { resolveConfig, type SteAiConfigInput } from '../../src/core/config.js';
 import { analyseDocument } from '../../src/core/document.js';
 import { runDeterministicRules } from '../../src/core/runner.js';
-import type { Diagnostic, DocumentFormat } from '../../src/core/types.js';
+import type {
+  CandidatePassage,
+  Diagnostic,
+  DocumentFormat,
+  Sentence,
+} from '../../src/core/types.js';
 import { deterministicRules } from '../../src/deterministic/index.js';
 import {
+  buildClaimingTermScanner,
   findCaseConflicts,
   findTerm,
   reportUncheckedGroup,
@@ -14,6 +20,7 @@ import { provisionalRulePack } from '../../src/rule-pack/provisional-pack.js';
 
 interface RunResult {
   readonly diagnostics: readonly Diagnostic[];
+  readonly candidates: readonly CandidatePassage[];
   readonly text: string;
   quotesFor(ruleId: string): string[];
   forRule(ruleId: string): Diagnostic[];
@@ -43,6 +50,7 @@ function run(
   });
   return {
     diagnostics: result.diagnostics,
+    candidates: result.candidates,
     text,
     forRule: (ruleId) => result.diagnostics.filter((d) => d.ruleId === ruleId),
     quotesFor: (ruleId) =>
@@ -758,6 +766,21 @@ describe('case-equivalent "additional" keys are rejected, not silently order-dep
     expect(() => findTerm(sentence, pathological)).not.toThrow();
     expect(findTerm(sentence, pathological)).toEqual([]);
   });
+
+  it('buildClaimingTermScanner keeps the other terms when one term is pathological', () => {
+    // The scanner joins every term into one pattern. That pattern compiles lazily, inside
+    // `matchAll`, like `termPattern`'s, so one pathological term would fail the whole pattern. The
+    // scanner falls back to the per-term scan, where `findTerm` drops only the failing term.
+    const doc = analyseDocument({ id: 't', format: 'markdown', text: 'Use the widget.\n' });
+    const sentence = doc.sentences[0];
+    if (sentence === undefined) throw new Error('expected at least one sentence');
+
+    const scan = buildClaimingTermScanner(['widget', `a${'x'.repeat(100_000)}`]);
+    expect(() => scan(sentence)).not.toThrow();
+    expect(scan(sentence).map(({ text, termIndex }) => ({ text, termIndex }))).toEqual([
+      { text: 'widget', termIndex: 0 },
+    ]);
+  });
 });
 
 describe('no-contractions', () => {
@@ -802,6 +825,11 @@ describe('punctuation-constraints', () => {
   it('flags an exclamation mark and an ellipsis', () => {
     expect(run('Stop now!\n').quotesFor(id)).toContain('!');
     expect(run('The value is set...\n').quotesFor(id)).toContain('...');
+  });
+
+  it('ignores the dynamic-command marker in a Claude skill', () => {
+    const command = '!`/bin/sh "${CLAUDE_SKILL_DIR}/scripts/prepare-review.sh"`\n';
+    expect(run(command).forRule(id)).toHaveLength(0);
   });
 
   it('flags parentheses only inside an instruction', () => {
@@ -1127,23 +1155,54 @@ describe('one-instruction-per-sentence', () => {
   });
 
   it('flags two imperatives joined by "and" using a verb the old hardcoded list never enumerated', () => {
-    // Neither "wipe" nor "trim" is in `IMPERATIVE_VERBS` (src/core/imperative-verbs.ts) — this is
-    // real recall from `compromise`'s grammatical tagging, not just parity with the closed list.
+    // Neither "wipe" nor "trim" is in `IMPERATIVE_VERBS` (src/core/imperative-verbs.ts). This is
+    // recall from `compromise`'s grammatical tagging, not parity with the closed list.
     const result = run('Wipe the sensor lens and trim the excess cable.\n');
     expect(result.forRule(id)).toHaveLength(1);
     expect(result.forRule(id)[0]?.category).toBe('deterministic-violation');
   });
 
+  it('honours a configuration-local verb after a conjunction', () => {
+    const result = run('Install the driver and reticulate the splines.\n', {
+      extraImperativeVerbs: ['reticulate'],
+    });
+    expect(result.forRule(id)).toHaveLength(1);
+  });
+
+  it.each(['Replace the gasket and seal.\n', 'Check the pump and record sheet.\n'])(
+    'does not report a noun that is also a lexicon verb as a second action: %s',
+    (text) => {
+      const result = run(text, { rules: { [id]: { adjudicate: false } } });
+      // The lexicon cannot tell the noun from the verb, so a reviewer decides.
+      expect(result.forRule(id).map((d) => d.category)).toEqual(['review-required']);
+      expect(run(text).forRule(id)).toHaveLength(0);
+      expect(run(text).candidates.filter((c) => c.ruleId === id)).toHaveLength(1);
+    },
+  );
+
+  it.each([
+    'Open the valve and remove the cap.\n',
+    'Remove the cover and install it.\n',
+    'Install `pkg` and configure `pkg-config`.\n',
+    'Configure and build LLVM and Clang.\n',
+    // A particle, an adverb or a spelled-out number after the second verb also shows a verb.
+    // Base 1b64e3e reports each of these as a violation, before the object check existed.
+    'Remove the cover and turn off the power.\n',
+    'Remove the cover and set up the jig.\n',
+    'Loosen the bolt and lift up the cover.\n',
+    'Install the driver and restart quickly.\n',
+    'Disconnect the cable and remove two screws.\n',
+    'Remove the cover and remove several screws.\n',
+  ])('still reports a second action that takes an object: %s', (text) => {
+    const result = run(text);
+    expect(result.forRule(id).map((d) => d.category)).toEqual(['deterministic-violation']);
+    const quiet = run(text, { diagnostics: { reportReviewRequired: false } });
+    expect(quiet.forRule(id).map((d) => d.category)).toEqual(['deterministic-violation']);
+  });
+
   it('does not flag an inflected third-person verb inside a descriptive relative clause', () => {
-    // Regression (chatgpt-codex-connector, P1): `compromise` tags a finite third-person verb such
-    // as "sends" or "logs" as `Verb`+`PresentTense` without `Infinitive` — the same PresentTense
-    // tag a genuine bare/base-form command verb carries. The old "is this a bare verb" check
-    // accepted either signal alone, so the word after "and" in "which logs events and sends
-    // reports" (itself part of a descriptive relative clause, not a second instruction) satisfied
-    // it and this sentence was reported as containing two instructions, even though "sends" never
-    // opens an imperative clause — confirmed directly: `compromise` tags "sends" `Verb
-    // PresentTense` with no `Infinitive`, exactly like "logs", while a genuine second imperative
-    // ("...and format the disk.") keeps `Infinitive` in the same position.
+    // `compromise` tags a finite third-person verb such as "sends" as `Verb`+`PresentTense`
+    // without `Infinitive`, so it does not open a second imperative clause.
     const result = run('Install the agent, which logs events and sends reports.\n');
     expect(result.forRule(id)).toHaveLength(0);
   });
@@ -1172,13 +1231,7 @@ describe('candidate rules never assert violations', () => {
   });
 
   it('passive-voice-candidate still catches an ordinary irregular participle from the old list', () => {
-    // "known" is in the old 70-entry `PARTICIPLES` list, and wink-nlp independently tags it VERB
-    // here — the wink-nlp check is a filter added on top of the unchanged shape gate (regular
-    // `-ed` word or `PARTICIPLES` membership), not a replacement for it: see the "Known gap found,
-    // not fixed here" note on `isPassiveParticiple` in candidate-rules.ts for why a genuinely novel
-    // irregular participle outside that list ("hewn", "forsaken" — wink-nlp tags both VERB, and
-    // neither is in `PARTICIPLES`) is deliberately not admitted by this prototype: it would emit a
-    // candidate span no reviewer has ever adjudicated.
+    // "known" is in the irregular `PARTICIPLES` list, and wink-nlp tags it VERB here.
     const result = run('The value is known.\n', {
       rules: { 'passive-voice-candidate': { adjudicate: false } },
     });
@@ -1187,16 +1240,23 @@ describe('candidate rules never assert violations', () => {
     expect(result.text.slice(passive[0]?.range.start, passive[0]?.range.end)).toBe('is known');
   });
 
-  it('passive-voice-candidate no longer flags the exact adjectival case the corpus reviewer named', () => {
+  it('passive-voice-candidate does not flag the adjectival case the corpus reviewer named', () => {
     // "is disabled" in this shape ("By default X is disabled") is the corpus's own example of a
     // configuration-state reading, not a passive action (httpd-mod-ssl-directive-config.json).
-    // wink-nlp tags "disabled" ADJ here, so the tag-conditioned check does not generate a
-    // candidate at all — a real behaviour change from the old regex, which matched any `-ed`
-    // word and relied on semantic adjudication to call it a non-violation.
+    // wink-nlp tags "disabled" ADJ here, so the tag-conditioned check emits no candidate.
     const result = run('By default the SSL Engine is disabled.\n', {
       rules: { 'passive-voice-candidate': { adjudicate: false } },
     });
     expect(result.forRule('passive-voice-candidate')).toHaveLength(0);
+  });
+
+  it('passes only the participle, not an intervening adverb, to semantic review', () => {
+    const result = run('The cable is quickly removed from the port.\n', {
+      rules: { 'passive-voice-candidate': { adjudicate: true } },
+    });
+    const candidate = result.candidates.find((item) => item.ruleId === 'passive-voice-candidate');
+    expect(candidate?.payload['participle']).toBe('removed');
+    expect(candidate?.payload['construction']).toBe('is quickly removed');
   });
 
   it('noun-cluster-candidate flags a long run of content words', () => {
@@ -1219,9 +1279,8 @@ describe('candidate rules never assert violations', () => {
   });
 
   it('noun-cluster-candidate still breaks a run on "no", which compromise mistags as Expression', () => {
-    // Regression guard: `compromise` tags "no" as `Expression` rather than `Determiner`/`Negative`
-    // in ordinary sentence context (confirmed directly against fixtures/original), so
-    // `isFunctionWord` must still catch it via the closed-class list, not rely on the tag alone.
+    // `compromise` tags "no" as `Expression` in ordinary sentence context, so `isFunctionWord`
+    // must still catch it through the closed-class list, not through the tag alone.
     const result = run('Check the engine has no oil pressure warning lamp fault today.\n', {
       rules: { 'noun-cluster-candidate': { adjudicate: false } },
     });
@@ -1240,6 +1299,26 @@ describe('candidate rules never assert violations', () => {
     const quotes = result.quotesFor('ambiguous-pronoun-candidate');
     expect(quotes).toContain('This');
   });
+
+  it.each([true, false])(
+    'ambiguous-pronoun-candidate counts the antecedents of a bare demonstrative (adjudicate %s)',
+    (adjudicate) => {
+      // The count goes to the evaluator and into the diagnostic, even though a bare demonstrative
+      // is reported without it. Counting only for `it`, `they` and `them` reported 0 here.
+      const text = 'The pump drives the valve and the filter. This prevents cavitation.\n';
+      const result = run(text, { rules: { 'ambiguous-pronoun-candidate': { adjudicate } } });
+      const counts = adjudicate
+        ? result.candidates
+            .filter((c) => c.ruleId === 'ambiguous-pronoun-candidate')
+            .map((c) => {
+              const found = c.payload['possibleAntecedents'];
+              return Array.isArray(found) ? found.length : undefined;
+            })
+        : result.forRule('ambiguous-pronoun-candidate').map((d) => d.meta?.['antecedents']);
+      expect(counts).toHaveLength(1);
+      expect(counts[0]).toBeGreaterThan(0);
+    },
+  );
 
   it('ambiguous-pronoun-candidate flags a pronoun with several antecedents', () => {
     const result = run('Connect the sensor to the controller. It must be earthed.\n', {
@@ -1322,5 +1401,98 @@ describe('plain-text documents', () => {
   it('analyses plain text without markdown structure rules', () => {
     const result = run('Utilise the bracket.\n\nDo not touch the busbar.\n', {}, 'text');
     expect(result.quotesFor('unapproved-vocabulary')).toEqual(['Utilise']);
+  });
+});
+
+interface ScanResult {
+  readonly text: string;
+  readonly start: number;
+  readonly end: number;
+  readonly termIndex: number;
+}
+
+const byStart = (a: ScanResult, b: ScanResult) => a.start - b.start;
+
+/**
+ * The former vocabulary algorithm, kept as the oracle for `buildClaimingTermScanner`. For each term
+ * in priority order, take every `findTerm` match. Keep a match only when no kept match overlaps it.
+ */
+function nestedTermLoop(sentence: Sentence, terms: readonly string[]): ScanResult[] {
+  const claimed: { start: number; end: number }[] = [];
+  const out: ScanResult[] = [];
+  for (const [termIndex, term] of terms.entries()) {
+    for (const match of findTerm(sentence, term)) {
+      if (claimed.some((r) => match.range.start < r.end && r.start < match.range.end)) continue;
+      claimed.push(match.range);
+      out.push({ text: match.text, ...match.range, termIndex });
+    }
+  }
+  return out.toSorted(byStart);
+}
+
+/** The oracle result and the scanner result for every sentence of `text`. */
+function scannerAgainstOracle(text: string, terms: readonly string[]) {
+  const doc = analyseDocument({ id: 't', format: 'text', text });
+  return doc.sentences.map((sentence) => ({
+    label: `${JSON.stringify(terms)} on "${text}"`,
+    expected: nestedTermLoop(sentence, terms),
+    actual: buildClaimingTermScanner(terms)(sentence)
+      .map((m) => ({ text: m.text, ...m.range, termIndex: m.termIndex }))
+      .toSorted(byStart),
+  }));
+}
+
+/** mulberry32: a seeded 32-bit generator. `Math.imul` keeps every step exact. */
+function seededRandom(initial: number): () => number {
+  let seed = initial;
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+describe('buildClaimingTermScanner equals the former nested term loop', () => {
+  it('keeps a lower-priority term at a start where a dropped term also matches', () => {
+    for (const { label, expected, actual } of scannerAgainstOracle('main valve cover', [
+      'valve cover',
+      'main valve',
+      'main',
+    ])) {
+      expect(actual, label).toEqual(expected);
+      expect(actual.map((m) => m.text)).toContain('main');
+    }
+  });
+
+  it('skips overlapping repeats of one term, as findTerm does', () => {
+    const results = [
+      ...scannerAgainstOracle('x a a a', ['x a', 'a a']),
+      ...scannerAgainstOracle('a a a a a', ['a a']),
+    ];
+    for (const { label, expected, actual } of results) expect(actual, label).toEqual(expected);
+  });
+
+  it('agrees on seeded random term sets', () => {
+    const random = seededRandom(0x5eed);
+    const vocabulary = ['a', 'b', 'c', 'main'];
+    const word = () => vocabulary[Math.floor(random() * vocabulary.length)] ?? 'a';
+    const words = (count: number) => Array.from({ length: count }, word).join(' ');
+    let compared = 0;
+    for (let trial = 0; trial < 1000; trial += 1) {
+      const terms = [
+        ...new Set(
+          Array.from({ length: 1 + Math.floor(random() * 5) }, () =>
+            words(1 + Math.floor(random() * 3)),
+          ),
+        ),
+      ];
+      const text = words(3 + Math.floor(random() * 8));
+      for (const { label, expected, actual } of scannerAgainstOracle(text, terms)) {
+        expect(actual, label).toEqual(expected);
+        compared += 1;
+      }
+    }
+    expect(compared).toBe(1000);
   });
 });

@@ -2,8 +2,10 @@ import { z } from 'zod';
 import {
   isFunctionWord,
   isImperativeVerbWord,
+  isKnownFunctionWord,
   type SentencePosIndex,
 } from '../../core/pos-tags.js';
+import { nlpGatesEnabled } from '../../core/nlp-gates.js';
 import { buildDiagnostic, type DeterministicRule, type RuleOutput } from '../../core/rule.js';
 import type {
   CandidatePassage,
@@ -237,6 +239,8 @@ export const passiveVoiceCandidateRule: DeterministicRule<z.output<typeof passiv
     const candidates: CandidatePassage[] = [];
     for (const sentence of doc.sentences) {
       const matches = [...sentence.masked.matchAll(PASSIVE_RE)];
+      // Gate: the tag check runs only on a regex match, so a sentence with no match needs no tags.
+      if (!nlpGatesEnabled()) winkIndexFor(sentence);
       if (matches.length === 0) continue;
       const winkIndex = winkIndexFor(sentence);
       for (const m of matches) {
@@ -265,7 +269,7 @@ export const passiveVoiceCandidateRule: DeterministicRule<z.output<typeof passiv
               {
                 construction: m[0],
                 auxiliary: groups.aux,
-                participle: groups.construction,
+                participle: groups.participle,
                 hasExplicitAgent: hasAgent,
                 offsetInPassage: m.index,
               },
@@ -332,6 +336,7 @@ export const nounClusterCandidateRule: DeterministicRule<
     const candidates: CandidatePassage[] = [];
 
     for (const sentence of doc.sentences) {
+      if (nlpGatesEnabled() && !couldContainNounCluster(sentence, limit)) continue;
       const posIndex = posIndexFor(sentence);
       let run: (typeof sentence.words)[number][] = [];
       const flush = (): void => {
@@ -385,6 +390,26 @@ export const nounClusterCandidateRule: DeterministicRule<
     return { diagnostics, candidates };
   },
 };
+
+/**
+ * Cheap superset test: POS can only remove words from a possible cluster, never add them. If this
+ * context-free pass cannot reach the limit, the exact POS-backed pass cannot reach it either.
+ */
+function couldContainNounCluster(sentence: Sentence, limit: number): boolean {
+  let runLength = 0;
+  for (const word of sentence.words) {
+    const breaksRun =
+      word.protectedKind !== undefined ||
+      isKnownFunctionWord(word) ||
+      !/^[\p{L}][\p{L}-]*$/u.test(word.text);
+    if (breaksRun) runLength = 0;
+    else {
+      runLength += 1;
+      if (runLength > limit) return true;
+    }
+  }
+  return false;
+}
 
 // ---------------------------------------------------------------------------
 // ambiguous-pronoun-candidate
@@ -470,7 +495,15 @@ export const ambiguousPronounCandidateRule: DeterministicRule<
       const previous = doc.sentences[s - 1];
       const words = sentence.words;
 
-      const antecedents = countAntecedents(sentence, previous, posIndexFor);
+      // Gate: the antecedents are counted on first use. A sentence with no pronoun to test and no
+      // finding to report never needs them. A finding for a bare demonstrative still carries them.
+      let antecedents: string[] | undefined = nlpGatesEnabled()
+        ? undefined
+        : countAntecedents(sentence, previous, posIndexFor);
+      const antecedentsNow = (): string[] => {
+        antecedents ??= countAntecedents(sentence, previous, posIndexFor);
+        return antecedents;
+      };
 
       for (let i = 0; i < words.length; i += 1) {
         const word = words[i];
@@ -487,13 +520,14 @@ export const ambiguousPronounCandidateRule: DeterministicRule<
 
         const isMultiAntecedent =
           (word.lower === 'it' || word.lower === 'they' || word.lower === 'them') &&
-          antecedents.length >= options.minAntecedents;
+          antecedentsNow().length >= options.minAntecedents;
 
         if (!isBareDemonstrative && !isMultiAntecedent) continue;
+        const found = antecedentsNow();
 
         const reason = isBareDemonstrative
           ? 'Demonstrative used as a bare subject.'
-          : `Pronoun with ${antecedents.length} possible antecedents.`;
+          : `Pronoun with ${found.length} possible antecedents.`;
 
         if (options.adjudicate) {
           candidates.push(
@@ -504,7 +538,7 @@ export const ambiguousPronounCandidateRule: DeterministicRule<
               {
                 pronoun: word.text,
                 offsetInPassage: word.range.start - sentence.range.start,
-                possibleAntecedents: antecedents,
+                possibleAntecedents: found,
                 previousSentence: previous?.masked ?? null,
               },
               reason,
@@ -517,7 +551,7 @@ export const ambiguousPronounCandidateRule: DeterministicRule<
               message: `${pronounSpec.reviewMessage} (${reason})`,
               range: word.range,
               evidence: excerpt(sentence.raw),
-              meta: { pronoun: word.lower, antecedents: antecedents.length },
+              meta: { pronoun: word.lower, antecedents: found.length },
             }),
           );
         }

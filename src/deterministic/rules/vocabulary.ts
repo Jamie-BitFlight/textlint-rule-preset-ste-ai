@@ -8,9 +8,9 @@ import type {
   TextFix,
 } from '../../core/types.js';
 import {
+  buildClaimingTermScanner,
   excerpt,
   findCaseConflicts,
-  findTerm,
   hasVisibleContent,
   matchCapitalisation,
   reportCaseConflict,
@@ -114,91 +114,88 @@ export const unapprovedVocabularyRule: DeterministicRule<z.output<typeof unappro
 
       // Longest term first so `prior to` wins over a hypothetical `prior`.
       entries.sort((a, b) => b.term.length - a.term.length);
+      const scan = buildClaimingTermScanner(entries.map((entry) => entry.term));
 
       for (const sentence of doc.sentences) {
-        const claimed: { start: number; end: number }[] = [];
-        for (const entry of entries) {
-          for (const match of findTerm(sentence, entry.term)) {
-            if (claimed.some((c) => match.range.start < c.end && c.start < match.range.end))
-              continue;
-            claimed.push(match.range);
+        for (const match of scan(sentence)) {
+          const entry = entries[match.termIndex];
+          if (entry === undefined) continue;
 
-            // Stripped once, here: `entry.alternatives` is supplier-controlled (the pack's
-            // `unapprovedTermSchema.alternatives`, or a project's own `additional` entry) and
-            // feeds every use below -- the displayed message, the fix `rationale`, the actual
-            // `fix.text` a caller applies to the document, the `Diagnostic.suggestions` array
-            // (`src/textlint/adapter.ts` builds its own rendered copy from this, but an editor's
-            // "apply fix" path writes this array's own value straight into the file too), `meta`
-            // (serialised verbatim by `steai lint --json`), and the semantic-adjudication payload
-            // sent to the model. Stripping the source once, rather than at each render site, means
-            // none of those sinks can be missed by a future addition to this list.
-            // Filtered, not just mapped: a pack-supplied alternative made entirely of characters
-            // `stripUnsafeCharacters` strips (control characters, bidi overrides), or entirely of
-            // characters it intentionally leaves alone but which are invisible on their own (ZWJ,
-            // ZWNJ, soft hyphen -- see `hasVisibleContent`'s doc comment), sanitizes to something
-            // with no visible content. Keeping it here would offer that as a suggestion and, worse,
-            // build a fix that replaces the matched term with nothing a reader can see --
-            // `checkFixSafety`'s numeric/negation/modal/ordering checks do not catch this for an
-            // ordinary word, so it would reach `--fix` unchallenged. Treating this the same as "no
-            // alternative supplied" is the same fallback already below for an empty `alternatives`
-            // array.
-            const alternatives = entry.alternatives
-              .map(stripUnsafeCharacters)
-              .filter((alternative) => hasVisibleContent(alternative));
-            const safeTerm = stripUnsafeCharacters(entry.term);
-            const suggestion = alternatives[0];
-            let fix: TextFix | undefined;
-            if (entry.safeSubstitution && suggestion !== undefined) {
-              fix = {
-                range: match.range,
-                text: matchCapitalisation(match.text, suggestion),
-                rationale:
-                  `Rule pack marks "${sanitizeQuotedValue(safeTerm)}" → ` +
-                  `"${sanitizeQuotedValue(suggestion)}" as meaning-preserving.`,
-                safety: 'deterministic-meaning-preserving',
-              };
-            }
+          // Stripped once, here: `entry.alternatives` is supplier-controlled (the pack's
+          // `unapprovedTermSchema.alternatives`, or a project's own `additional` entry) and
+          // feeds every use below -- the displayed message, the fix `rationale`, the actual
+          // `fix.text` a caller applies to the document, the `Diagnostic.suggestions` array
+          // (`src/textlint/adapter.ts` builds its own rendered copy from this, but an editor's
+          // "apply fix" path writes this array's own value straight into the file too), `meta`
+          // (serialised verbatim by `steai lint --json`), and the semantic-adjudication payload
+          // sent to the model. Stripping the source once, rather than at each render site, means
+          // none of those sinks can be missed by a future addition to this list.
+          // Filtered, not just mapped: a pack-supplied alternative made entirely of characters
+          // `stripUnsafeCharacters` strips (control characters, bidi overrides), or entirely of
+          // characters it intentionally leaves alone but which are invisible on their own (ZWJ,
+          // ZWNJ, soft hyphen -- see `hasVisibleContent`'s doc comment), sanitizes to something
+          // with no visible content. Keeping it here would offer that as a suggestion and, worse,
+          // build a fix that replaces the matched term with nothing a reader can see --
+          // `checkFixSafety`'s numeric/negation/modal/ordering checks do not catch this for an
+          // ordinary word, so it would reach `--fix` unchallenged. Treating this the same as "no
+          // alternative supplied" is the same fallback already below for an empty `alternatives`
+          // array.
+          const alternatives = entry.alternatives
+            .map(stripUnsafeCharacters)
+            .filter((alternative) => hasVisibleContent(alternative));
+          const safeTerm = stripUnsafeCharacters(entry.term);
+          const suggestion = alternatives[0];
+          let fix: TextFix | undefined;
+          if (entry.safeSubstitution && suggestion !== undefined) {
+            fix = {
+              range: match.range,
+              text: matchCapitalisation(match.text, suggestion),
+              rationale:
+                `Rule pack marks "${sanitizeQuotedValue(safeTerm)}" → ` +
+                `"${sanitizeQuotedValue(suggestion)}" as meaning-preserving.`,
+              safety: 'deterministic-meaning-preserving',
+            };
+          }
 
-            const alternativeText =
-              alternatives.length > 0
-                ? ` Use ${alternatives.map((a) => `"${sanitizeQuotedValue(a)}"`).join(' or ')}.`
-                : ' The rule pack supplies no approved alternative; rewrite the sentence.';
+          const alternativeText =
+            alternatives.length > 0
+              ? ` Use ${alternatives.map((a) => `"${sanitizeQuotedValue(a)}"`).join(' or ')}.`
+              : ' The rule pack supplies no approved alternative; rewrite the sentence.';
 
-            diagnostics.push(
-              buildDiagnostic(unapprovedMeta, policy, {
-                category: 'deterministic-violation',
-                message: `"${match.text}" is not approved general vocabulary.${alternativeText}`,
-                range: match.range,
-                evidence: excerpt(sentence.raw),
-                suggestions: alternatives,
-                ...(fix === undefined ? {} : { fix }),
-                meta: {
-                  term: safeTerm,
-                  safeSubstitution: entry.safeSubstitution,
-                  ...(entry.note === undefined ? {} : { note: stripUnsafeCharacters(entry.note) }),
-                },
-              }),
-            );
+          diagnostics.push(
+            buildDiagnostic(unapprovedMeta, policy, {
+              category: 'deterministic-violation',
+              message: `"${match.text}" is not approved general vocabulary.${alternativeText}`,
+              range: match.range,
+              evidence: excerpt(sentence.raw),
+              suggestions: alternatives,
+              ...(fix === undefined ? {} : { fix }),
+              meta: {
+                term: safeTerm,
+                safeSubstitution: entry.safeSubstitution,
+                ...(entry.note === undefined ? {} : { note: stripUnsafeCharacters(entry.note) }),
+              },
+            }),
+          );
 
-            if (options.adjudicateSense) {
-              candidates.push({
-                id: `${unapprovedMeta.id}:${sentence.id}:${match.range.start}`,
-                ruleId: unapprovedMeta.id,
-                evaluatorId: 'approved-word-sense',
-                range: match.range,
-                passage: sentence.masked,
-                passageOffset: sentence.range.start,
-                payload: {
-                  word: match.text,
-                  approvedAlternatives: alternatives,
-                  offsetInPassage: match.range.start - sentence.range.start,
-                },
-                invariants: ['technical meaning', 'quantities', 'identifiers', 'negation'],
-                reason: 'Word is listed as unapproved; confirm the sense used here.',
-                mode: sentence.mode,
-                admonition: sentence.admonition,
-              });
-            }
+          if (options.adjudicateSense) {
+            candidates.push({
+              id: `${unapprovedMeta.id}:${sentence.id}:${match.range.start}`,
+              ruleId: unapprovedMeta.id,
+              evaluatorId: 'approved-word-sense',
+              range: match.range,
+              passage: sentence.masked,
+              passageOffset: sentence.range.start,
+              payload: {
+                word: match.text,
+                approvedAlternatives: alternatives,
+                offsetInPassage: match.range.start - sentence.range.start,
+              },
+              invariants: ['technical meaning', 'quantities', 'identifiers', 'negation'],
+              reason: 'Word is listed as unapproved; confirm the sense used here.',
+              mode: sentence.mode,
+              admonition: sentence.admonition,
+            });
           }
         }
       }
@@ -275,61 +272,56 @@ export const preferredTerminologyRule: DeterministicRule<z.output<typeof preferr
         })),
       ].filter((entry) => !allow.has(entry.from.toLowerCase()));
       entries.sort((a, b) => b.from.length - a.from.length);
+      const scan = buildClaimingTermScanner(entries.map((entry) => entry.from));
 
       const diagnostics: Diagnostic[] = [];
       for (const sentence of doc.sentences) {
-        const claimed: { start: number; end: number }[] = [];
-        for (const entry of entries) {
-          for (const match of findTerm(sentence, entry.from)) {
-            if (claimed.some((c) => match.range.start < c.end && c.start < match.range.end))
-              continue;
-            claimed.push(match.range);
-            // Stripped once: `entry.to`/`entry.from` are supplier-controlled and feed the fix
-            // text actually written to the document, `Diagnostic.suggestions`, and `meta`
-            // (serialised verbatim by `steai lint --json`), not only the rendered message and
-            // rationale below.
-            const safeFrom = stripUnsafeCharacters(entry.from);
-            const safeTo = stripUnsafeCharacters(entry.to);
-            // A pack-supplied `to` with no visible content once sanitized -- whether every
-            // character was stripped outright, or what remains is only invisible format characters
-            // like a lone ZWJ (see `hasVisibleContent`'s doc comment) -- would build a fix that
-            // replaces the matched term with nothing a reader can see; `checkFixSafety` does not
-            // catch this for an ordinary word, so an unguarded fix would reach `--fix` unchallenged.
-            const hasReplacement = hasVisibleContent(safeTo);
-            const replacement = hasReplacement
-              ? matchCapitalisation(match.text, safeTo)
+        for (const match of scan(sentence)) {
+          const entry = entries[match.termIndex];
+          if (entry === undefined) continue;
+          // Stripped once: `entry.to`/`entry.from` are supplier-controlled and feed the fix
+          // text actually written to the document, `Diagnostic.suggestions`, and `meta`
+          // (serialised verbatim by `steai lint --json`), not only the rendered message and
+          // rationale below.
+          const safeFrom = stripUnsafeCharacters(entry.from);
+          const safeTo = stripUnsafeCharacters(entry.to);
+          // A pack-supplied `to` with no visible content once sanitized -- whether every
+          // character was stripped outright, or what remains is only invisible format characters
+          // like a lone ZWJ (see `hasVisibleContent`'s doc comment) -- would build a fix that
+          // replaces the matched term with nothing a reader can see; `checkFixSafety` does not
+          // catch this for an ordinary word, so an unguarded fix would reach `--fix` unchallenged.
+          const hasReplacement = hasVisibleContent(safeTo);
+          const replacement = hasReplacement ? matchCapitalisation(match.text, safeTo) : undefined;
+          const fix: TextFix | undefined =
+            entry.safeSubstitution && replacement !== undefined
+              ? {
+                  range: match.range,
+                  text: replacement,
+                  rationale:
+                    `Rule pack marks "${sanitizeQuotedValue(safeFrom)}" → ` +
+                    `"${sanitizeQuotedValue(safeTo)}" as a spelling choice.`,
+                  safety: 'deterministic-meaning-preserving',
+                }
               : undefined;
-            const fix: TextFix | undefined =
-              entry.safeSubstitution && replacement !== undefined
-                ? {
-                    range: match.range,
-                    text: replacement,
-                    rationale:
-                      `Rule pack marks "${sanitizeQuotedValue(safeFrom)}" → ` +
-                      `"${sanitizeQuotedValue(safeTo)}" as a spelling choice.`,
-                    safety: 'deterministic-meaning-preserving',
-                  }
-                : undefined;
-            const message = hasReplacement
-              ? `Use "${sanitizeQuotedValue(safeTo)}" instead of "${match.text}".`
-              : `"${match.text}" should not be used here, but the rule pack's replacement is ` +
-                'blank once sanitized.';
-            diagnostics.push(
-              buildDiagnostic(preferredMeta, policy, {
-                category: 'deterministic-violation',
-                message,
-                range: match.range,
-                evidence: excerpt(sentence.raw),
-                suggestions: replacement === undefined ? [] : [replacement],
-                ...(fix === undefined ? {} : { fix }),
-                meta: {
-                  from: safeFrom,
-                  to: safeTo,
-                  ...(entry.note === undefined ? {} : { note: stripUnsafeCharacters(entry.note) }),
-                },
-              }),
-            );
-          }
+          const message = hasReplacement
+            ? `Use "${sanitizeQuotedValue(safeTo)}" instead of "${match.text}".`
+            : `"${match.text}" should not be used here, but the rule pack's replacement is ` +
+              'blank once sanitized.';
+          diagnostics.push(
+            buildDiagnostic(preferredMeta, policy, {
+              category: 'deterministic-violation',
+              message,
+              range: match.range,
+              evidence: excerpt(sentence.raw),
+              suggestions: replacement === undefined ? [] : [replacement],
+              ...(fix === undefined ? {} : { fix }),
+              meta: {
+                from: safeFrom,
+                to: safeTo,
+                ...(entry.note === undefined ? {} : { note: stripUnsafeCharacters(entry.note) }),
+              },
+            }),
+          );
         }
       }
       return { diagnostics, candidates: [] };
@@ -365,63 +357,62 @@ export const noContractionsRule: DeterministicRule<z.output<typeof contractionOp
   run({ doc, options, pack, policy }): RuleOutput {
     const allow = new Set(options.allow.map((t) => t.toLowerCase()));
     const entries = pack.contractions.filter((e) => !allow.has(e.from.toLowerCase()));
+    const variants = entries.flatMap((entry) =>
+      variantsOf(entry.from).map((term) => ({ entry, term })),
+    );
+    const scan = buildClaimingTermScanner(variants.map(({ term }) => term));
     const diagnostics: Diagnostic[] = [];
 
     for (const sentence of doc.sentences) {
-      for (const entry of entries) {
-        // Match both the straight apostrophe and U+2019.
-        for (const variant of variantsOf(entry.from)) {
-          for (const match of findTerm(sentence, variant)) {
-            // Stripped once: `entry.from`/`entry.to` are pack-supplied (`pack.contractions`) and
-            // feed the fix text actually written to the document and `meta` (serialised verbatim
-            // by `steai lint --json`), not only the rendered message and rationale. Matching above
-            // still uses the raw `entry.from` -- stripping would not change a legitimate
-            // contraction's apostrophe, but there is no reason to match against anything other
-            // than what the pack actually declared.
-            const safeFrom = stripUnsafeCharacters(entry.from);
-            const safeTo = stripUnsafeCharacters(entry.to);
-            // A pack-supplied expansion with no visible content once sanitized -- whether every
-            // character was stripped outright, or what remains is only invisible format characters
-            // like a lone ZWJ (see `hasVisibleContent`'s doc comment) -- would build a fix that
-            // replaces the matched contraction with nothing a reader can see; `checkFixSafety` does
-            // not catch this for an ordinary word, so an unguarded fix would reach `--fix`
-            // unchallenged.
-            const hasReplacement = hasVisibleContent(safeTo);
-            const replacement = hasReplacement
-              ? matchCapitalisation(match.text, safeTo)
-              : undefined;
-            const fix: TextFix | undefined =
-              entry.safeSubstitution && replacement !== undefined
-                ? {
-                    range: match.range,
-                    text: replacement,
-                    rationale:
-                      `"${sanitizeQuotedValue(safeFrom)}" expands unambiguously to ` +
-                      `"${sanitizeQuotedValue(safeTo)}".`,
-                    safety: 'deterministic-meaning-preserving',
-                  }
-                : undefined;
-            const expansionText =
-              replacement === undefined
-                ? 'the rule pack supplies no usable expansion.'
-                : `Write "${sanitizeQuotedValue(replacement)}".`;
-            diagnostics.push(
-              buildDiagnostic(contractionMeta, policy, {
-                category: 'deterministic-violation',
-                message:
-                  `Do not use the contraction "${match.text}". ${expansionText}` +
-                  (entry.safeSubstitution
-                    ? ''
-                    : ` ${entry.note === undefined ? 'Confirm the intended sense.' : stripUnsafeCharacters(entry.note)}`),
+      for (const match of scan(sentence)) {
+        const entry = variants[match.termIndex]?.entry;
+        if (entry === undefined) continue;
+        // Stripped once: `entry.from`/`entry.to` are pack-supplied (`pack.contractions`) and
+        // feed the fix text actually written to the document and `meta` (serialised verbatim
+        // by `steai lint --json`), not only the rendered message and rationale. Matching above
+        // still uses the raw `entry.from` -- stripping would not change a legitimate
+        // contraction's apostrophe, but there is no reason to match against anything other
+        // than what the pack actually declared.
+        const safeFrom = stripUnsafeCharacters(entry.from);
+        const safeTo = stripUnsafeCharacters(entry.to);
+        // A pack-supplied expansion with no visible content once sanitized -- whether every
+        // character was stripped outright, or what remains is only invisible format characters
+        // like a lone ZWJ (see `hasVisibleContent`'s doc comment) -- would build a fix that
+        // replaces the matched contraction with nothing a reader can see; `checkFixSafety` does
+        // not catch this for an ordinary word, so an unguarded fix would reach `--fix`
+        // unchallenged.
+        const hasReplacement = hasVisibleContent(safeTo);
+        const replacement = hasReplacement ? matchCapitalisation(match.text, safeTo) : undefined;
+        const fix: TextFix | undefined =
+          entry.safeSubstitution && replacement !== undefined
+            ? {
                 range: match.range,
-                evidence: excerpt(sentence.raw),
-                suggestions: replacement === undefined ? [] : [replacement],
-                ...(fix === undefined ? {} : { fix }),
-                meta: { contraction: safeFrom, ambiguous: !entry.safeSubstitution },
-              }),
-            );
-          }
-        }
+                text: replacement,
+                rationale:
+                  `"${sanitizeQuotedValue(safeFrom)}" expands unambiguously to ` +
+                  `"${sanitizeQuotedValue(safeTo)}".`,
+                safety: 'deterministic-meaning-preserving',
+              }
+            : undefined;
+        const expansionText =
+          replacement === undefined
+            ? 'the rule pack supplies no usable expansion.'
+            : `Write "${sanitizeQuotedValue(replacement)}".`;
+        diagnostics.push(
+          buildDiagnostic(contractionMeta, policy, {
+            category: 'deterministic-violation',
+            message:
+              `Do not use the contraction "${match.text}". ${expansionText}` +
+              (entry.safeSubstitution
+                ? ''
+                : ` ${entry.note === undefined ? 'Confirm the intended sense.' : stripUnsafeCharacters(entry.note)}`),
+            range: match.range,
+            evidence: excerpt(sentence.raw),
+            suggestions: replacement === undefined ? [] : [replacement],
+            ...(fix === undefined ? {} : { fix }),
+            meta: { contraction: safeFrom, ambiguous: !entry.safeSubstitution },
+          }),
+        );
       }
     }
     return { diagnostics, candidates: [] };

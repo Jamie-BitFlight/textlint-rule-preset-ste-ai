@@ -54,7 +54,7 @@ The normal preset turns on every rule except the candidate generators `passive-v
 }
 ```
 
-With semantic analysis off, this pass reports candidates as `review-required`. To ask the optional local model to decide them, also set `semantic.enabled` in the shared configuration below. The candidate options can narrow the pass: `requireByAgent` for passive voice, `maxClusterLength` for noun clusters, and `minAntecedents` for pronouns. The fast pass never loads or calls the semantic service.
+With semantic analysis off, this pass reports candidates as `review-required`. To ask the optional local model to decide them, also set `semantic.enabled` in the shared configuration below. The candidate options can narrow the pass: `requireByAgent` for passive voice, `maxClusterLength` for noun clusters, and `minAntecedents` for pronouns. The fast pass calls the semantic service only when `semantic.enabled` is true. It then sends `one-instruction-per-sentence` candidates, and `unapproved-vocabulary` sense checks when `adjudicateSense` is on. `test/integration/fast-pass-semantic.test.ts` pins this.
 
 ### Severity
 

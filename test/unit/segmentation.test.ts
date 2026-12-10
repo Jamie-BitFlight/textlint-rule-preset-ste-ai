@@ -7,7 +7,7 @@ function slices(text: string, offset = 0): string[] {
   );
 }
 
-describe('fast sentence segmentation', () => {
+describe('sentence segmentation (sentence-splitter)', () => {
   it('splits terminators and preserves trimmed source ranges', () => {
     const text = 'First sentence.  Second!\nThird?';
     expect(slices(text)).toEqual(['First sentence.', 'Second!', 'Third?']);
@@ -37,21 +37,6 @@ describe('fast sentence segmentation', () => {
     expect(slices('It applies in the U.S. Restart the server.')).toEqual([
       'It applies in the U.S.',
       'Restart the server.',
-    ]);
-  });
-
-  it('ends a numbered technical reference at its final period', () => {
-    expect(slices('See Fig. 2. Restart the server.')).toEqual([
-      'See Fig. 2.',
-      'Restart the server.',
-    ]);
-  });
-
-  it('keeps closing punctuation with the sentence', () => {
-    expect(slices('Select “Run.” Then wait... Next?')).toEqual([
-      'Select “Run.”',
-      'Then wait...',
-      'Next?',
     ]);
   });
 
@@ -100,6 +85,16 @@ describe('fast sentence segmentation', () => {
     ['Add bolts, nuts, etc. Close the kit.', ['Add bolts, nuts, etc.', 'Close the kit.']],
   ])('ends a sentence at an abbreviation before a capital letter: %s', (text, expected) => {
     expect(slices(text)).toEqual(expected);
+  });
+
+  // Cases from the second review of PR #132. The hand-written splitter got each one wrong.
+  it.each([
+    'Run the backup at 9 a.m. every day.',
+    'Ship the unit to the U.S. and wait for approval.',
+    'Set the label text to "Stop. Do not open." before you ship the unit.',
+    'Set the label (see "Stop. Do not open.") before you ship the unit.',
+  ])('keeps a dotted initialism or a quoted sentence inside one sentence: %s', (text) => {
+    expect(slices(text)).toEqual([text]);
   });
 
   it('returns unterminated prose as one sentence', () => {

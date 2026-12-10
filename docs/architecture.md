@@ -66,7 +66,7 @@ raw text
   │                                 each with mode (procedural/descriptive) and admonition register
   │
   ├─ maskRanges() → full mask       every opaque region masked
-  │      └─ segmentSentences()      one-pass boundary scan over masked text, per block
+  │      └─ segmentSentences()      sentence-splitter over masked text, per block
   │             └─ tokenizeWords()  words from masked text, plus one synthetic word per
   │                                 content-bearing protected region
   │
@@ -257,7 +257,7 @@ Today the _rule_ builds the id of a candidate's diagnostic. The code is `` `${sp
 I checked this against the real package tree. I did not assume it.
 
 - `@textlint/markdown-to-ast` is already resolved in `node_modules`. It is a dependency of `@textlint/textlint-plugin-markdown`. The `textlint` package depends on that plugin for its own Markdown support. Here `textlint` is a devDependency. Its peer range is `>=13`. The peer is **optional** per `package.json`. So `@textlint/markdown-to-ast` is _not_ currently part of the runtime dependency graph of this package. `textlint` is optional. So an installer of `textlint-rule-preset-ste-ai` alone does not necessarily get it. Depending on it directly in `dependencies` is a real, new cost. It is not a free ride. I want to be honest about that. I will not claim that it costs nothing because it happens to be on disk in this dev tree.
-- What it buys: a reader built on it uses the `TxtNode` shape from `@textlint/ast-node-types`. That package is already a transitive dependency of textlint. A node carries `range: readonly [number, number]` and `loc`. The textlint kernel builds this same tree. The adapter throws it away today, as the paragraph above this section says. So the reader and the textlint integration share one node shape. There is no second tree convention (mdast) next to it.
+- What it buys: a reader built on it uses the `TxtNode` shape from `@textlint/ast-node-types`. That package is already a real transitive runtime dependency, through `sentence-splitter`. A node carries `range: readonly [number, number]` and `loc`. The textlint kernel builds this same tree. The adapter throws it away today, as the paragraph above this section says. So the reader and the textlint integration share one node shape. There is no second tree convention (mdast) next to it.
 - The version pinned inside `markdown-to-ast` is old. It uses `unified@9.2.2`, `remark-parse@9.0.0` and `mdast-util-from-markdown@0.8.5`. Current `remark` uses `unified@11`. I checked whether this matters for what this reader needs. The needs are offsets, node kinds and determinism. It does not matter. The position contract (`node.range`) has been stable across that whole range of versions. A parse is pure. It has no input or output. It has no clock. It has no locale dependence. The age would matter if this project wanted streaming or plugin composition from the modern `unified` ecosystem. It does not need that. The reader just walks a tree once.
 - **Determinism, checked and not assumed:** two `parse()` calls over the same string produced byte-identical `JSON.stringify` output. I ran them directly against the installed copy in this tree. No further verification should be needed before relying on this claim. But I did not want to assert it from documentation.
 

@@ -232,7 +232,7 @@ These were found by running the rule set over `fixtures/original/`. They are rec
 
 The first two rows share one shape. **A token looks like prose, but it is an identifier.** The rule pack's `approvedTechnicalTerms` and the config's `approvedTerms` exist for this. Reach for them first on a real corpus.
 
-One corpus finding was a defect in the analyser, not a rule limit. It is fixed. The mask covered a markdown link destination and its closing `]`. That left the opening `[` unpaired. The previous segmenter then read the rest of the block as bracketed. That inflated sentence-length findings on any paragraph with a link. See the regression test in `test/unit/protected-regions.test.ts`.
+One corpus finding was a defect in the analyser, not a rule limit. It is fixed. The mask covered a markdown link destination and its closing `]`. That left the opening `[` unpaired. `sentence-splitter` then read the rest of the block as bracketed. It merged every following sentence into one. That inflated sentence-length findings on any paragraph with a link. See the regression test in `test/unit/protected-regions.test.ts`.
 
 A second defect was found the same way. `number-unit-format` read the fractional part of a bare number as its unit. A version string such as `3.20.5` produced a finding. Its suggested repair was not a number. The unit now may not start with a decimal separator. See the regression tests in `test/unit/rules.test.ts`.
 

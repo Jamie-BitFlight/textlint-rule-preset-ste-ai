@@ -83,6 +83,7 @@
     "@textlint/markdown-to-ast": "^16.1.2",
     "recheck": "^4.6.2",
     "regexp-ast-analysis": "^0.7.1",
+    "sentence-splitter": "^5.1.0",
     "text-readability": "^1.1.1",
     "zod": "^4.6.7"
   },

@@ -65,7 +65,7 @@ The source is the Agent Skills guide `skill-creation/best-practices.md`. The gui
 
 ### Name and trigger
 
-The name is `ste-ai-companion`. The description tells the agent to load it before any English prose for a person. This covers chat replies, Markdown files and commit messages. It also covers pull request (PR) text, code comments and subagent reports. The description excludes code, quoted error output and copied text.
+The name is `ste-ai-companion`. The description tells the agent to load it before any English prose for a person. This covers chat replies, Markdown files and commit messages. It also covers pull request (PR) text and code comments. The description excludes code, quoted error output, copied text, prompts to subagents and subagent reports.
 
 ### File layout
 
@@ -81,7 +81,7 @@ The full draft is in `.claude/skills/ste-ai-companion/SKILL.md`. This report doe
 - A description starts with its subject, so the linter does not read it as an instruction.
 - No contraction and no slash between words.
 - No semicolon, exclamation mark or ellipsis.
-- An abbreviation gets its full term at first use in each reply. The introduction goes in a description, because an instruction cannot contain parentheses.
+- An abbreviation gets its full term at first use in a new file or on a new subject. A term that the reader already uses needs no introduction. The introduction goes in a description, because an instruction cannot contain parentheses.
 - All literal text goes in a code span or a fenced block. This includes paths, commands, tool names, error text and bad examples.
 
 The draft passes the linter with zero `error` lines:
@@ -125,7 +125,7 @@ The prototype generator is `.tmp/research/gen-word-list.mjs`. It is not committe
 | `no-contractions` | A closed list of contractions | No contractions at all | The skill is stricter. `I'm`, `I've`, `I'll` and `Here's` pass the linter. |
 | `punctuation-constraints` | Six checks. The list is in `punctuationConstraintsRule`. | The same list | The slash check blocks `Write/Edit` outside backticks. The skill teaches backticks. |
 | `no-repeated-words` | A doubled word | Not taught | None. An agent seldom makes this error. |
-| `abbreviation-introduction` | First use without its full term | Full term at first use in each reply | Real conflict with chat use. See section 4. |
+| `abbreviation-introduction` | Off by default. First use without its full term. | Full term at first use in a new context | None while the rule is off. See section 4. |
 | `number-unit-format` | Space between number and unit | One line | None |
 | `list-instruction-structure` | Item punctuation, item capitals, sentences per step | The same three shapes | The punctuation check fails an item that ends with a closing quote or backtick. |
 | `one-instruction-per-sentence` | Two verbs joined by `and`, `or` or `then` | One action in each instruction | The linter makes errors in both directions. See section 4. |
@@ -178,7 +178,7 @@ The `info` candidates were on almost every sample. An example is `Pronoun with 5
 | `no-contractions` | Keep, add entries | Add these forms: `I'm I've I'll I'd here's he's she's who's where's how's shan't ain't`. |
 | `punctuation-constraints` | Keep | All observed hits were real. |
 | `no-repeated-words` | Keep | No observed noise. |
-| `abbreviation-introduction` | Change for chat | Each reply is a new document, so `PR` fails in every reply. The chat profile must add a list of terms that a chat reader knows, such as `PR`, `UI` and `LLM`. A second choice is to demote the rule to `warning` in chat. |
+| `abbreviation-introduction` | Done: off by default | Each reply is a new document, so `PR` failed in every reply. The user decided to turn the rule off by default (PR 186). A reader who does not know a term can ask. The skill tells the agent to introduce a term at first use in a new context. |
 | `number-unit-format` | Keep | No observed noise. |
 | `list-instruction-structure` | Keep, fix one check | Treat a closing quote or backtick after the full stop as a full stop. |
 | `one-instruction-per-sentence` | Demote to `warning` in chat until fixed | It blocks `Replace the gasket and seal.` It misses instructions with a code span after the verb. After the fix it goes back to `error`. |
@@ -219,7 +219,7 @@ A `MessageDisplay` hook could hold back each batch and show the text only at the
 | Text | Event | Input field | Notes |
 | --- | --- | --- | --- |
 | Final chat reply | `Stop` | `last_assistant_message` | `decision: "block"` with a `reason` makes the agent continue. |
-| Subagent report | None | None | Not checked. The user decided that the hook must not check subagent reports. The skill still teaches the style to subagents. |
+| Subagent report | None | None | Not checked. The user decided that the rules must not affect subagents. The hook does not check subagent reports, and the skill description excludes them. |
 | File write | `PreToolUse` on `Write` and `Edit` | `tool_input` | The existing hook. It stays. |
 | Commit message | `PreToolUse` on `Bash` with `if: "Bash(git commit *)"` | `tool_input.command` | The hook must parse `-m` and `-F` values. On any parse doubt it allows the call. |
 | Pull request text | `PreToolUse` on `Bash` with `if: "Bash(gh pr create *)"`, and on the GitHub tool for a new pull request | `tool_input` | Same rule for parse doubt. |
@@ -284,10 +284,9 @@ Process start and module load cost most of the time. The analysis of a short rep
 The `reason` text must be short and exact. One line for each finding, with at most 10 lines. The reference caps the text at `10,000 characters`.
 
 ```text
-ste-ai found 3 problems in your last reply. Rewrite only these sentences.
+ste-ai found 2 problems in your last reply. Rewrite only these sentences.
 1. "Let me know if you'd like me to open a PR!"
    - no-contractions: write "you would".
-   - abbreviation-introduction: write "pull request" in place of "PR".
    - punctuation-constraints: end with a full stop.
 ```
 
@@ -315,7 +314,7 @@ Acceptance: `printf "It's done.\n" | ste-ai lint --stdin --json` reports `no-con
 
 Dependency: none. The profile is a shared configuration file.
 
-Acceptance: the samples in section 4 give no `abbreviation-introduction` finding for `PR`, `UI` or `LLM`. They give no candidate finding.
+Acceptance: the samples in section 4 give no candidate finding.
 
 ### Step 4: agent message format
 
@@ -366,5 +365,4 @@ Decided by the user: the default mode is "correct now", and a second reply on th
 
 Questions for the user:
 
-- Which abbreviations can chat replies use with no introduction?
 - Must the existing `ste-ai-prose-style` skill merge into the companion skill?

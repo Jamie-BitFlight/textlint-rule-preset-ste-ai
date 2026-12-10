@@ -1,6 +1,6 @@
 ---
 name: ste-ai-companion
-description: Use this skill before you write any English prose for a person. This includes chat replies, Markdown files, commit messages, pull request text, code comments and subagent reports. It gives the sentence, word, list and code shapes that the ste-ai linter accepts, so the first draft passes. Use it even when the user does not mention style, plain English, STE or the linter. Do not use it to edit code, quoted error output or text that you copy without change.
+description: Use this skill before you write any English prose for a person. This includes chat replies, Markdown files, commit messages, pull request text and code comments. It gives the sentence, word, list and code shapes that the ste-ai linter accepts, so the first draft passes. Use it even when the user does not mention style, plain English, STE or the linter. Do not use it for code, quoted error output, text that you copy without change, prompts to subagents or reports that a subagent writes for its parent agent.
 ---
 
 # Write prose that the ste-ai linter accepts
@@ -40,8 +40,9 @@ The linter reads a sentence that starts with a bare verb as an instruction. Inst
 
 - Use the short common word. The replacement list below comes from the rule pack.
 - Use the same term for the same thing in all of the text.
-- Introduce an abbreviation the first time you use it in each reply or file. Write the full term and then the abbreviation in parentheses, as in `pull request (PR)`. Do this in a description, because an instruction must not contain parentheses.
-- Common computing terms such as API, CLI, JSON and URL need no introduction.
+- Introduce an abbreviation at its first use in a new file or on a new subject in the chat. Write the full term and then the abbreviation in parentheses, as in `pull request (PR)`. Do this in a description, because an instruction must not contain parentheses.
+- A term that the reader already uses needs no introduction. In a chat, this includes each term that the user wrote. Common computing terms such as API, CLI, JSON and URL also need none.
+- The linter does not check abbreviations by default. If the reader asks what a term means, give the full term in the next reply.
 - Put a space between a number and its unit, as in `25 Nm`. Use a full stop as the decimal mark.
 
 ## Lists

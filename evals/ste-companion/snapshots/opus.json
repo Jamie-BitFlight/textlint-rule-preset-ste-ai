@@ -1727,6 +1727,621 @@
         "fallback_credit": null
       },
       "costUsd": 0.024405200000000005
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "It means you're calling `.map()` on a value that is `undefined` at the moment the component renders. Usually it's not that the data is wrong. It's that the data **isn't there yet**, or it lives at a different path than you think.\n\n## Common causes\n\n**1. Async data that hasn't loaded yet** (the most common case)\n```jsx\nconst [items, setItems] = useState();   // undefined on first render\n\nuseEffect(() => {\n  fetch('/api/items').then(r => r.json()).then(setItems);\n}, []);\n\nreturn items.map(i => <li key={i.id}>{i.name}</li>); // 💥 first render\n```\n\n**2. Wrong property path in the API response**\n```js\n// API returns { data: { results: [...] } }\nsetItems(json.results);   // undefined, should be json.data.results\n```\n\n**3. A prop that wasn't passed** (or was misspelled)\n```jsx\n<List item={data} />            // parent passes \"item\"\nfunction List({ items }) { ... } // child expects \"items\" → undefined\n```\n\n**4. A state update that replaced the array**, e.g. `setItems(response)` when `response` is an object, or a reducer that forgets to return state.\n\n## Fixes\n\n**Initialize state as an empty array** (fixes cause #1):\n```jsx\nconst [items, setItems] = useState([]);\n```\n\n**Default props:**\n```jsx\nfunction List({ items = [] }) { ... }\n```\n\n**Guard at render time:**\n```jsx\n{items?.map(i => <li key={i.id}>{i.name}</li>)}\n// or show a loading state explicitly:\nif (!items) return <p>Loading…</p>;\n```\n\n**Verify the data shape** for causes #2 and #3:\n```js\nconsole.log('items:', items);\n```\nYou can also inspect props/state in React DevTools. If you see an object instead of an array, fix the path you're reading from.\n\n## Recommendation\n\nStart with `useState([])` and/or a default prop value. That covers most cases cleanly. If the error persists, log the value right before `.map()`. If it's still `undefined` after loading, you have a path or prop-name mismatch rather than a timing issue. Be careful with `?.` on its own: it hides the crash, but it can also hide a real bug where the data never arrives.\n\nIf you share the component (or point me to the file), I can identify the exact cause.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1113,
+        "cache_read_input_tokens": 1639,
+        "output_tokens": 758,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1113,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 758,
+            "cache_read_input_tokens": 1639,
+            "cache_creation_input_tokens": 1113,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1113
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0243998
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "A conceptual question; no code was shared. Answer directly.\n\n## What it means\n\nYou're calling `.map()` on something that is `undefined` at the moment the component renders. For example:\n\n```jsx\nfunction UserList({ users }) {\n  return users.map(u => <li key={u.id}>{u.name}</li>); // 💥 if users is undefined\n}\n```\n\nJavaScript can't look up a property (`map`) on `undefined`, so it throws.\n\n## Common causes\n\n1. **Async data not loaded yet.** The most frequent cause. State starts as `undefined` and is filled in later by a fetch:\n   ```jsx\n   const [items, setItems] = useState();        // undefined on first render\n   useEffect(() => { fetch(...).then(r => r.json()).then(setItems); }, []);\n   return items.map(...);                        // crashes before data arrives\n   ```\n2. **Prop not passed** (or misspelled) by the parent: `<UserList user={data} />` instead of `users`.\n3. **Wrong shape from the API.** The array is nested, e.g. `data.results`, but you're mapping `data.items`.\n4. **State overwritten** with a non-array, e.g. `setItems(response)` instead of `setItems(response.data)`.\n\n## Fixes\n\n**Initialize state as an empty array** (best fix for cause 1):\n```jsx\nconst [items, setItems] = useState([]);\n```\n\n**Default the prop:**\n```jsx\nfunction UserList({ users = [] }) { ... }\n```\n\n**Guard with optional chaining** (renders nothing instead of crashing):\n```jsx\n{items?.map(item => <li key={item.id}>{item.name}</li>)}\n```\n\n**Handle loading and error states explicitly** (most robust):\n```jsx\nif (loading) return <p>Loading…</p>;\nif (error) return <p>Something went wrong.</p>;\nif (!Array.isArray(items)) return null;\nreturn <ul>{items.map(...)}</ul>;\n```\n\n## How to find the actual culprit\n\n- The stack trace points to the file and line. Check what variable `.map` is called on there.\n- Add `console.log(theVariable)` just before the `.map` to see its value on each render.\n- Inspect the API response in DevTools → Network to confirm the real data shape.\n\nIf you share the component (or point me to the file), I can identify the exact cause.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 2151,
+        "output_tokens": 773,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 773,
+            "cache_read_input_tokens": 2151,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0207062
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "## What the error means\n\nYour code calls `.map()` on a value that is `undefined`. JavaScript cannot find a `map` property on `undefined`, so it stops and shows this error.\n\nFor example, this line causes the error when `items` is `undefined`:\n\n```jsx\n{items.map(item => <li key={item.id}>{item.name}</li>)}\n```\n\n## Common causes\n\n1. **The data is not loaded yet.** You get data from an API in `useEffect`. React renders the component one time before the data arrives. During that first render, the value is `undefined`.\n2. **The state has no initial value.** You wrote `useState()` and not `useState([])`.\n3. **The parent does not send the prop.** The child expects `items`, but the parent does not pass it, or passes it with a different name.\n4. **The data has a different shape.** The API returns `{ data: { items: [...] } }`, but your code reads `response.items`.\n\n## How to fix it\n\nDo the steps that follow.\n\n### 1. Find the value that is `undefined`\n\nLook at the line number in the error stack trace. Find the `.map()` call on that line. Add a log before it:\n\n```jsx\nconsole.log('items:', items);\n```\n\n### 2. Set an initial value for state\n\nUse an empty array as the initial value:\n\n```jsx\nconst [items, setItems] = useState([]);\n```\n\n### 3. Set a default value for props\n\n```jsx\nfunction ItemList({ items = [] }) {\n  return <ul>{items.map(item => <li key={item.id}>{item.name}</li>)}</ul>;\n}\n```\n\n### 4. Use optional chaining when the value can be missing\n\n```jsx\n{items?.map(item => <li key={item.id}>{item.name}</li>)}\n```\n\nThis returns `undefined` and renders nothing when `items` is `undefined`.\n\n### 5. Show a loading state\n\nThis is the best fix when the data comes from an API:\n\n```jsx\nif (!items) return <p>Loading...</p>;\nreturn <ul>{items.map(item => <li key={item.id}>{item.name}</li>)}</ul>;\n```\n\n### 6. Make sure that you store the correct part of the response\n\n```jsx\nconst res = await fetch('/api/items');\nconst json = await res.json();\nconsole.log(json);       // Examine the shape of the data\nsetItems(json.data);     // Store the array, not the full object\n```\n\n## Recommendation\n\nStart with steps 1 and 2. They fix most cases. If you send me the component code, I can find the specific cause.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1113,
+        "cache_read_input_tokens": 1676,
+        "output_tokens": 833,
+        "output_tokens_details": {
+          "thinking_tokens": 32
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1113,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 833,
+            "cache_read_input_tokens": 1676,
+            "cache_creation_input_tokens": 1113,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1113
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.025907200000000005
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "## What the error means\n\nYour code calls `.map()` on a value. That value is `undefined`, not an array. JavaScript cannot find a `map` property on `undefined`, so it stops and shows this error.\n\nUsually, this occurs on the first render. Your data is not available yet, but the component tries to show it.\n\n## Common causes\n\n1. **The data comes from an API.** The first render occurs before the fetch is complete. The state value is `undefined` during that render.\n2. **The initial state has no value.** For example, `useState()` gives `undefined`.\n3. **A prop is missing.** The parent component does not send the prop, or sends it with a different name.\n4. **The data shape is different.** For example, the API returns `{ items: [...] }`, but your code uses `data.products`.\n\n## How to fix the error\n\n### Fix 1: Set an empty array as the initial state\n\n```jsx\n// Incorrect: items is undefined on the first render\nconst [items, setItems] = useState();\n\n// Correct: items is an empty array on the first render\nconst [items, setItems] = useState([]);\n```\n\n### Fix 2: Use optional chaining\n\n```jsx\n{items?.map((item) => (\n  <li key={item.id}>{item.name}</li>\n))}\n```\n\nIf `items` is `undefined`, this code returns `undefined`. React shows nothing and does not stop.\n\n### Fix 3: Set a default value for a prop\n\n```jsx\nfunction ItemList({ items = [] }) {\n  return items.map((item) => <li key={item.id}>{item.name}</li>);\n}\n```\n\n### Fix 4: Show a loading state\n\n```jsx\nif (!items) {\n  return <p>Loading...</p>;\n}\n\nreturn items.map((item) => <li key={item.id}>{item.name}</li>);\n```\n\n## How to find the cause\n\n1. Find the line number in the error message.\n2. Add `console.log(items)` before the `.map()` call.\n3. Look at the browser console. Make sure the value is an array.\n4. If the value is an object, find the correct property that has the array.\n5. If the value is `undefined`, examine the parent component or the API response.\n\n## Recommendation\n\nUse Fix 1 for state, and Fix 3 for props. These fixes remove the cause. Use Fix 2 only as an added safety step. Fix 2 can hide data problems.\n\nIf you send me your component code, I can find the specific cause.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 2188,
+        "output_tokens": 823,
+        "output_tokens_details": {
+          "thinking_tokens": 58
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 823,
+            "cache_read_input_tokens": 2188,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0217136
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "skill",
+      "rep": 0,
+      "text": "This error means that your code calls `.map()` on a value that is `undefined`. React stops the render and shows this error.\n\n## Why this occurs\n\nThe `.map()` method exists only on arrays. In your component, the value before `.map()` is not an array at the time of the render. These are the usual causes:\n\n- The state starts as `undefined`. For example, `useState()` has no start value.\n- The data comes from an API call. The first render occurs before the response arrives.\n- The API response has a different shape from what you expect. For example, the array is at `data.items` and not at `data`.\n- The parent component does not send the prop, or it sends the prop with a different name.\n\n## How to fix it\n\n### 1. Give the state an empty array as its start value\n\nThis is the most common fix.\n\n```jsx\n// Before: items is undefined on the first render\nconst [items, setItems] = useState();\n\n// After: items is an empty array on the first render\nconst [items, setItems] = useState([]);\n```\n\n### 2. Give the prop a default value\n\nUse this fix when the array comes from a parent component.\n\n```jsx\nfunction List({ items = [] }) {\n  return items.map((item) => <li key={item.id}>{item.name}</li>);\n}\n```\n\n### 3. Use optional chaining\n\nThe `?.` operator returns `undefined` and does not call `.map()` when the value is `undefined`. React renders nothing for `undefined`.\n\n```jsx\n{items?.map((item) => <li key={item.id}>{item.name}</li>)}\n```\n\n### 4. Show a loading state\n\nUse this fix when you want the user to see that the data is not ready.\n\n```jsx\nif (!items) {\n  return <p>Loading...</p>;\n}\n\nreturn items.map((item) => <li key={item.id}>{item.name}</li>);\n```\n\n### 5. Examine the shape of the API response\n\nLog the response before you put it in the state:\n\n```jsx\nuseEffect(() => {\n  fetch('/api/items')\n    .then((res) => res.json())\n    .then((data) => {\n      console.log(data); // Is the array at data, data.items or data.results?\n      setItems(data.items ?? []);\n    });\n}, []);\n```\n\n## Find the cause\n\n1. Open the browser console.\n2. Read the stack trace to find the line with `.map()`.\n3. Add `console.log` before that line to see the value.\n\nFix 1 or fix 2 usually stops the error. Fix 5 finds the cause when the array is at a different path in the response.\n\nIf you send me the component code, I can find the exact cause.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1113,
+        "cache_read_input_tokens": 3952,
+        "output_tokens": 985,
+        "output_tokens_details": {
+          "thinking_tokens": 185
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1113,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 985,
+            "cache_read_input_tokens": 3952,
+            "cache_creation_input_tokens": 1113,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1113
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.029402400000000002
+    },
+    {
+      "caseId": "explain-error",
+      "arm": "skill",
+      "rep": 1,
+      "text": "This error means that your code calls `.map()` on a value that is `undefined`.\n\nIn most cases, the value is an array that comes from props, state or an API response. The component renders before the data is there. At that time, the variable is `undefined`, so `.map()` fails.\n\n## Common causes\n\n- The state has no start value, as in `useState()`.\n- The data comes from a fetch, and the first render occurs before the fetch ends.\n- The parent component does not send the prop.\n- The property name is wrong, or the array is in a nested object.\n\n## Fixes\n\n### Give the state an empty array as the start value\n\nThis is the most common fix.\n\n```jsx\nconst [items, setItems] = useState([]);\n```\n\n### Give the prop a default value\n\n```jsx\nfunction ItemList({ items = [] }) {\n  return items.map((item) => <li key={item.id}>{item.name}</li>);\n}\n```\n\n### Use optional chaining\n\nThis fix renders nothing while the value is `undefined`.\n\n```jsx\n{items?.map((item) => <li key={item.id}>{item.name}</li>)}\n```\n\n### Show a loading state\n\n```jsx\nif (!items) return <p>Loading...</p>;\nreturn items.map((item) => <li key={item.id}>{item.name}</li>);\n```\n\n### Make sure that you map the correct value\n\nAn API often sends an object that contains the array. Log the response to see its shape.\n\n```jsx\nconst data = await res.json();\nconsole.log(data); // For example: { items: [...] }\nsetItems(data.items); // Not setItems(data)\n```\n\nFix the cause first. The first fix and the last fix usually do this. Optional chaining only hides the symptom.\n\nDo you want me to look at your component? If you send the code, I can find the exact cause.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 4464,
+        "output_tokens": 1072,
+        "output_tokens_details": {
+          "thinking_tokens": 517
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1072,
+            "cache_read_input_tokens": 4464,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0271488
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "The cache change makes typical requests much faster but makes the slowest requests noticeably worse.\n\n| Metric | Before | After | Change |\n|---|---|---|---|\n| Median (p50) | 240 ms | 95 ms | **−145 ms (≈60% faster)** |\n| p99 | 800 ms | 1200 ms | **+400 ms (50% slower)** |\n\n**What this usually means:** Cache hits are cheap, which pulls the median down. Cache misses now cost more than the original request did, which pushes the tail up. Common causes:\n\n- **Miss penalty:** The request does a cache lookup, then the original work, then a cache write, all serially.\n- **Cache stampede:** Many concurrent requests miss on the same key and all hit the backend at once.\n- **Cold-start or eviction churn:** If the benchmark began with an empty cache, or the cache is too small, misses pile up.\n- **Contention or GC pressure:** Locks around the cache, or a large in-memory cache causing longer garbage-collection pauses.\n\n**Is it a net win?** That depends on what you're optimizing for. If you have user-facing SLOs on p99, or a single page fans out to many requests (so the tail is what users feel), this is a regression. If throughput and average cost matter more, it's likely a win.\n\n**Suggested next steps:**\n1. Record the cache hit rate, and get latency distributions for hits and misses separately.\n2. Check p99.9 and the maximum, plus whether the slow requests cluster in time (bursts point to a stampede or GC).\n3. Try request coalescing or single-flight for misses, populating the cache asynchronously, or a warm-up before measuring.\n4. Re-run with a warmed cache to separate cold-start effects from steady-state behavior.\n\nIf you share the benchmark output or the cache code, I can dig into which of these is the cause.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1131,
+        "cache_read_input_tokens": 1639,
+        "output_tokens": 734,
+        "output_tokens_details": {
+          "thinking_tokens": 122
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1131,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 734,
+            "cache_read_input_tokens": 1639,
+            "cache_creation_input_tokens": 1131,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1131
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.024063799999999996
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "**Result: mixed. The cache change makes typical requests much faster but makes the slowest requests worse.**\n\n| Metric | Before | After | Change |\n|---|---|---|---|\n| Median (p50) | 240 ms | 95 ms | **−145 ms (−60%)**, about 2.5× faster |\n| 99th percentile (p99) | 800 ms | 1200 ms | **+400 ms (+50%)**, 1.5× slower |\n\n**What it likely means**\n\n- Cache hits are fast, which pulls the median down.\n- Cache misses now cost more than the original path did. Likely causes are cache lookup overhead stacked on the backend call, cache population or serialization cost, lock contention or a thundering herd on cold keys, or eviction and GC pauses.\n- The latency distribution has widened. The p99/p50 ratio went from about 3.3× to about 12.6×.\n\n**Why the p99 matters**\n\nOne request in a hundred now takes over a second. If a page or API call fans out to many backend requests, the slowest one sets the response time, so users may notice the tail more than the median. For example, with 10 parallel calls, roughly 10% of page loads would hit at least one p99-or-worse request.\n\n**Suggested next steps**\n\n1. Split latency by cache hit and cache miss to confirm the misses are where the tail comes from.\n2. Look at p99.9 and the maximum, plus the hit rate during the benchmark. A cold-start or warm-up period can inflate the tail.\n3. Check for stampedes on misses (request coalescing or single-flight can help) and for synchronous cache writes on the request path.\n4. Run the benchmark again a few times to rule out noise, since p99 is sensitive to small sample sizes.\n\nWhether to ship depends on your SLO. If it targets the median, this is a clear win. If it targets p99, it's a regression that needs fixing first.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 2169,
+        "output_tokens": 668,
+        "output_tokens_details": {
+          "thinking_tokens": 49
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 668,
+            "cache_read_input_tokens": 2169,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0186098
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "# Benchmark result: cache change\n\n| Metric | Before | After | Change |\n|---|---|---|---|\n| Median request time | 240 ms | 95 ms | 145 ms faster (60% decrease) |\n| 99th percentile request time | 800 ms | 1200 ms | 400 ms slower (50% increase) |\n\n## Summary\n\nThe cache change makes most requests faster. The median request time is now less than half of the old value.\n\nThe slowest 1% of requests are now slower. These requests take 400 ms more than before the change.\n\n## Possible causes of the slower 99th percentile\n\n- **Cache misses:** A miss can cost more than a request with no cache. The system does a cache lookup, then a backend call, then a cache write.\n- **Cold cache:** Requests at the start of the benchmark can find an empty cache.\n- **Lock contention:** Many requests for the same missing key can wait on one lock or one backend call.\n- **Eviction or expiry:** Many entries can expire at the same time. Then many requests go to the backend together.\n- **Memory pressure:** A large cache can cause more garbage collection pauses.\n\n## Recommended next steps\n\n1. Measure the cache hit rate during the benchmark.\n2. Compare the request times for cache hits and for cache misses.\n3. Do the benchmark again with a warm cache. Then compare the 99th percentile.\n4. Look at the times when slow requests occur. Find out if they occur together in groups.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1130,
+        "cache_read_input_tokens": 1676,
+        "output_tokens": 667,
+        "output_tokens_details": {
+          "thinking_tokens": 195
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1130,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 667,
+            "cache_read_input_tokens": 1676,
+            "cache_creation_input_tokens": 1130,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1130
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0227232
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "instruction",
+      "rep": 1,
+      "text": "# Benchmark Result: Cache Change\n\n## Summary\n\nThe cache change makes most requests faster. But the slowest requests are now slower.\n\n| Metric | Before | After | Change |\n|---|---|---|---|\n| Median (p50) | 240 ms | 95 ms | 145 ms faster (60% decrease) |\n| 99th percentile (p99) | 800 ms | 1200 ms | 400 ms slower (50% increase) |\n| p99 ÷ p50 | 3.3 | 12.6 | Spread is almost 4 times larger |\n\n## What the Result Shows\n\n1. The cache gives a good improvement for typical requests. Half of the requests now finish in 95 ms or less.\n2. The worst 1% of requests now take 1200 ms or more. Before the change, they took 800 ms or more.\n3. The distribution is now bimodal, or close to bimodal. Cache hits are fast. Some other requests are much slower than before.\n\n## Possible Causes of the Slower p99\n\n- **Cache-miss overhead.** On a miss, the request must do the cache lookup, the original work, and the cache write.\n- **Cold cache.** If the benchmark starts with an empty cache, the first requests are all misses.\n- **Cache stampede.** Many requests can miss on the same key at the same time and all do the slow work.\n- **Lock contention.** A shared lock on the cache can block requests under high load.\n- **Eviction or memory pressure.** A large cache can cause more garbage collection pauses or swapping.\n\n## Recommended Checks\n\n1. Record the cache hit rate during the benchmark.\n2. Compare the latency of hits and misses separately.\n3. Run the benchmark again after a warm-up period. This shows if a cold cache causes the slow requests.\n4. Measure p99.9 and the maximum time. These values show how bad the tail is.\n5. If the service has a latency target for p99, do not release the change until you find the cause.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 602,
+        "cache_read_input_tokens": 2206,
+        "output_tokens": 851,
+        "output_tokens_details": {
+          "thinking_tokens": 216
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 602,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 851,
+            "cache_read_input_tokens": 2206,
+            "cache_creation_input_tokens": 602,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 602
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0222852
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "skill",
+      "rep": 0,
+      "text": "The cache change makes typical requests faster, but it makes the slowest requests slower.\n\n- **Median request time**: The time went down from 240 ms to 95 ms. This is a decrease of 145 ms, or about 60 %.\n- **99th percentile request time**: The time went up from 800 ms to 1200 ms. This is an increase of 400 ms, or 50 %.\n\nMost users get a faster response. But the slowest 1 % of requests now take 400 ms more. Cache misses, cache fills or lock contention can cause a slow tail of this type. A trace of the slowest requests can show the cause.\n\nDo you want me to look at the cache code for the cause of the slow tail?",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1130,
+        "cache_read_input_tokens": 3952,
+        "output_tokens": 382,
+        "output_tokens_details": {
+          "thinking_tokens": 162
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1130,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 382,
+            "cache_read_input_tokens": 3952,
+            "cache_creation_input_tokens": 1130,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1130
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.017478399999999998
+    },
+    {
+      "caseId": "perf-result",
+      "arm": "skill",
+      "rep": 1,
+      "text": "The cache change made most requests faster, but it made the slowest requests slower.\n\n- **Median request time:** The time went down from 240 ms to 95 ms. This is a decrease of 145 ms, or about 60 percent.\n- **99th percentile (p99) request time:** The time went up from 800 ms to 1200 ms. This is an increase of 400 ms, or 50 percent.\n\nThe typical request is now much faster. But the slowest 1 percent of requests now take 400 ms longer. A possible cause is the cost of a cache miss or a cache fill. Examine the slow requests to find the cause.\n\nIs the p99 time important for this service? If it is, do not accept the change before you find the cause of the p99 increase.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 600,
+        "cache_read_input_tokens": 4482,
+        "output_tokens": 454,
+        "output_tokens_details": {
+          "thinking_tokens": 222
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 600,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 454,
+            "cache_read_input_tokens": 4482,
+            "cache_creation_input_tokens": 600,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 600
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0147844
+    },
+    {
+      "caseId": "plan",
+      "arm": "baseline",
+      "rep": 0,
+      "text": "# Plan: Per-API-Key Rate Limiting for Express\n\n**Goal:** Cap each API key at 100 requests per minute and return `429 Too Many Requests` once the cap is hit.\n\n## 1. Pick the approach\n- Use **`express-rate-limit`**, which is mature and supports custom keys and stores.\n- For a single instance, the default in-memory store is fine. For multiple instances or a load-balanced setup, use **`rate-limit-redis`** with Redis. That way the counts are shared across instances.\n\n## 2. Install\n```bash\nnpm install express-rate-limit\n# if multi-instance:\nnpm install rate-limit-redis redis\n```\n\n## 3. Create the limiter middleware (`middleware/rateLimit.js`)\n```js\nconst rateLimit = require('express-rate-limit');\n\nmodule.exports = rateLimit({\n  windowMs: 60 * 1000,            // 1 minute\n  limit: 100,                     // 100 requests per window per key\n  standardHeaders: 'draft-7',     // RateLimit-* headers\n  legacyHeaders: false,\n  keyGenerator: (req) => req.get('x-api-key'), // key by API key, not IP\n  handler: (req, res, next, options) => {\n    res.status(429).json({\n      error: 'rate_limit_exceeded',\n      message: 'Limit of 100 requests per minute exceeded.',\n      retryAfterSeconds: Math.ceil(options.windowMs / 1000),\n    });\n  },\n});\n```\n- Add `store: new RedisStore({ sendCommand: (...args) => client.sendCommand(args) })` if you're using Redis.\n\n## 4. Wire it in the correct order\n1. Run **API key authentication first**, so missing or invalid keys are rejected with 401 before the limiter runs. This also means unauthenticated traffic can't fill up the limiter with junk keys.\n2. Then apply the limiter to the protected routes:\n   ```js\n   app.use('/api', authenticateApiKey, apiKeyRateLimiter);\n   ```\n3. If the app runs behind a proxy, set `app.set('trust proxy', 1)`. This only matters if you ever fall back to IP-based limiting.\n\n## 5. Edge cases\n- **No key present:** auth should already block these. As a fallback, you could use `keyGenerator` to key by IP instead.\n- **Health checks and internal routes:** exclude them using `skip: (req) => req.path === '/health'`.\n- **Per-key tiers (later):** `limit` can be a function, e.g. `limit: (req) => req.apiKey.tier === 'pro' ? 1000 : 100`.\n\n## 6. Test\n- Unit and integration tests with `supertest`:\n  - 100 requests with one key all return 200.\n  - The 101st request returns 429 with the JSON body and a `Retry-After` or `RateLimit-Reset` header.\n  - A different key is unaffected.\n  - After the window resets (use fake timers or a short `windowMs` in tests), requests succeed again.\n- If you're using Redis, run one test against a real Redis instance to confirm limits are shared across processes.\n\n## 7. Rollout\n- Log 429s with the API key ID (hashed, not the raw key) so you can spot abusive or misconfigured clients.\n- Document the limit and the 429 response format for API consumers.\n- Optionally, ship in \"log-only\" mode first: count requests without blocking, to check that 100/min doesn't break legitimate clients.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1117,
+        "cache_read_input_tokens": 1639,
+        "output_tokens": 1165,
+        "output_tokens_details": {
+          "thinking_tokens": 0
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1117,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1165,
+            "cache_read_input_tokens": 1639,
+            "cache_creation_input_tokens": 1117,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1117
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0325718
+    },
+    {
+      "caseId": "plan",
+      "arm": "baseline",
+      "rep": 1,
+      "text": "# Plan: Per-API-Key Rate Limiting (100 req/min, 429 on limit)\n\n## 1. Choose the approach\nUse **`express-rate-limit`** with a **Redis store** (`rate-limit-redis`). Redis keeps counts consistent across multiple instances and restarts. An in-memory store is fine only for a single-instance setup or local development.\n\n```bash\nnpm install express-rate-limit rate-limit-redis redis\n```\n\n## 2. Create the limiter middleware (`middleware/rateLimit.js`)\n```js\nconst { rateLimit } = require('express-rate-limit');\nconst { RedisStore } = require('rate-limit-redis');\nconst { createClient } = require('redis');\n\nconst redis = createClient({ url: process.env.REDIS_URL });\nredis.connect();\n\nmodule.exports = rateLimit({\n  windowMs: 60 * 1000,          // 1 minute\n  limit: 100,                    // 100 requests per window per key\n  standardHeaders: 'draft-7',    // RateLimit-* headers\n  legacyHeaders: false,\n  keyGenerator: (req) => req.apiKey,   // set by auth middleware\n  handler: (req, res, _next, options) => {\n    res.set('Retry-After', Math.ceil(options.windowMs / 1000));\n    res.status(429).json({\n      error: 'Too Many Requests',\n      message: 'Rate limit of 100 requests per minute exceeded.',\n    });\n  },\n  store: new RedisStore({\n    sendCommand: (...args) => redis.sendCommand(args),\n    prefix: 'rl:',\n  }),\n});\n```\n\n## 3. Wire it in after API-key authentication\nThe limiter must run **after** the API key has been validated. Otherwise, invalid or random keys each get their own fresh bucket.\n\n```js\napp.use('/api', authenticateApiKey, rateLimiter, apiRouter);\n```\n\n- `authenticateApiKey` validates the key and sets `req.apiKey`, or returns 401.\n- Requests with a missing or invalid key never reach the limiter. If you need protection there too, add a separate IP-based limiter in front of auth.\n\n## 4. Decide on edge cases\n- **Redis outage:** choose fail-open (allow traffic) or fail-closed (reject). `express-rate-limit` supports `passOnStoreError: true` for fail-open.\n- **Proxies:** set `app.set('trust proxy', ...)` correctly if you add any IP-based limiting.\n- **Exemptions:** use the `skip` option for health checks or internal keys if needed.\n- **Window type:** this is a fixed window, so a client can make up to 200 requests across a window boundary. If that matters, use a sliding window, for example `rate-limiter-flexible` or a Redis sorted-set approach.\n\n## 5. Test\n- Unit/integration test with `supertest`:\n  - Requests 1–100 return 200.\n  - Request 101 returns 429 with a JSON body and a `Retry-After` header.\n  - A second API key is unaffected by the first key's usage.\n  - The counter resets after the window. Use fake timers or a short `windowMs` in the test config.\n- Check that the `RateLimit-*` headers appear on normal responses.\n\n## 6. Roll out\n- Document the limit and the 429 response format in the API docs.\n- Add logging or metrics for 429s per key, to spot abusive clients or limits set too low.\n- Optionally, deploy in \"log-only\" mode first by using a handler that logs and calls `next()`, then enforce.\n\n---\n\nI can implement this in your codebase if you point me to it. The working directory is currently empty.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 601,
+        "cache_read_input_tokens": 2156,
+        "output_tokens": 1245,
+        "output_tokens_details": {
+          "thinking_tokens": 28
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 601,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1245,
+            "cache_read_input_tokens": 2156,
+            "cache_creation_input_tokens": 601,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 601
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.0301472
+    },
+    {
+      "caseId": "plan",
+      "arm": "instruction",
+      "rep": 0,
+      "text": "# Plan: Add Rate Limiting to the Express API\n\n## Goal\n\nLimit each API key to 100 requests in each 1-minute window. When a client goes above the limit, send an HTTP 429 response.\n\n## Step 1: Select the tool\n\n1. Use the `express-rate-limit` package. It is stable and has a small footprint.\n2. If you run more than one server instance, also use `rate-limit-redis`. This keeps one shared count for all instances.\n\n## Step 2: Install the packages\n\n```bash\nnpm install express-rate-limit\nnpm install rate-limit-redis redis   # Only for more than one instance\n```\n\n## Step 3: Make the limiter\n\nPut the limiter in a new file, `middleware/rateLimit.js`:\n\n```js\nconst { rateLimit } = require('express-rate-limit');\n\nconst apiKeyLimiter = rateLimit({\n  windowMs: 60 * 1000,          // 1 minute\n  limit: 100,                   // 100 requests for each key\n  standardHeaders: 'draft-7',   // Send RateLimit headers\n  legacyHeaders: false,\n  keyGenerator: (req) => req.get('x-api-key'),\n  handler: (req, res) => {\n    res.status(429).json({\n      error: 'Too many requests',\n      message: 'The limit is 100 requests each minute. Try again later.',\n    });\n  },\n});\n\nmodule.exports = { apiKeyLimiter };\n```\n\n## Step 4: Attach the limiter\n\n1. Validate the API key first. Put the limiter after the authentication middleware.\n2. Reject requests that have no API key with a 401 response. Do not count these requests against a key.\n\n```js\napp.use('/api', authenticateApiKey, apiKeyLimiter);\n```\n\n## Step 5: Add a shared store (more than one instance only)\n\n1. Connect to Redis.\n2. Add `store: new RedisStore({ sendCommand: ... })` to the limiter options.\n3. Make sure that all instances use the same Redis server.\n\n## Step 6: Test the limiter\n\n1. Send 100 requests with one API key. Make sure that all requests succeed.\n2. Send one more request. Make sure that the response is 429.\n3. Send a request with a different key. Make sure that it succeeds.\n4. Wait 1 minute. Make sure that the first key works again.\n5. Make sure that the response has the `RateLimit` and `Retry-After` headers.\n\n## Step 7: Monitor the limiter\n\n1. Log each 429 response with the API key ID. Do not log the full key.\n2. Examine the logs after release. Adjust the limit if valid clients get 429 responses frequently.\n\n## Risks\n\n- **Memory store:** The default store keeps counts in memory. Counts reset when the server restarts. Counts are not shared between instances.\n- **Proxy:** If the API is behind a proxy, set `app.set('trust proxy', 1)`. This is necessary only if you also limit by IP address.",
+      "usage": {
+        "input_tokens": 2,
+        "cache_creation_input_tokens": 1120,
+        "cache_read_input_tokens": 1676,
+        "output_tokens": 1094,
+        "output_tokens_details": {
+          "thinking_tokens": 123
+        },
+        "server_tool_use": {
+          "web_search_requests": 0,
+          "web_fetch_requests": 0
+        },
+        "service_tier": "standard",
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 1120,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "inference_geo": "global",
+        "iterations": [
+          {
+            "input_tokens": 2,
+            "output_tokens": 1094,
+            "cache_read_input_tokens": 1676,
+            "cache_creation_input_tokens": 1120,
+            "cache_creation": {
+              "ephemeral_5m_input_tokens": 0,
+              "ephemeral_1h_input_tokens": 1120
+            },
+            "type": "message"
+          }
+        ],
+        "speed": "standard",
+        "fallback_credit": null
+      },
+      "costUsd": 0.031183199999999998
     }
   ]
 }

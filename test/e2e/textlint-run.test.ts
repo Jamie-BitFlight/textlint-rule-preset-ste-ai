@@ -2,7 +2,7 @@ import { TextlintKernel } from '@textlint/kernel';
 import type { TextlintPluginCreator } from '@textlint/types';
 import markdownPluginModule from '@textlint/textlint-plugin-markdown';
 import textPluginModule from '@textlint/textlint-plugin-text';
-import type { TextlintRuleModule } from '@textlint/types';
+import type { TextlintRuleModule, TextlintRuleOptions } from '@textlint/types';
 import { describe, expect, it, beforeEach } from 'vite-plus/test';
 
 /**
@@ -94,6 +94,25 @@ beforeEach(() => {
   clearAnalysisCache();
 });
 
+/** How many `abbreviation-introduction` findings textlint reports with these rule options. */
+async function lintAbbreviationCount(ruleOptions: boolean | TextlintRuleOptions): Promise<number> {
+  const result = await kernel.lintText('The ZQX module failed.\n', {
+    ...options([]),
+    rules: [
+      {
+        ruleId: 'abbreviation-introduction',
+        rule: createSteTextlintRule('abbreviation-introduction'),
+        options: ruleOptions,
+      },
+    ],
+  });
+  return result.messages.filter((m) => m.ruleId === 'abbreviation-introduction').length;
+}
+
+function sharedAbbreviation(enabled: boolean) {
+  return { rules: { 'abbreviation-introduction': { enabled } } };
+}
+
 describe('textlint lint run', () => {
   it('performs one complete analysis with every invoked rule option represented', async () => {
     const starts: ReadonlyMap<string, Readonly<Record<string, unknown>>>[] = [];
@@ -114,11 +133,7 @@ describe('textlint lint run', () => {
       false,
     );
     expect(starts).toHaveLength(1);
-    // textlint invoked a rule that is off by default, so the adapter turns it on.
-    expect(starts[0]?.get('abbreviation-introduction')).toEqual({
-      enabled: true,
-      additionalWellKnown: ['ASD'],
-    });
+    expect(starts[0]?.get('abbreviation-introduction')).toEqual({ additionalWellKnown: ['ASD'] });
     expect(starts[0]?.get('no-contractions')).toEqual({});
   });
 
@@ -197,10 +212,20 @@ describe('textlint lint run', () => {
     expect(
       starts.map((configuredRules) => configuredRules.get('abbreviation-introduction')),
     ).toEqual(
-      expect.arrayContaining([
-        { enabled: true, additionalWellKnown: ['ASD'] },
-        { enabled: true, additionalWellKnown: ['MIT'] },
-      ]),
+      expect.arrayContaining([{ additionalWellKnown: ['ASD'] }, { additionalWellKnown: ['MIT'] }]),
+    );
+  });
+
+  it('keeps abbreviation-introduction off until a configuration layer turns it on', async () => {
+    // Off: the bundled pack's default, and options that do not name `enabled`.
+    expect(await lintAbbreviationCount(true)).toBe(0);
+    expect(await lintAbbreviationCount({ minLength: 3 })).toBe(0);
+    // On: the rule's own options, or the shared configuration.
+    expect(await lintAbbreviationCount({ enabled: true })).toBe(1);
+    expect(await lintAbbreviationCount({ shared: sharedAbbreviation(true) })).toBe(1);
+    // An unrelated option does not override a shared disable.
+    expect(await lintAbbreviationCount({ shared: sharedAbbreviation(false), minLength: 3 })).toBe(
+      0,
     );
   });
 
@@ -532,7 +557,7 @@ describe('run-level notices, reported once regardless of which rules are enabled
         {
           ruleId: 'abbreviation-introduction',
           rule: mustGetRule('abbreviation-introduction'),
-          options: { minLength: 8, maxLength: 3 },
+          options: { enabled: true, minLength: 8, maxLength: 3 },
         },
       ],
     });
@@ -550,7 +575,7 @@ describe('run-level notices, reported once regardless of which rules are enabled
         {
           ruleId: 'abbreviation-introduction',
           rule: mustGetRule('abbreviation-introduction'),
-          options: { minLength: 8, maxLength: 3 },
+          options: { enabled: true, minLength: 8, maxLength: 3 },
         },
         {
           ruleId: 'punctuation-constraints',
@@ -594,12 +619,11 @@ describe('run-level notices, reported once regardless of which rules are enabled
 });
 
 describe('preset shape', () => {
-  it('exposes one rule module per core rule and enables each rule the bundled pack enables', () => {
+  it('exposes one rule module per core rule and starts them all by default', () => {
+    // The preset starts every rule. The bundled pack's `enabled` decides inside the shared
+    // configuration merge, so `.ste-ai.json` can turn on a rule that the pack turns off.
     expect(Object.keys(rules)).toHaveLength(14);
-    const offByDefault = Object.entries(rulesConfig)
-      .filter(([, enabled]) => !enabled)
-      .map(([ruleId]) => ruleId);
-    expect(offByDefault).toEqual(['abbreviation-introduction']);
+    expect(Object.values(rulesConfig).every((v) => v === true)).toBe(true);
     for (const rule of Object.values(rules)) {
       expect(typeof rule).toBe('object');
       expect('linter' in rule && 'fixer' in rule).toBe(true);

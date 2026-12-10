@@ -120,7 +120,7 @@ Run `npx ste-ai rules` for the current list and count, or `npx ste-ai rules --js
 | `noun-cluster-candidate`       | **no** — candidate   | –                                    |
 | `ambiguous-pronoun-candidate`  | **no** — candidate   | –                                    |
 
-`abbreviation-introduction` is off by default. In short texts such as chat replies, most of its findings are noise. To turn it on, give it an options object, for example `"abbreviation-introduction": { "enabled": true }` under `preset-ste-ai` in `.textlintrc.json`, or under `rules` in `.ste-ai.json`. In `.textlintrc.json`, the value `true` does not turn it on, because textlint then uses the preset's own default.
+`abbreviation-introduction` is off by default. In short texts such as chat replies, most of its findings are noise. To turn it on, set `"abbreviation-introduction": { "enabled": true }` under `preset-ste-ai` in `.textlintrc.json`, or under `rules` in `.ste-ai.json`. The value `true`, or options without `enabled`, do not turn it on. `test/e2e/textlint-run.test.ts` pins each of these paths.
 
 Candidate rules never assert a violation. Each one detects a shape that cannot be decided lexically, and hands it to a named evaluator. With semantic analysis off, each reports `review-required` instead. Each rule's trigger, rationale, and **observed failure modes** are in [`docs/provisional-rules.md`](docs/provisional-rules.md).
 

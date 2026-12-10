@@ -1,5 +1,5 @@
 {
-  "description": "Chat replies that a coding agent writes to a user. Each case gives the facts in the prompt, so the reply needs no tools. mustInclude holds case-insensitive regular expressions: a reply that drops a fact fails the case.",
+  "description": "Chat replies that a coding agent writes to a user. Each case gives the facts in the prompt, so the reply needs no tools. mustInclude holds case-insensitive regular expressions: a reply that drops a fact fails the case. mustIncludeCaseSensitive holds expressions that must match with letter case, for example `-d` and not `-D`.",
   "cases": [
     {
       "id": "ci-failure",
@@ -29,7 +29,8 @@
     {
       "id": "safety-steps",
       "prompt": "Tell me how to delete the local branch `feature/old-ui` and its remote copy on origin. I am not sure if it has commits that are not merged.",
-      "mustInclude": ["feature/old-ui", "-d|--delete", "merge"]
+      "mustInclude": ["feature/old-ui", "merge"],
+      "mustIncludeCaseSensitive": ["branch -d\\b", "push origin (--delete |:)"]
     },
     {
       "id": "status-blocked",

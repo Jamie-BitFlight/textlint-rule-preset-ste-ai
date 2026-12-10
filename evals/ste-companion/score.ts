@@ -32,7 +32,13 @@ const snapshotSchema = z.object({
   ),
 });
 const promptsSchema = z.object({
-  cases: z.array(z.object({ id: z.string(), mustInclude: z.array(z.string()) })),
+  cases: z.array(
+    z.object({
+      id: z.string(),
+      mustInclude: z.array(z.string()),
+      mustIncludeCaseSensitive: z.array(z.string()).default([]),
+    }),
+  ),
 });
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -92,9 +98,11 @@ for (const r of snapshot.results) {
   row.errors += errors.length;
   row.words += r.text.split(/\s+/u).filter(Boolean).length;
   for (const d of errors) row.rules.set(d.ruleId, (row.rules.get(d.ruleId) ?? 0) + 1);
-  const missing = (cases.get(r.caseId)?.mustInclude ?? []).filter(
-    (p) => !new RegExp(p, 'iu').test(r.text),
-  );
+  const facts = cases.get(r.caseId);
+  const missing = [
+    ...(facts?.mustInclude ?? []).filter((p) => !new RegExp(p, 'iu').test(r.text)),
+    ...(facts?.mustIncludeCaseSensitive ?? []).filter((p) => !new RegExp(p, 'u').test(r.text)),
+  ];
   if (missing.length === 0) row.facts += 1;
   else failedFacts.push(`${r.arm} ${r.caseId}#${r.rep}: missing ${missing.join(', ')}`);
   row.outTokens.push(r.usage.output_tokens);

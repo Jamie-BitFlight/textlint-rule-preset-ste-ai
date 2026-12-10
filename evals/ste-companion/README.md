@@ -10,13 +10,13 @@ This evaluation asks one question. Does the skill make more chat replies pass th
 | `instruction` | `All output to the user should be thought through step by step and written to ASD-STE100 standards.` |
 | `skill` | The instruction, then `.claude/skills/ste-ai-companion/SKILL.md`. |
 
-The honest comparison is `skill` against `instruction`. The `skill` arm gets the skill text directly. So this evaluation does not test whether Claude Code loads the skill by itself.
+The honest comparison is `skill` against `instruction`. The `skill` arm gets the skill text directly. So this evaluation does not test whether Claude Code loads the skill by itself. The `skill` arm also does not get `references/word-list.md`, and it has no tools to read it.
 
 Each call runs `claude -p` in an empty temporary directory. The flags turn off user settings, Model Context Protocol (MCP) servers, skills and tools. So no `CLAUDE.md`, plugin or hook reaches any arm.
 
 ## Cases
 
-`prompts.json` holds chat replies that a coding agent writes to a user. Each prompt gives all the facts, so the reply needs no tools. `mustInclude` lists regular expressions for facts that the reply must keep.
+`prompts.json` holds chat replies that a coding agent writes to a user. Each prompt gives all the facts, so the reply needs no tools. `mustInclude` lists regular expressions for facts that the reply must keep. Letter case does not matter for these. `mustIncludeCaseSensitive` lists expressions that must match with letter case, for example `branch -d` and not `branch -D`.
 
 ## Scores
 

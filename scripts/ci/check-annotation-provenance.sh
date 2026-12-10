@@ -146,7 +146,7 @@ const bump = (map, k) => map.set(k, (map.get(k) ?? 0) + 1);
 // identical forgery one directory over. `fixtures/verdicts/` is where the adjudications are
 // *derived from*, so a duplicated `reviewer`/`reviewerKind` there flows the last value into every
 // record while the committed annotation and its digest stay byte-identical — the file reads as
-// human-audited and `agent=192` still matches. The same trick on `fixtures/manifest.json` makes the
+// human-audited and the `agent` count in `EXPECTED_KINDS` still matches. The same trick on `fixtures/manifest.json` makes the
 // manifest document a share-alike licence while `validate.ts` reads the permissive duplicate,
 // walking straight through the gate that exists to refuse copyleft. Scanning the whole tree also
 // covers files added later without anyone remembering this.

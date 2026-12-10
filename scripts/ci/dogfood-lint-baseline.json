@@ -20,12 +20,14 @@
     }
   },
   "docs/provisional-rules.md": {
-    "total": 5,
+    "total": 7,
     "findings": {
       "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"FULL\" is used before it is introduced. Write the full term followed by \"(FULL)\" at the first use.\ns: - `FULL` in \"Plain VACUUM (without FULL)\" (`postgres-vacuum-overview`).\n# Provisional rules > ## Deciding rules > ### abbreviation-introduction\n1": 1,
       "ste-ai/abbreviation-introduction\n[deterministic-violation][provisional] \"PPE\" is used before it is introduced. Write the full term followed by \"(PPE)\" at the first use.\nach affected employee use, the types of PPE…\".\n# Provisional rules > ## The procedural or descriptive classifier\n1": 1,
       "ste-ai/number-unit-format\n[deterministic-violation][provisional] Put a space between the number and the unit: \"2 –6\".\nt_ use of an abbreviation-shaped token (2–6 upper-case letters).\n# Provisional rules > ## Deciding rules > ### abbreviation-introduction\n1": 1,
+      "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] A slash between words is ambiguous. Write \"or\", \"and\", or two sentences.\nThe reviewer wrote \"a stated property/limitation of the directive\".\n# Provisional rules > ## Candidate-only rules > ### passive-voice-candidate\n1": 1,
       "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] Do not use an ellipsis. Write the complete statement.\naffected employee use, the types of PPE…\".\n# Provisional rules > ## The procedural or descriptive classifier\n1": 1,
+      "ste-ai/punctuation-constraints\n[deterministic-violation][provisional] Do not use an ellipsis. Write the complete statement.\nLite library **is code** that implements…\" (`sqlite-cli-description.md`).\n# Provisional rules > ## Candidate-only rules > ### passive-voice-candidate\n1": 1,
       "ste-ai/unapproved-vocabulary\n[deterministic-violation][provisional] \"terminate\" is not approved general vocabulary. Use \"stop\" or \"end\".\nIn \"terminate the cable\", the word `terminat\n# Provisional rules > ## Deciding rules > ### unapproved-vocabulary\n1": 1
     }
   },

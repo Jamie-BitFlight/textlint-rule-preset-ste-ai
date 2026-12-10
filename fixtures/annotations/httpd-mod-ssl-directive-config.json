@@ -223,7 +223,6 @@
     "#..."
   ],
   "reviewers": [
-    "codex-performance-review-2026-08-30",
     "reviewer-a",
     "rewriter-b"
   ],
@@ -335,21 +334,6 @@
       "reviewerConfidence": 0.9
     },
     {
-      "passageId": "passive-voice-candidate:s6:633",
-      "ruleId": "passive-voice-candidate",
-      "evaluatorId": "passive-voice-adjudication",
-      "quote": "is\ndisabled",
-      "span": {
-        "start": 633,
-        "end": 644
-      },
-      "verdict": "non-violation",
-      "reason": "This describes the engine's default state; it is not an instruction with a consequentially hidden actor.",
-      "reviewer": "codex-performance-review-2026-08-30",
-      "reviewerKind": "agent",
-      "reviewerConfidence": 0.97
-    },
-    {
       "passageId": "noun-cluster-candidate:s9:794",
       "ruleId": "noun-cluster-candidate",
       "evaluatorId": "noun-cluster-comprehension",
@@ -393,21 +377,6 @@
       "reviewer": "reviewer-a",
       "reviewerKind": "agent",
       "reviewerConfidence": 0.6
-    },
-    {
-      "passageId": "passive-voice-candidate:s11:997",
-      "ruleId": "passive-voice-candidate",
-      "evaluatorId": "passive-voice-adjudication",
-      "quote": "be configured",
-      "span": {
-        "start": 997,
-        "end": 1010
-      },
-      "verdict": "non-violation",
-      "reason": "This states a configuration constraint; the responsible actor is immaterial.",
-      "reviewer": "codex-performance-review-2026-08-30",
-      "reviewerKind": "agent",
-      "reviewerConfidence": 0.9
     },
     {
       "passageId": "passive-voice-candidate:s13:1144",

@@ -1144,7 +1144,8 @@ describe('one-instruction-per-sentence', () => {
   });
 
   it('flags two imperatives joined by "and" using a verb the old hardcoded list never enumerated', () => {
-    // Both verbs are intentionally present in the reviewed edit-time vocabulary.
+    // Neither "wipe" nor "trim" is in `IMPERATIVE_VERBS` (src/core/imperative-verbs.ts). This is
+    // recall from `compromise`'s grammatical tagging, not parity with the closed list.
     const result = run('Wipe the sensor lens and trim the excess cable.\n');
     expect(result.forRule(id)).toHaveLength(1);
     expect(result.forRule(id)[0]?.category).toBe('deterministic-violation');
@@ -1179,7 +1180,8 @@ describe('one-instruction-per-sentence', () => {
   });
 
   it('does not flag an inflected third-person verb inside a descriptive relative clause', () => {
-    // Inflected forms are absent from the bounded base-form action vocabulary.
+    // `compromise` tags a finite third-person verb such as "sends" as `Verb`+`PresentTense`
+    // without `Infinitive`, so it does not open a second imperative clause.
     const result = run('Install the agent, which logs events and sends reports.\n');
     expect(result.forRule(id)).toHaveLength(0);
   });
@@ -1208,7 +1210,7 @@ describe('candidate rules never assert violations', () => {
   });
 
   it('passive-voice-candidate still catches an ordinary irregular participle from the old list', () => {
-    // "known" is in the bounded irregular-participle list.
+    // "known" is in the irregular `PARTICIPLES` list, and wink-nlp tags it VERB here.
     const result = run('The value is known.\n', {
       rules: { 'passive-voice-candidate': { adjudicate: false } },
     });
@@ -1217,24 +1219,23 @@ describe('candidate rules never assert violations', () => {
     expect(result.text.slice(passive[0]?.range.start, passive[0]?.range.end)).toBe('is known');
   });
 
-  it('passive-voice-candidate accepts an adjectival false positive to avoid model startup', () => {
+  it('passive-voice-candidate does not flag the adjectival case the corpus reviewer named', () => {
     // "is disabled" in this shape ("By default X is disabled") is the corpus's own example of a
     // configuration-state reading, not a passive action (httpd-mod-ssl-directive-config.json).
-    // The edit-time profile intentionally uses the cheap surface shape and lets review discard
-    // this case. Avoiding the statistical tagger is worth this extra low-severity candidate.
+    // wink-nlp tags "disabled" ADJ here, so the tag-conditioned check emits no candidate.
     const result = run('By default the SSL Engine is disabled.\n', {
       rules: { 'passive-voice-candidate': { adjudicate: false } },
     });
-    expect(result.forRule('passive-voice-candidate')).toHaveLength(1);
+    expect(result.forRule('passive-voice-candidate')).toHaveLength(0);
   });
 
   it('passes only the participle, not an intervening adverb, to semantic review', () => {
-    const result = run('The device is automatically configured.\n', {
+    const result = run('The cable is quickly removed from the port.\n', {
       rules: { 'passive-voice-candidate': { adjudicate: true } },
     });
     const candidate = result.candidates.find((item) => item.ruleId === 'passive-voice-candidate');
-    expect(candidate?.payload['participle']).toBe('configured');
-    expect(candidate?.payload['construction']).toBe('is automatically configured');
+    expect(candidate?.payload['participle']).toBe('removed');
+    expect(candidate?.payload['construction']).toBe('is quickly removed');
   });
 
   it('noun-cluster-candidate flags a long run of content words', () => {
@@ -1256,7 +1257,9 @@ describe('candidate rules never assert violations', () => {
     ).toHaveLength(0);
   });
 
-  it('noun-cluster-candidate breaks a run on the function word "no"', () => {
+  it('noun-cluster-candidate still breaks a run on "no", which compromise mistags as Expression', () => {
+    // `compromise` tags "no" as `Expression` in ordinary sentence context, so `isFunctionWord`
+    // must still catch it through the closed-class list, not through the tag alone.
     const result = run('Check the engine has no oil pressure warning lamp fault today.\n', {
       rules: { 'noun-cluster-candidate': { adjudicate: false } },
     });

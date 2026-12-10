@@ -2,259 +2,6 @@
   "reviewer": "reviewer-d",
   "reviewerKind": "agent",
   "verdicts": {
-    "django-settings-configuration": [
-      {
-        "passageId": "ambiguous-pronoun-candidate:s8:853",
-        "ruleId": "ambiguous-pronoun-candidate",
-        "evaluatorId": "pronoun-antecedent-ambiguity",
-        "quote": "It",
-        "span": {
-          "start": 853,
-          "end": 855
-        },
-        "verdict": "non-violation",
-        "reason": "The lead-in \"Because a settings file is a Python module, the following apply:\" establishes the settings file as the subject of every bullet, so \"It doesn't allow for Python syntax errors\" has one referent. No competing candidate is grammatically available.",
-        "reviewerConfidence": 0.85
-      },
-      {
-        "passageId": "ambiguous-pronoun-candidate:s9:898",
-        "ruleId": "ambiguous-pronoun-candidate",
-        "evaluatorId": "pronoun-antecedent-ambiguity",
-        "quote": "It",
-        "span": {
-          "start": 898,
-          "end": 900
-        },
-        "verdict": "non-violation",
-        "reason": "Second bullet in a parallel list sharing the same lead-in; \"It\" is the settings file, exactly as in the bullet above. The parallel structure removes any ambiguity the local word count suggests.",
-        "reviewerConfidence": 0.85
-      },
-      {
-        "passageId": "noun-cluster-candidate:s9:912",
-        "ruleId": "noun-cluster-candidate",
-        "evaluatorId": "noun-cluster-comprehension",
-        "quote": "settings dynamically using normal Python syntax",
-        "span": {
-          "start": 912,
-          "end": 959
-        },
-        "verdict": "non-violation",
-        "reason": "This is the object-and-manner tail of \"It can assign settings dynamically using normal Python syntax\": a direct object ('settings'), an adverb ('dynamically'), and a gerund phrase with its own object ('using normal Python syntax'). It is ordinary clause structure, not a stacked noun run, and the only real noun group in it, 'normal Python syntax', is a transparent adjective-adjective-noun phrase with one obvious reading. The heuristic's word count triggered on a verb phrase, not a noun pile.",
-        "reviewerConfidence": 0.9
-      },
-      {
-        "passageId": "ambiguous-pronoun-candidate:s11:1028",
-        "ruleId": "ambiguous-pronoun-candidate",
-        "evaluatorId": "pronoun-antecedent-ambiguity",
-        "quote": "It",
-        "span": {
-          "start": 1028,
-          "end": 1030
-        },
-        "verdict": "non-violation",
-        "reason": "Third bullet of the same parallel list; the intervening code block makes the heuristic see \"For example::\" as the previous sentence, but a reader tracks the list structure and resolves \"It\" to the settings file. Referent is unambiguous.",
-        "reviewerConfidence": 0.85
-      },
-      {
-        "passageId": "ambiguous-pronoun-candidate:s17:1231",
-        "ruleId": "ambiguous-pronoun-candidate",
-        "evaluatorId": "pronoun-antecedent-ambiguity",
-        "quote": "it",
-        "span": {
-          "start": 1231,
-          "end": 1233
-        },
-        "verdict": "non-violation",
-        "reason": "\"When you use Django, you have to tell it which settings you're using\" — only Django can be told something, and it is the immediately preceding subject of the clause. The settings are the content of the telling, not the addressee.",
-        "reviewerConfidence": 0.9
-      }
-    ],
-    "node-cli-hard-negative": [
-      {
-        "passageId": "passive-voice-candidate:s4:413",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "been requested\nby",
-        "span": {
-          "start": 413,
-          "end": 430
-        },
-        "verdict": "non-violation",
-        "reason": "\"resolved as if it's been requested by require()\" names its agent explicitly and describes runtime resolution semantics, not an action the reader performs. Rewriting to an active imperative would misstate what Node does.",
-        "reviewerConfidence": 0.9
-      },
-      {
-        "passageId": "passive-voice-candidate:s5:504",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "is found",
-        "span": {
-          "start": 504,
-          "end": 512
-        },
-        "verdict": "non-violation",
-        "reason": "\"If no corresponding file is found\" is a condition on runtime behaviour; the finder is the module resolver and is irrelevant to the reader. Descriptive prose, not an instruction.",
-        "reviewerConfidence": 0.9
-      },
-      {
-        "passageId": "passive-voice-candidate:s5:523",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "is thrown",
-        "span": {
-          "start": 523,
-          "end": 532
-        },
-        "verdict": "non-violation",
-        "reason": "\"an error is thrown\" is the conventional way to state that the runtime raises an error, and the thrower is the runtime itself. Making it active would add nothing a reader needs.",
-        "reviewerConfidence": 0.9
-      },
-      {
-        "passageId": "passive-voice-candidate:s6:591",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "been requested by",
-        "span": {
-          "start": 591,
-          "end": 608
-        },
-        "verdict": "non-violation",
-        "reason": "Same construction as earlier in the section, with the agent stated as require(). It describes how Node loads the resolved path, so the actor is present and the passage is not an instruction.",
-        "reviewerConfidence": 0.9
-      },
-      {
-        "passageId": "passive-voice-candidate:s6:691",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "been requested\nby",
-        "span": {
-          "start": 691,
-          "end": 708
-        },
-        "verdict": "non-violation",
-        "reason": "The parallel \"as if it's been requested by import()\" clause names its agent and states loader semantics. The as-if framing is precisely what the passive is doing, and an active rewrite would lose it.",
-        "reviewerConfidence": 0.9
-      },
-      {
-        "passageId": "passive-voice-candidate:s7:736",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "was started",
-        "span": {
-          "start": 736,
-          "end": 747
-        },
-        "verdict": "non-violation",
-        "reason": "\"The program was started with a command-line flag\" is one of a bulleted set of conditions under which a different loader applies, not a step the reader is told to take. Who started it does not affect the condition.",
-        "reviewerConfidence": 0.85
-      },
-      {
-        "passageId": "passive-voice-candidate:s7:806",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "be loaded",
-        "span": {
-          "start": 806,
-          "end": 815
-        },
-        "verdict": "non-violation",
-        "reason": "\"forces the entry point to be loaded with ECMAScript module loader\" already names the forcing agent (the flag) and describes runtime behaviour. The loading agent is Node and is not a reader-facing choice.",
-        "reviewerConfidence": 0.9
-      }
-    ],
-    "osha-ppe-requirements": [
-      {
-        "passageId": "noun-cluster-candidate:s2:316",
-        "ruleId": "noun-cluster-candidate",
-        "evaluatorId": "noun-cluster-comprehension",
-        "quote": "extremities, protective clothing, respiratory devices",
-        "span": {
-          "start": 316,
-          "end": 369
-        },
-        "verdict": "non-violation",
-        "reason": "This is a comma-separated enumeration of three list items, each of which is a transparent two-word term. The commas tell the reader exactly how to group the words, which is the opposite of an opaque noun run.",
-        "reviewerConfidence": 0.95
-      },
-      {
-        "passageId": "passive-voice-candidate:s2:414",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "be provided",
-        "span": {
-          "start": 414,
-          "end": 425
-        },
-        "verdict": "violation",
-        "reason": "\"shall be provided, used, and maintained\" is a mandatory requirement — an instruction in substance despite the descriptive mode label — and it suppresses three different actors, most consequentially who must provide the equipment. That the surrounding standard needs a separate paragraph for employee-owned equipment shows the actor is a live question, not an obvious one, so this is a genuine hidden-agent defect rather than mere wordiness.",
-        "reviewerConfidence": 0.7
-      },
-      {
-        "passageId": "ambiguous-pronoun-candidate:s2:494",
-        "ruleId": "ambiguous-pronoun-candidate",
-        "evaluatorId": "pronoun-antecedent-ambiguity",
-        "quote": "it",
-        "span": {
-          "start": 494,
-          "end": 496
-        },
-        "verdict": "non-violation",
-        "reason": "\"wherever it is necessary by reason of hazards\" uses \"it\" either as an impersonal subject or as the protective equipment, and both readings deliver the same requirement — equipment is required where the listed hazards exist. The choice does not change what a reader must do.",
-        "reviewerConfidence": 0.8
-      },
-      {
-        "passageId": "noun-cluster-candidate:s2:547",
-        "ruleId": "noun-cluster-candidate",
-        "evaluatorId": "noun-cluster-comprehension",
-        "quote": "environment, chemical hazards, radiological hazards",
-        "span": {
-          "start": 547,
-          "end": 598
-        },
-        "verdict": "non-violation",
-        "reason": "Another comma-separated enumeration of hazard categories, each an adjective plus \"hazards\". Grouping is fixed by the commas and by repetition of the head noun, so nothing is opaque.",
-        "reviewerConfidence": 0.95
-      },
-      {
-        "passageId": "passive-voice-candidate:s8:1111",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "be performed",
-        "span": {
-          "start": 1111,
-          "end": 1123
-        },
-        "verdict": "non-violation",
-        "reason": "\"for the work to be performed\" is a reduced relative that scopes the design requirement to whatever work is at hand; the performer is deliberately unspecified because the requirement holds for any worker and any task. Naming an actor would wrongly narrow the rule.",
-        "reviewerConfidence": 0.85
-      },
-      {
-        "passageId": "noun-cluster-candidate:s12:1334",
-        "ruleId": "noun-cluster-candidate",
-        "evaluatorId": "noun-cluster-comprehension",
-        "quote": "personal protective equipment (PPE",
-        "span": {
-          "start": 1334,
-          "end": 1368
-        },
-        "verdict": "non-violation",
-        "reason": "This is the standard term of art being formally introduced together with its abbreviation, exactly the Full Name (ABC) pattern good documentation should use. Established naming outranks simplification.",
-        "reviewerConfidence": 0.95
-      },
-      {
-        "passageId": "one-instruction-per-sentence:s15",
-        "ruleId": "one-instruction-per-sentence",
-        "evaluatorId": "one-instruction-per-sentence",
-        "quote": "Select, and have each affected employee use, the types of PPE that will protect the affected employee from the hazards identified in the hazard assessment;",
-        "span": {
-          "start": 1465,
-          "end": 1620
-        },
-        "verdict": "violation",
-        "reason": "The employer is told to do two genuinely separable things: choose the PPE, and then ensure every affected employee actually wears it. These are different duties discharged at different times by different means, and the interrupting comma-clause forces the reader to hold the shared object in suspense across 100 characters before learning what is selected.",
-        "reviewerConfidence": 0.85
-      }
-    ],
     "sqlite-vacuum-space-reclaim": [
       {
         "passageId": "ambiguous-pronoun-candidate:s1:219",
@@ -385,6 +132,259 @@
         "verdict": "non-violation",
         "reason": "The agent is stated explicitly — \"by a hacker or by forensic analysis\" — so nothing is hidden, and the sentence is descriptive risk prose rather than an instruction. The passive is what keeps the deleted content in subject position where the reader's attention belongs.",
         "reviewerConfidence": 0.85
+      }
+    ],
+    "osha-ppe-requirements": [
+      {
+        "passageId": "noun-cluster-candidate:s2:316",
+        "ruleId": "noun-cluster-candidate",
+        "evaluatorId": "noun-cluster-comprehension",
+        "quote": "extremities, protective clothing, respiratory devices",
+        "span": {
+          "start": 316,
+          "end": 369
+        },
+        "verdict": "non-violation",
+        "reason": "This is a comma-separated enumeration of three list items, each of which is a transparent two-word term. The commas tell the reader exactly how to group the words, which is the opposite of an opaque noun run.",
+        "reviewerConfidence": 0.95
+      },
+      {
+        "passageId": "passive-voice-candidate:s2:414",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "be provided",
+        "span": {
+          "start": 414,
+          "end": 425
+        },
+        "verdict": "violation",
+        "reason": "\"shall be provided, used, and maintained\" is a mandatory requirement — an instruction in substance despite the descriptive mode label — and it suppresses three different actors, most consequentially who must provide the equipment. That the surrounding standard needs a separate paragraph for employee-owned equipment shows the actor is a live question, not an obvious one, so this is a genuine hidden-agent defect rather than mere wordiness.",
+        "reviewerConfidence": 0.7
+      },
+      {
+        "passageId": "ambiguous-pronoun-candidate:s2:494",
+        "ruleId": "ambiguous-pronoun-candidate",
+        "evaluatorId": "pronoun-antecedent-ambiguity",
+        "quote": "it",
+        "span": {
+          "start": 494,
+          "end": 496
+        },
+        "verdict": "non-violation",
+        "reason": "\"wherever it is necessary by reason of hazards\" uses \"it\" either as an impersonal subject or as the protective equipment, and both readings deliver the same requirement — equipment is required where the listed hazards exist. The choice does not change what a reader must do.",
+        "reviewerConfidence": 0.8
+      },
+      {
+        "passageId": "noun-cluster-candidate:s2:547",
+        "ruleId": "noun-cluster-candidate",
+        "evaluatorId": "noun-cluster-comprehension",
+        "quote": "environment, chemical hazards, radiological hazards",
+        "span": {
+          "start": 547,
+          "end": 598
+        },
+        "verdict": "non-violation",
+        "reason": "Another comma-separated enumeration of hazard categories, each an adjective plus \"hazards\". Grouping is fixed by the commas and by repetition of the head noun, so nothing is opaque.",
+        "reviewerConfidence": 0.95
+      },
+      {
+        "passageId": "passive-voice-candidate:s8:1111",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "be performed",
+        "span": {
+          "start": 1111,
+          "end": 1123
+        },
+        "verdict": "non-violation",
+        "reason": "\"for the work to be performed\" is a reduced relative that scopes the design requirement to whatever work is at hand; the performer is deliberately unspecified because the requirement holds for any worker and any task. Naming an actor would wrongly narrow the rule.",
+        "reviewerConfidence": 0.85
+      },
+      {
+        "passageId": "noun-cluster-candidate:s12:1334",
+        "ruleId": "noun-cluster-candidate",
+        "evaluatorId": "noun-cluster-comprehension",
+        "quote": "personal protective equipment (PPE",
+        "span": {
+          "start": 1334,
+          "end": 1368
+        },
+        "verdict": "non-violation",
+        "reason": "This is the standard term of art being formally introduced together with its abbreviation, exactly the Full Name (ABC) pattern good documentation should use. Established naming outranks simplification.",
+        "reviewerConfidence": 0.95
+      },
+      {
+        "passageId": "one-instruction-per-sentence:s15",
+        "ruleId": "one-instruction-per-sentence",
+        "evaluatorId": "one-instruction-per-sentence",
+        "quote": "Select, and have each affected employee use, the types of PPE that will protect the affected employee from the hazards identified in the hazard assessment;",
+        "span": {
+          "start": 1465,
+          "end": 1620
+        },
+        "verdict": "violation",
+        "reason": "The employer is told to do two genuinely separable things: choose the PPE, and then ensure every affected employee actually wears it. These are different duties discharged at different times by different means, and the interrupting comma-clause forces the reader to hold the shared object in suspense across 100 characters before learning what is selected.",
+        "reviewerConfidence": 0.85
+      }
+    ],
+    "node-cli-hard-negative": [
+      {
+        "passageId": "passive-voice-candidate:s4:413",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "been requested\nby",
+        "span": {
+          "start": 413,
+          "end": 430
+        },
+        "verdict": "non-violation",
+        "reason": "\"resolved as if it's been requested by require()\" names its agent explicitly and describes runtime resolution semantics, not an action the reader performs. Rewriting to an active imperative would misstate what Node does.",
+        "reviewerConfidence": 0.9
+      },
+      {
+        "passageId": "passive-voice-candidate:s5:504",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "is found",
+        "span": {
+          "start": 504,
+          "end": 512
+        },
+        "verdict": "non-violation",
+        "reason": "\"If no corresponding file is found\" is a condition on runtime behaviour; the finder is the module resolver and is irrelevant to the reader. Descriptive prose, not an instruction.",
+        "reviewerConfidence": 0.9
+      },
+      {
+        "passageId": "passive-voice-candidate:s5:523",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "is thrown",
+        "span": {
+          "start": 523,
+          "end": 532
+        },
+        "verdict": "non-violation",
+        "reason": "\"an error is thrown\" is the conventional way to state that the runtime raises an error, and the thrower is the runtime itself. Making it active would add nothing a reader needs.",
+        "reviewerConfidence": 0.9
+      },
+      {
+        "passageId": "passive-voice-candidate:s6:591",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "been requested by",
+        "span": {
+          "start": 591,
+          "end": 608
+        },
+        "verdict": "non-violation",
+        "reason": "Same construction as earlier in the section, with the agent stated as require(). It describes how Node loads the resolved path, so the actor is present and the passage is not an instruction.",
+        "reviewerConfidence": 0.9
+      },
+      {
+        "passageId": "passive-voice-candidate:s6:691",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "been requested\nby",
+        "span": {
+          "start": 691,
+          "end": 708
+        },
+        "verdict": "non-violation",
+        "reason": "The parallel \"as if it's been requested by import()\" clause names its agent and states loader semantics. The as-if framing is precisely what the passive is doing, and an active rewrite would lose it.",
+        "reviewerConfidence": 0.9
+      },
+      {
+        "passageId": "passive-voice-candidate:s7:736",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "was started",
+        "span": {
+          "start": 736,
+          "end": 747
+        },
+        "verdict": "non-violation",
+        "reason": "\"The program was started with a command-line flag\" is one of a bulleted set of conditions under which a different loader applies, not a step the reader is told to take. Who started it does not affect the condition.",
+        "reviewerConfidence": 0.85
+      },
+      {
+        "passageId": "passive-voice-candidate:s7:806",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "be loaded",
+        "span": {
+          "start": 806,
+          "end": 815
+        },
+        "verdict": "non-violation",
+        "reason": "\"forces the entry point to be loaded with ECMAScript module loader\" already names the forcing agent (the flag) and describes runtime behaviour. The loading agent is Node and is not a reader-facing choice.",
+        "reviewerConfidence": 0.9
+      }
+    ],
+    "django-settings-configuration": [
+      {
+        "passageId": "ambiguous-pronoun-candidate:s10:853",
+        "ruleId": "ambiguous-pronoun-candidate",
+        "evaluatorId": "pronoun-antecedent-ambiguity",
+        "quote": "It",
+        "span": {
+          "start": 853,
+          "end": 855
+        },
+        "verdict": "non-violation",
+        "reason": "The lead-in \"Because a settings file is a Python module, the following apply:\" establishes the settings file as the subject of every bullet, so \"It doesn't allow for Python syntax errors\" has one referent. No competing candidate is grammatically available.",
+        "reviewerConfidence": 0.85
+      },
+      {
+        "passageId": "ambiguous-pronoun-candidate:s11:898",
+        "ruleId": "ambiguous-pronoun-candidate",
+        "evaluatorId": "pronoun-antecedent-ambiguity",
+        "quote": "It",
+        "span": {
+          "start": 898,
+          "end": 900
+        },
+        "verdict": "non-violation",
+        "reason": "Second bullet in a parallel list sharing the same lead-in; \"It\" is the settings file, exactly as in the bullet above. The parallel structure removes any ambiguity the local word count suggests.",
+        "reviewerConfidence": 0.85
+      },
+      {
+        "passageId": "noun-cluster-candidate:s9:912",
+        "ruleId": "noun-cluster-candidate",
+        "evaluatorId": "noun-cluster-comprehension",
+        "quote": "settings dynamically using normal Python syntax",
+        "span": {
+          "start": 912,
+          "end": 959
+        },
+        "verdict": "non-violation",
+        "reason": "This is the object-and-manner tail of \"It can assign settings dynamically using normal Python syntax\": a direct object ('settings'), an adverb ('dynamically'), and a gerund phrase with its own object ('using normal Python syntax'). It is ordinary clause structure, not a stacked noun run, and the only real noun group in it, 'normal Python syntax', is a transparent adjective-adjective-noun phrase with one obvious reading. The heuristic's word count triggered on a verb phrase, not a noun pile.",
+        "reviewerConfidence": 0.9
+      },
+      {
+        "passageId": "ambiguous-pronoun-candidate:s13:1028",
+        "ruleId": "ambiguous-pronoun-candidate",
+        "evaluatorId": "pronoun-antecedent-ambiguity",
+        "quote": "It",
+        "span": {
+          "start": 1028,
+          "end": 1030
+        },
+        "verdict": "non-violation",
+        "reason": "Third bullet of the same parallel list; the intervening code block makes the heuristic see \"For example::\" as the previous sentence, but a reader tracks the list structure and resolves \"It\" to the settings file. Referent is unambiguous.",
+        "reviewerConfidence": 0.85
+      },
+      {
+        "passageId": "ambiguous-pronoun-candidate:s19:1231",
+        "ruleId": "ambiguous-pronoun-candidate",
+        "evaluatorId": "pronoun-antecedent-ambiguity",
+        "quote": "it",
+        "span": {
+          "start": 1231,
+          "end": 1233
+        },
+        "verdict": "non-violation",
+        "reason": "\"When you use Django, you have to tell it which settings you're using\" — only Django can be told something, and it is the immediately preceding subject of the clause. The settings are the content of the telling, not the addressee.",
+        "reviewerConfidence": 0.9
       }
     ]
   }

@@ -112,13 +112,12 @@ The corpus holds two populations of record, produced by different runs over diff
 
 | Records | Count | Produced by | Partition | Provenance in the data |
 | --- | --: | --- | --- | --- |
-| `candidateAdjudications` | 106 | one run for each file in `fixtures/verdicts/` | derived, see below | `reviewerKind`, required |
+| `candidateAdjudications` | 103 | one run for each file in `fixtures/verdicts/` | derived, see below | `reviewerKind`, required |
 | `changes` | 70 | `rewriter-a`, `rewriter-b` | 9 fixtures each | `reviewerKind`, required |
 
 **`candidateAdjudications` comes from agent reviewer runs.** Each file in `fixtures/verdicts/` holds the verdicts of one run:
 
 - `reviewer-a.json`, `reviewer-b.json`, `reviewer-c.json` and `reviewer-d.json` hold four independent runs. The runs have the same names as the files: `reviewer-a`, `reviewer-b`, `reviewer-c` and `reviewer-d`. Each run judged the candidates of a different set of fixtures.
-- `reviewer-performance.json` holds the run `codex-performance-review-2026-08-30`. That run judged only the candidates that the fast edit-time profile added.
 - `reviewer-pr132-fixes.json` holds the run `agent-pr132-review-fixes-2026-12-09`. That run judged only the candidate that the `one-instruction-per-sentence` object check added.
 
 `scripts/ci/check-annotation-provenance.sh` declares the record count of each run, and CI checks it. To see the fixtures and records of each run, run this command from the repository root:
@@ -149,7 +148,7 @@ One more limit, since the field name invites the wrong reading. `reviewer` names
 
 What the adjudication method establishes, and what it does not:
 
-- **Each passage was judged exactly once**. The fixture sets of `reviewer-a` through `reviewer-d` are pairwise disjoint. Measured, zero fixtures were shared between any pair. The later runs share fixtures with them, but they judged only new candidates. `merge-candidate-verdicts.mjs` also rejects a second verdict on the same `(ruleId, span)` as a duplicate. So there is no cross-check to appeal to. No passage was independently confirmed, and `goldLabelFor`'s disagreement path (`labels.size !== 1 → unlabelled`) never fires on this corpus. Agreement between reviewers is not weak evidence here. It is absent, because no two reviewers looked at the same thing.
+- **Each passage was judged exactly once**. The fixture sets of `reviewer-a` through `reviewer-d` are pairwise disjoint. Measured, zero fixtures were shared between any pair. The later run shares a fixture with them, but it judged only a new candidate. `merge-candidate-verdicts.mjs` also rejects a second verdict on the same `(ruleId, span)` as a duplicate. So there is no cross-check to appeal to. No passage was independently confirmed, and `goldLabelFor`'s disagreement path (`labels.size !== 1 → unlabelled`) never fires on this corpus. Agreement between reviewers is not weak evidence here. It is absent, because no two reviewers looked at the same thing.
 - **The binding is enforced even though the judgement is not corroborated**. The merge tool binds each verdict to a `(ruleId, span, quote)` triple. A verdict that does not bind to a live passage fails the build.
 - **The labels are model-authored ground truth for a model-based evaluator**. The semantic evaluators are scored against these records. A favourable score is therefore partly a measure of agreement between two similar applications of judgement. It is not an external check.
 - **The reference documents were not written as controlled language**. A "false positive" here means a finding a reviewer judged wrong against the rule's stated intent. It does not mean a finding that contradicts any external standard. The corpus can therefore say a good deal about precision and very little about recall.

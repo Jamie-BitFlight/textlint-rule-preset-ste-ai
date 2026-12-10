@@ -157,11 +157,11 @@ Reviewers judged **every candidate passage** that the rule set emits across the 
 
 | Rule                           | Candidates | Confirmed defects | Non-defects |
 | ------------------------------ | ---------: | ----------------: | ----------: |
-| `passive-voice-candidate`      |         53 |                 2 |          51 |
+| `passive-voice-candidate`      |         50 |                 2 |          48 |
 | `noun-cluster-candidate`       |         21 |                 0 |          21 |
 | `ambiguous-pronoun-candidate`  |         30 |                 2 |          28 |
 | `one-instruction-per-sentence` |          2 |                 1 |           1 |
-| **Total**                      |    **106** |             **5** |     **101** |
+| **Total**                      |    **103** |             **5** |      **98** |
 
 **Read this before quoting any figure from the semantic evaluation.** Few flagged passages are real defects. That is the headline result of this corpus. It has three consequences:
 
@@ -197,7 +197,30 @@ Reviewers judged against the intent documented here, not against ASD-STE100. No 
 
 **Why candidate-only.** The same string is a passive verb in "the filter must be replaced". It is an adjectival state in "the drain valve is closed". Only the first is a defect, and only in an instruction. Deciding needs meaning, so `passive-voice-adjudication` decides.
 
-**Current mechanism — bounded surface grammar.** The opt-in rule checks the word after the auxiliary. That word must have a regular `-ed` shape, or it must be on a small list of irregular participles. The rule does not load a statistical part-of-speech (POS) model. This reduces startup cost and per-document processor cost. The bounded shape has two costs. It admits adjectival states, such as "the engine is disabled", as low-severity review candidates. It misses participles outside the bounded shape.
+**Mechanism — a `wink-nlp` prototype (issue #35).** The `compromise` library has no passive-voice feature at all. This was confirmed directly. It is not an oversight. This codebase uses `compromise` elsewhere for imperative and function-word detection. See the section on the procedural or descriptive classifier below. This rule instead adds [`wink-nlp`](https://www.npmjs.com/package/wink-nlp) plus the `wink-eng-lite-web-model` pretrained model. They act as a filter conditioned on part-of-speech (POS) tags. The filter sits **on top of** the original regex. The regex is otherwise kept unchanged. A match still requires the same auxiliary set and the same word shape. The word shape is a regular `-ed` participle of at least 5 letters. Or it is a member of the same 70-entry irregular `PARTICIPLES` list as before. The new step is that the matched word must also be tagged `VERB` by `wink-nlp`, not `ADJ`. The old list-membership check could never draw this distinction. A participle can be adjectival in one sentence and verbal in another regardless of its spelling.
+
+**Why the match shape was not loosened.** The `wink-nlp` model could support a looser shape. It correctly tags genuinely novel irregular participles that the old list never enumerated. Examples are `hewn` in "the gasket was hewn" and `forsaken` in "the report has been forsaken". Both tag `VERB`. Neither is in `PARTICIPLES`. The model also correctly tags an ordinary 4-letter regular participle. The old regex shape `[a-z]{3,}ed` has always been too strict to match such a word at all. Two examples are "that protocol **is used**" (`curl-url-option-reference.md`) and "**be used** inside a `VirtualHost`" (`httpd-mod-ssl-directive-config.md`). Both are genuine passives. Both were missed by the pre-existing regex. Neither improvement is exercised by this rule. Doing so would emit candidate spans that no reviewer has ever adjudicated. The candidate and ground-truth invariant of this project (`test/fixtures/corpus.test.ts`) exists specifically to catch that. These findings are reported here rather than silently worked around. They are real and verified. They need a human review pass before they can be admitted.
+
+**Measured effect on `fixtures/original/*.md`.** This covers all 18 documents. It compares the state before and after. Both runs use the same fixed `fixtures/annotations/*.json` ground truth.
+
+|  | Old regex (list-membership) | New (`wink-nlp` tag-conditioned) |
+| --- | --: | --: |
+| Total candidates | 53 | 50 |
+| Matched to a `violation` verdict | 2 | 2 |
+| Matched to a `non-violation` verdict | 51 | 48 |
+| Candidate with no matching verdict | 0 | 0 |
+
+Both of the 2 confirmed real defects of the corpus are still caught. This was checked directly. It was not inferred from the count. All 3 removed candidates are documented `non-violation` in the ground truth. For 2 of the 3, the reasoning of the reviewer is an adjectival or state characterization. The distinction between the `VERB` and `ADJ` tags reproduces it directly:
+
+- `httpd-mod-ssl-directive-config.json`, `"is\ndisabled"` (span 633 to 644). The reviewer wrote that it "states a configuration state, adjectival rather than a passive action". The reviewer also wrote that it "describes the shipped default". `wink-nlp` tags `disabled` as `ADJ` here.
+- `httpd-mod-ssl-directive-config.json`, `"be configured"` (span 997 to 1010). The reviewer wrote "a stated property/limitation of the directive". The reviewer also wrote "not an instruction whose actor matters". `wink-nlp` tags `configured` as `ADJ` here.
+- `httpd-mod-ssl-overview.json`, `"be configured"` (span 474 to 487). The reviewer wrote that it is "a capability statement about the module in descriptive overview prose, not an instruction". `wink-nlp` tags `configured` as `ADJ` here too.
+
+**Known false positive introduced by the substrate.** A small override mitigates it. The model tags `code` as `VERB` immediately after a `be` auxiliary with no article. An example is "The SQLite library **is code** that implements…" (`sqlite-cli-description.md`). It does this regardless of surrounding context. This was confirmed directly. It is reproducible across several rewordings. The word `code` is ambiguous between verb and noun. So are `record`, `file` and `access` (see `imperative-verbs.ts`). The coarser universal tagset of `wink-nlp` resolves the ambiguity the wrong way here. `compromise` resolves the equivalent case correctly elsewhere in this codebase. A single-word override (`WINK_FALSE_VERB_TAGS` in `candidate-rules.ts`) excludes the word. It was found empirically. It was not enumerated in advance. It is not exhaustive. A corpus this small cannot prove there are no others.
+
+**Known limitation the tag-conditioning does not fix.** The universal POS tagset of `wink-nlp` is too coarse. It does not distinguish tense and aspect finely enough. So it cannot separate a genuine passive from an active progressive. Examples are "is running" and "is installing". Both tag `VERB`. The shape gate of the regex already excludes `-ing` words entirely. It checks for the `-ed` suffix or membership in `PARTICIPLES`. So this never surfaces in practice. But it means the `VERB` versus `ADJ` distinction does less grammatical work than it might appear to. The model also still gets a real passive wrong in at least one case found during exploration. In "The device **gets configured** automatically", it tags `configured` as `ADJ`. This parallels the `ADJ` tagging of "gets configured" seen with `is` and `be`. Yet this is a genuine passive, not a stative description. The substrate cannot always tell "was configured [in the past]" from "is [currently] configured [state]" from tag alone.
+
+**Verdict.** This is a real, measured but modest precision improvement. Candidates fell from 53 to 50 (−5.7% on this corpus), with 0 recall loss on the 2 known defects. There is one false positive introduced by the substrate, found and mitigated. There is one known miscall, unfixed. There is one deliberately unexercised recall opportunity, the `used`, `hewn` and `forsaken` cases. It would need a human review pass before landing. This is not "delete the list, `wink-nlp` is better". It is a plausible, defensible layer added on top of the list. It is worth a second opinion from the maintainer. That should come before it is treated as the production mechanism rather than a prototype.
 
 ### noun-cluster-candidate
 

@@ -8,10 +8,7 @@
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
         "quote": "it",
-        "span": {
-          "start": 723,
-          "end": 725
-        },
+        "span": { "start": 723, "end": 725 },
         "verdict": "non-violation",
         "reason": "'where was it observed?' is another member of the same parallel list with the same event referent; the flagged alternatives are past participles, not selectable antecedents.",
         "reviewerConfidence": 0.85
@@ -21,10 +18,7 @@
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
         "quote": "it",
-        "span": {
-          "start": 753,
-          "end": 755
-        },
+        "span": { "start": 753, "end": 755 },
         "verdict": "non-violation",
         "reason": "'from where was it initiated?' shares the single implied event referent of the surrounding bullets, so the pronoun is not open to a meaning-changing second reading.",
         "reviewerConfidence": 0.85
@@ -34,10 +28,7 @@
         "ruleId": "passive-voice-candidate",
         "evaluatorId": "passive-voice-adjudication",
         "quote": "be recorded",
-        "span": {
-          "start": 1233,
-          "end": 1244
-        },
+        "span": { "start": 1233, "end": 1244 },
         "verdict": "non-violation",
         "reason": "'Each request can be recorded with an associated stage' is descriptive prose about apiserver behaviour, not an instruction; the actor is the audit subsystem and naming it would add nothing for the reader.",
         "reviewerConfidence": 0.9
@@ -47,10 +38,7 @@
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
         "quote": "it",
-        "span": {
-          "start": 1415,
-          "end": 1417
-        },
+        "span": { "start": 1415, "end": 1417 },
         "verdict": "non-violation",
         "reason": "In 'before it is delegated down the handler chain', 'it' is the request just mentioned - the nearest noun and the only thing that traverses a handler chain. The audit event is a weak alternative but not a plausible one for a reader of this text.",
         "reviewerConfidence": 0.65
@@ -60,10 +48,7 @@
         "ruleId": "passive-voice-candidate",
         "evaluatorId": "passive-voice-adjudication",
         "quote": "is delegated",
-        "span": {
-          "start": 1418,
-          "end": 1430
-        },
+        "span": { "start": 1418, "end": 1430 },
         "verdict": "non-violation",
         "reason": "Descriptive prose about internal request routing; the passage describes when a stage occurs rather than telling anyone to act, and the delegating component is an implementation detail the reader neither controls nor needs.",
         "reviewerConfidence": 0.88
@@ -73,10 +58,7 @@
         "ruleId": "passive-voice-candidate",
         "evaluatorId": "passive-voice-adjudication",
         "quote": "are sent",
-        "span": {
-          "start": 1505,
-          "end": 1513
-        },
+        "span": { "start": 1505, "end": 1513 },
         "verdict": "non-violation",
         "reason": "'Once the response headers are sent' marks a point in the server's own lifecycle; there is no instruction and no reader-relevant actor to promote.",
         "reviewerConfidence": 0.9
@@ -86,10 +68,7 @@
         "ruleId": "passive-voice-candidate",
         "evaluatorId": "passive-voice-adjudication",
         "quote": "is sent",
-        "span": {
-          "start": 1546,
-          "end": 1553
-        },
+        "span": { "start": 1546, "end": 1553 },
         "verdict": "non-violation",
         "reason": "'before the response body is sent' is the same kind of timing marker in descriptive prose about system behaviour, where the agent is genuinely irrelevant.",
         "reviewerConfidence": 0.9
@@ -99,10 +78,7 @@
         "ruleId": "passive-voice-candidate",
         "evaluatorId": "passive-voice-adjudication",
         "quote": "is only generated",
-        "span": {
-          "start": 1566,
-          "end": 1583
-        },
+        "span": { "start": 1566, "end": 1583 },
         "verdict": "non-violation",
         "reason": "'This stage is only generated for long-running requests' states a property of the system, not an instruction; the generating component is the apiserver and naming it would not help the reader.",
         "reviewerConfidence": 0.88
@@ -114,10 +90,7 @@
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
         "quote": "it",
-        "span": {
-          "start": 338,
-          "end": 340
-        },
+        "span": { "start": 338, "end": 340 },
         "verdict": "non-violation",
         "reason": "The immediately preceding sentence is 'What is the problem?' and 'Is it your Pods, your Replication Controller or your Service?' answers exactly that question; the nouns that follow are the options, not competing antecedents.",
         "reviewerConfidence": 0.9
@@ -127,10 +100,7 @@
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
         "quote": "it",
-        "span": {
-          "start": 636,
-          "end": 638
-        },
+        "span": { "start": 636, "end": 638 },
         "verdict": "non-violation",
         "reason": "'The first step in debugging a Pod is taking a look at it' can only mean looking at the Pod; the other nouns in the sentence ('step', 'look') are not things one takes a look at.",
         "reviewerConfidence": 0.9
@@ -140,10 +110,7 @@
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
         "quote": "they",
-        "span": {
-          "start": 822,
-          "end": 826
-        },
+        "span": { "start": 822, "end": 826 },
         "verdict": "non-violation",
         "reason": "'Are they all Running?' follows 'Look at the state of the containers in the pod'; only 'containers' is plural and only containers have a Running state, so the plural pronoun is fixed.",
         "reviewerConfidence": 0.88
@@ -153,10 +120,7 @@
         "ruleId": "passive-voice-candidate",
         "evaluatorId": "passive-voice-adjudication",
         "quote": "is stuck",
-        "span": {
-          "start": 968,
-          "end": 976
-        },
+        "span": { "start": 968, "end": 976 },
         "verdict": "non-violation",
         "reason": "'is stuck in Pending' is an adjectival state describing the Pod's condition, not a passive verb with a suppressed actor, and the sentence is a diagnostic condition rather than an instruction.",
         "reviewerConfidence": 0.9
@@ -166,10 +130,7 @@
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
         "quote": "it",
-        "span": {
-          "start": 990,
-          "end": 992
-        },
+        "span": { "start": 990, "end": 992 },
         "verdict": "non-violation",
         "reason": "This is the idiomatic situational 'it means that ...', referring to the whole preceding condition; reading it as the Pod would produce nonsense, so no meaning-changing second resolution is available.",
         "reviewerConfidence": 0.78
@@ -179,10 +140,7 @@
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
         "quote": "it",
-        "span": {
-          "start": 1004,
-          "end": 1006
-        },
+        "span": { "start": 1004, "end": 1006 },
         "verdict": "non-violation",
         "reason": "'it can not be scheduled onto a node' can only be the Pod, since Pods are the thing scheduled onto nodes; the two 'it's in the sentence are mildly awkward but not genuinely ambiguous.",
         "reviewerConfidence": 0.82
@@ -192,10 +150,7 @@
         "ruleId": "passive-voice-candidate",
         "evaluatorId": "passive-voice-adjudication",
         "quote": "be scheduled",
-        "span": {
-          "start": 1015,
-          "end": 1027
-        },
+        "span": { "start": 1015, "end": 1027 },
         "verdict": "non-violation",
         "reason": "Explanatory prose telling the reader what a Pending state means, not an instruction; the scheduler is named two sentences later anyway, so nothing is hidden from the reader.",
         "reviewerConfidence": 0.82
@@ -205,67 +160,10 @@
         "ruleId": "ambiguous-pronoun-candidate",
         "evaluatorId": "pronoun-antecedent-ambiguity",
         "quote": "it",
-        "span": {
-          "start": 1266,
-          "end": 1268
-        },
+        "span": { "start": 1266, "end": 1268 },
         "verdict": "non-violation",
         "reason": "'messages from the scheduler about why it can not schedule your pod' - only the scheduler schedules, and it is the nearest noun, so the pronoun resolves one way.",
         "reviewerConfidence": 0.9
-      }
-    ],
-    "osha-lockout-tagout-warning": [
-      {
-        "passageId": "passive-voice-candidate:s3:284",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "be developed",
-        "span": {
-          "start": 284,
-          "end": 296
-        },
-        "verdict": "violation",
-        "reason": "'Procedures shall be developed' is a mandatory requirement with the duty-holder suppressed, and in safety content who is accountable for producing the procedure matters; the following note confirms the actor is the employer, so naming it would be neither wrong nor misleading.",
-        "reviewerConfidence": 0.65
-      },
-      {
-        "passageId": "passive-voice-candidate:s3:385",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "are engaged",
-        "span": {
-          "start": 385,
-          "end": 396
-        },
-        "verdict": "non-violation",
-        "reason": "'when employees are engaged in the activities' is a scope condition describing a state that employees are in, with the actor already named as the subject; there is no suppressed agent and no instruction here.",
-        "reviewerConfidence": 0.85
-      },
-      {
-        "passageId": "passive-voice-candidate:s4:818",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "be readily identified",
-        "span": {
-          "start": 818,
-          "end": 839
-        },
-        "verdict": "non-violation",
-        "reason": "'a single energy source which can be readily identified and isolated' states a property of the energy source that qualifies the exception, not an instruction; the point is the source's identifiability, and pinning an actor to it would narrow a deliberately general condition.",
-        "reviewerConfidence": 0.78
-      },
-      {
-        "passageId": "passive-voice-candidate:s4:1007",
-        "ruleId": "passive-voice-candidate",
-        "evaluatorId": "passive-voice-adjudication",
-        "quote": "is isolated",
-        "span": {
-          "start": 1007,
-          "end": 1018
-        },
-        "verdict": "non-violation",
-        "reason": "Element (4) sits in a list of elements that must 'exist', so 'is isolated ... and locked out' describes the required state of the machine rather than instructing anyone to isolate it; this is an adjectival state reading.",
-        "reviewerConfidence": 0.75
       }
     ],
     "sqlite-cli-dot-commands": [
@@ -274,10 +172,7 @@
         "ruleId": "noun-cluster-candidate",
         "evaluatorId": "noun-cluster-comprehension",
         "quote": "new SQLite database named",
-        "span": {
-          "start": 175,
-          "end": 200
-        },
+        "span": { "start": 175, "end": 200 },
         "verdict": "non-violation",
         "reason": "'named' is a participle introducing the database name, not part of a noun pile; the real phrase 'new SQLite database' is an adjective plus a product name plus its head noun and needs no unpacking.",
         "reviewerConfidence": 0.9
@@ -287,10 +182,7 @@
         "ruleId": "noun-cluster-candidate",
         "evaluatorId": "noun-cluster-comprehension",
         "quote": "one text, two int);\nsqlite",
-        "span": {
-          "start": 380,
-          "end": 406
-        },
+        "span": { "start": 380, "end": 406 },
         "verdict": "non-violation",
         "reason": "This is SQL column definitions and a shell prompt inside an unfenced terminal transcript, not English prose; there is no noun phrase for a reader to group, so the heuristic misfired on unmarked code.",
         "reviewerConfidence": 0.88
@@ -300,12 +192,51 @@
         "ruleId": "noun-cluster-candidate",
         "evaluatorId": "noun-cluster-comprehension",
         "quote": "system\nEnd-Of-File character (usually",
-        "span": {
-          "start": 663,
-          "end": 700
-        },
+        "span": { "start": 663, "end": 700 },
         "verdict": "non-violation",
         "reason": "'your system End-Of-File character' groups as [your system's] [End-Of-File character], a conventional CLI term of art, and the parenthetical '(usually a Control-D)' resolves any residual doubt on the spot.",
+        "reviewerConfidence": 0.75
+      }
+    ],
+    "osha-lockout-tagout-warning": [
+      {
+        "passageId": "passive-voice-candidate:s3:284",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "be developed",
+        "span": { "start": 284, "end": 296 },
+        "verdict": "violation",
+        "reason": "'Procedures shall be developed' is a mandatory requirement with the duty-holder suppressed, and in safety content who is accountable for producing the procedure matters; the following note confirms the actor is the employer, so naming it would be neither wrong nor misleading.",
+        "reviewerConfidence": 0.65
+      },
+      {
+        "passageId": "passive-voice-candidate:s3:385",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "are engaged",
+        "span": { "start": 385, "end": 396 },
+        "verdict": "non-violation",
+        "reason": "'when employees are engaged in the activities' is a scope condition describing a state that employees are in, with the actor already named as the subject; there is no suppressed agent and no instruction here.",
+        "reviewerConfidence": 0.85
+      },
+      {
+        "passageId": "passive-voice-candidate:s4:818",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "be readily identified",
+        "span": { "start": 818, "end": 839 },
+        "verdict": "non-violation",
+        "reason": "'a single energy source which can be readily identified and isolated' states a property of the energy source that qualifies the exception, not an instruction; the point is the source's identifiability, and pinning an actor to it would narrow a deliberately general condition.",
+        "reviewerConfidence": 0.78
+      },
+      {
+        "passageId": "passive-voice-candidate:s4:1007",
+        "ruleId": "passive-voice-candidate",
+        "evaluatorId": "passive-voice-adjudication",
+        "quote": "is isolated",
+        "span": { "start": 1007, "end": 1018 },
+        "verdict": "non-violation",
+        "reason": "Element (4) sits in a list of elements that must 'exist', so 'is isolated ... and locked out' describes the required state of the machine rather than instructing anyone to isolate it; this is an adjectival state reading.",
         "reviewerConfidence": 0.75
       }
     ]

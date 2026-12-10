@@ -61,14 +61,14 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 # Adjudication records, and the four reviewer runs that produced them, per fixtures/verdicts/.
-export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-106}"
-export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-agent-pr132-review-fixes-2026-12-09=1,codex-performance-review-2026-08-30=3,reviewer-a=25,reviewer-b=25,reviewer-c=23,reviewer-d=29}"
+export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-103}"
+export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-agent-pr132-review-fixes-2026-12-09=1,reviewer-a=25,reviewer-b=25,reviewer-c=23,reviewer-d=29}"
 # Rewrite records, and the two rewriter runs, split nine fixtures each.
 export EXPECTED_CHANGES="${EXPECTED_CHANGES:-70}"
 export EXPECTED_CHANGE_REVIEWERS="${EXPECTED_CHANGE_REVIEWERS:-rewriter-a=36,rewriter-b=34}"
 # Every record in the corpus was produced by an agent run. A human-authored record is a real
 # possibility and the schema allows it; it is not something that should arrive unnoticed.
-export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=176}"
+export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=173}"
 # The evaluation partition is a corpus decision, not a mutable label. Pin each assignment so a
 # balanced dev/heldout rearrangement cannot preserve the aggregate split checks and pass.
 export EXPECTED_SPLITS="${EXPECTED_SPLITS:-curl-url-option-reference=heldout
@@ -96,8 +96,8 @@ zephyr-dependency-table=dev}"
 # names the fixture and prints the digest its records now have.
 export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=agent-pr132-review-fixes-2026-12-09+reviewer-b+rewriter-a|41f405609b0e0b59150d667c20ddabea01df997bac1f47b4ec729e33ecf141a6
 django-settings-configuration=reviewer-d+rewriter-a|2559a366c74e4064ecd9ffa99e0b3610e6c57cc6c2b7d512373fd843f4c95e7d
-httpd-mod-ssl-directive-config=codex-performance-review-2026-08-30+reviewer-a+rewriter-b|c652b87837c4d658bc585229474ffc691695f2b10f3d9d6411e066dc51f18033
-httpd-mod-ssl-overview=codex-performance-review-2026-08-30+reviewer-b+rewriter-a|6eb01aad1d4e8ce9d8f3ddbc32048ee886488fcd83cd966af62675bbf967f9a9
+httpd-mod-ssl-directive-config=reviewer-a+rewriter-b|05f681d3c67fe3c41fce453d5a65ae3eff8fa9a97f8ad95f8a5f0ad651d5212b
+httpd-mod-ssl-overview=reviewer-b+rewriter-a|1aa9d0e4e3c66595c59a10026b4ea2edb24be0d0b07e0c7768afd085dcc4ae68
 k8s-audit-log-troubleshooting=reviewer-c+rewriter-b|2617b947c6a6219c23b0cec0205c04c4df9f79da15bde17786bd4d4d23f4d88e
 k8s-debug-pod-troubleshooting=reviewer-c+rewriter-a|01710fe1eb00c0cd5e4ac25d415809e207440eeb21d4799b4159aa259c4272bd
 llvm-getting-started-build=reviewer-a+rewriter-a|04025c299ee5ed968ca0709d108007020123040a2d1d69c0563f26c53e9d2ec5

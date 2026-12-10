@@ -6,12 +6,12 @@ import { annotationSchema } from '../../src/fixture-tools/annotation-schema.js';
 /**
  * The corpus precision figures, derived rather than transcribed.
  *
- * `docs/provisional-rules.md` and `docs/fixtures.md` each show a count of reviewer-adjudicated
- * candidates. Those counts are a property of `fixtures/annotations/*.json`, and they move whenever a
- * dependency changes which candidates the heuristics raise. Every earlier copy of them was kept by
- * hand and went stale. These tests recompute the counts from the annotations and compare them with
- * the two committed tables, so a stale figure fails CI instead of surviving review. Prose elsewhere
- * points at the tables and carries no copy of its own.
+ * `docs/provisional-rules.md` shows counts of reviewer-adjudicated candidates. Those counts are a
+ * property of `fixtures/annotations/*.json`, and they move whenever a dependency changes which
+ * candidates the heuristics raise. Every earlier copy of them was kept by hand and went stale. These
+ * tests recompute the counts from the annotations and compare them with the committed table, so a
+ * stale figure fails CI instead of surviving review. Prose elsewhere points at that table and
+ * carries no copy of its own. The record table in `docs/fixtures.md` carries no count at all.
  */
 
 const ROOT = resolve(import.meta.dirname, '..', '..');
@@ -79,9 +79,17 @@ describe('corpus figures in the docs match the annotations', () => {
     expect(totalRow?.slice(1).map(Number)).toEqual(Object.values(total(derived)));
   });
 
-  it('docs/fixtures.md: the candidateAdjudications record count', () => {
-    const row = /^\| `candidateAdjudications` \|\s*(\d+)\s*\|/mu.exec(readDoc('fixtures.md'));
-    expect(Number(row?.[1])).toBe(total(derivedFigures()).candidates);
+  it('docs/fixtures.md: the record table carries no hand-kept count', () => {
+    // `scripts/ci/check-annotation-provenance.sh` declares the counts. A copy in the table only
+    // moves out of step with them.
+    const rows = readDoc('fixtures.md')
+      .split('\n')
+      .filter((line) => /^\| `(?:candidateAdjudications|changes)` \|/u.test(line));
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      const cells = row.split('|').map((cell) => cell.trim());
+      expect(cells.filter((cell) => /^\d+$/u.test(cell))).toEqual([]);
+    }
   });
 
   it('docs/fixtures.md: names every verdict file and the run it holds', () => {

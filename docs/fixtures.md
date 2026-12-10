@@ -110,17 +110,17 @@ The separation is enforced three ways. The validator asserts the splits are disj
 
 The corpus holds two populations of record, produced by different runs over different partitions. Conflating them is easy and the distinction matters, so state it first:
 
-| Records | Count | Produced by | Partition | Provenance in the data |
-| --- | --: | --- | --- | --- |
-| `candidateAdjudications` | 103 | one run for each file in `fixtures/verdicts/` | derived, see below | `reviewerKind`, required |
-| `changes` | 70 | `rewriter-a`, `rewriter-b` | 9 fixtures each | `reviewerKind`, required |
+| Records | Produced by | Partition | Provenance in the data |
+| --- | --- | --- | --- |
+| `candidateAdjudications` | one run for each file in `fixtures/verdicts/` | derived, see below | `reviewerKind`, required |
+| `changes` | `rewriter-a`, `rewriter-b` | 9 fixtures each | `reviewerKind`, required |
 
 **`candidateAdjudications` comes from agent reviewer runs.** Each file in `fixtures/verdicts/` holds the verdicts of one run:
 
 - `reviewer-a.json`, `reviewer-b.json`, `reviewer-c.json` and `reviewer-d.json` hold four independent runs. The runs have the same names as the files: `reviewer-a`, `reviewer-b`, `reviewer-c` and `reviewer-d`. Each run judged the candidates of a different set of fixtures.
 - `reviewer-pr132-fixes.json` holds the run `agent-pr132-review-fixes-2026-12-09`. That run judged only the candidate that the `one-instruction-per-sentence` object check added.
 
-`scripts/ci/check-annotation-provenance.sh` declares the record count of each run, and CI checks it. To see the fixtures and records of each run, run this command from the repository root:
+`scripts/ci/check-annotation-provenance.sh` declares the record count of each run and the total, and CI checks them. To see the fixtures and records of each run, run this command from the repository root:
 
 ```bash
 node -e "const fs=require('fs');for(const f of fs.readdirSync('fixtures/verdicts')){const d=JSON.parse(fs.readFileSync('fixtures/verdicts/'+f,'utf8'));console.log(d.reviewer, Object.keys(d.verdicts).length+' fixtures', Object.values(d.verdicts).flat().length+' records')}"

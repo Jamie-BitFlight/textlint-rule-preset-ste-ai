@@ -4,6 +4,7 @@ import {
   opensObjectPhrase,
   sentenceOpensImperative,
 } from '../../core/pos-tags.js';
+import { nlpGatesEnabled } from '../../core/nlp-gates.js';
 import { buildDiagnostic, type DeterministicRule, type RuleOutput } from '../../core/rule.js';
 import type { CandidatePassage, Diagnostic, RuleMetadata } from '../../core/types.js';
 import { excerpt, groupSiblingListItems } from '../helpers.js';
@@ -170,7 +171,12 @@ export const oneInstructionPerSentenceRule: DeterministicRule<
       const words = sentence.words.filter((w) => w.protectedKind === undefined);
       const first = words[0];
       if (first === undefined) continue;
-      if (!sentence.masked.includes(',') && !words.some((word) => conjunctions.has(word.lower)))
+      // Gate: both shapes need a comma or a conjunction. Without either, no tag can add a finding.
+      if (
+        nlpGatesEnabled() &&
+        !sentence.masked.includes(',') &&
+        !words.some((word) => conjunctions.has(word.lower))
+      )
         continue;
       if (!sentenceOpensImperative(sentence.masked, extraImperativeVerbs)) continue;
       const posIndex = posIndexFor(sentence);

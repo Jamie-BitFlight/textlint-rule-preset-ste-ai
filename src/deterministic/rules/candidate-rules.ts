@@ -5,6 +5,7 @@ import {
   isKnownFunctionWord,
   type SentencePosIndex,
 } from '../../core/pos-tags.js';
+import { nlpGatesEnabled } from '../../core/nlp-gates.js';
 import { buildDiagnostic, type DeterministicRule, type RuleOutput } from '../../core/rule.js';
 import type {
   CandidatePassage,
@@ -238,6 +239,8 @@ export const passiveVoiceCandidateRule: DeterministicRule<z.output<typeof passiv
     const candidates: CandidatePassage[] = [];
     for (const sentence of doc.sentences) {
       const matches = [...sentence.masked.matchAll(PASSIVE_RE)];
+      // Gate: the tag check runs only on a regex match, so a sentence with no match needs no tags.
+      if (!nlpGatesEnabled()) winkIndexFor(sentence);
       if (matches.length === 0) continue;
       const winkIndex = winkIndexFor(sentence);
       for (const m of matches) {
@@ -333,7 +336,7 @@ export const nounClusterCandidateRule: DeterministicRule<
     const candidates: CandidatePassage[] = [];
 
     for (const sentence of doc.sentences) {
-      if (!couldContainNounCluster(sentence, limit)) continue;
+      if (nlpGatesEnabled() && !couldContainNounCluster(sentence, limit)) continue;
       const posIndex = posIndexFor(sentence);
       let run: (typeof sentence.words)[number][] = [];
       const flush = (): void => {
@@ -492,9 +495,11 @@ export const ambiguousPronounCandidateRule: DeterministicRule<
       const previous = doc.sentences[s - 1];
       const words = sentence.words;
 
-      // The antecedents are counted on first use. A sentence with no pronoun to test and no finding
-      // to report never needs them. A finding for a bare demonstrative still carries them.
-      let antecedents: string[] | undefined;
+      // Gate: the antecedents are counted on first use. A sentence with no pronoun to test and no
+      // finding to report never needs them. A finding for a bare demonstrative still carries them.
+      let antecedents: string[] | undefined = nlpGatesEnabled()
+        ? undefined
+        : countAntecedents(sentence, previous, posIndexFor);
       const antecedentsNow = (): string[] => {
         antecedents ??= countAntecedents(sentence, previous, posIndexFor);
         return antecedents;

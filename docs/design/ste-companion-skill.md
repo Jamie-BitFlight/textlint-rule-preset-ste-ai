@@ -112,7 +112,7 @@ The skill must not hold hand-copied rule data. The plan has three parts:
 - **Drift test.** A test runs the script in memory and compares the result with the committed files. This is the same model as `test/architecture/doc-pack-control-surface.test.ts`.
 - **Coverage test.** A second test reads each rule id from `deterministicRuleIds`. Each id must appear in a list of rules that the skill teaches or in a list of rules that it does not teach. A new rule then fails the build until someone decides what the skill says about it.
 
-The prototype generator is `.tmp/research/gen-word-list.mjs`. It is not committed.
+The generator and the drift test are committed. `scripts/write-skill-pack-summary.ts` writes both files from `scripts/lib/skill-pack-summary.ts`. `test/architecture/skill-pack-summary.test.ts` fails when a committed file and the renderer disagree. The coverage test is not done yet.
 
 ## 3. Skill-linter agreement
 
@@ -333,6 +333,8 @@ Acceptance: tests cover `stop_hook_active`, a reply with only code, a timeout an
 Dependency: none.
 
 Acceptance: the drift test fails when one pack entry changes. The coverage test fails when a new rule has no entry.
+
+Status: the generator and the drift test are done. A change to `maxSentencesPerProceduralStep` makes the drift test fail. The coverage test is still open.
 
 ### Step 7: skill evaluation
 

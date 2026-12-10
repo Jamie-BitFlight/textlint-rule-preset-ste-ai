@@ -5,7 +5,7 @@ description: Use this skill before you write any English prose for a person. Thi
 
 # Write prose that the ste-ai linter accepts
 
-The ste-ai linter checks prose against a provisional controlled-English rule pack. A hook runs it on your file writes and on your final chat reply. Each `error` finding stops your work until you rewrite the text. Write to these shapes and the linter has nothing to report.
+The ste-ai linter checks prose against a provisional controlled-English rule pack. The `PreToolUse` hook in `hooks/hooks.json` runs it when you write a lower-case `.md` file. Each `error` finding stops the write until you rewrite the text. A hook for chat replies is planned, but it is not installed yet. Write to these shapes and the linter has nothing to report.
 
 This pack is not ASD-STE100. Do not tell the user that text conforms to ASD-STE100.
 
@@ -84,7 +84,7 @@ Read these values from the block below. Do not copy them into other files. A scr
 
 Use the word on the right in place of the word on the left:
 
-`commence`: `start`. `endeavour`, `endeavor`: `try`. `ascertain`: `find out`. `facilitate`, `assist`: `help`. `necessitate`: `need`. `initiate`: `start`. `terminate`: `stop` or `end`. `obtain`: `get`. `purchase`: `buy`. `attempt`: `try`. `demonstrate`: `show`. `expedite`: `hurry`. `furnish`: `give`. `comprise`: `include` or `have`. `deem`: `think`. `approximately`: `about`. `sufficient`: `enough`. `additional`: `more`. `numerous`: `many`. `utilise`, `utilize`: `use`. `whilst`: `while`. `amongst`: `among`. `moreover`, `furthermore`: `also`. `nevertheless`, `nonetheless`: `but`. `thus`, `hence`, `thereby`: `so`. `prior to`: `before`. `subsequent to`: `after`. `in order to`, `for the purpose of`: `to`.
+`utilise`, `utilize`, `utilisation`, `utilization`: `use`. `whilst`: `while`. `amongst`: `among`. `commence`, `initiate`: `start`. `endeavour`, `endeavor`, `attempt`: `try`. `ascertain`: `find out`. `facilitate`, `assist`: `help`. `necessitate`: `need`. `terminate`: `stop` or `end`. `obtain`: `get`. `purchase`: `buy`. `demonstrate`: `show`. `expedite`: `hurry`. `furnish`: `give`. `comprise`: `include` or `have`. `deem`: `think`. `approximately`, `with regard to`, `with respect to`: `about`. `sufficient`: `enough`. `additional`: `more`. `numerous`: `many`. `aforementioned`: `this` or `that`. `hereinafter`: `after this`. `thereof`: `of it`. `therein`: `in it`. `thereby`, `thus`, `hence`: `so`. `wherein`: `where`. `henceforth`: `from now on`. `notwithstanding`: `despite`. `moreover`, `furthermore`: `also`. `nevertheless`, `nonetheless`: `but`. `prior to`: `before`. `subsequent to`: `after`. `in order to`, `for the purpose of`: `to`. `in the event that`, `in the event of`: `if`. `at this point in time`: `now`. `a number of`: `some` or `many`. `the majority of`: `most`. `is able to`, `are able to`, `has the ability to`: `can`. `in the vicinity of`: `near`. `in conjunction with`: `with`. `in accordance with`: `as given in`. `due to the fact that`: `because`.
 
 [The full word list](references/word-list.md) has every word and phrase in the pack. Read it when you are not sure about a formal word or a long phrase.
 
@@ -97,7 +97,7 @@ Use the word on the right in place of the word on the left:
 3. Rewrite each sentence that has an `error` finding with the fix in the message.
 4. Run the linter again until it reports no `error` line.
 
-The chat hook gives the same findings for a reply. Rewrite only the sentences that it names. Then send the corrected reply once. Do not argue with a finding in the reply.
+The planned chat hook will give the same findings for a reply. When it is installed, rewrite only the sentences that it names. Then send the corrected reply once. Do not argue with a finding in the reply.
 
 ## Gotchas
 

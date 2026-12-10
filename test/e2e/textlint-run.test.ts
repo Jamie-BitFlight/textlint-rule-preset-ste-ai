@@ -125,7 +125,10 @@ describe('textlint lint run', () => {
       rules: selected.map((ruleId) => ({
         ruleId,
         rule: createSteTextlintRule(ruleId, observer),
-        options: ruleId === 'abbreviation-introduction' ? { additionalWellKnown: ['ASD'] } : true,
+        options:
+          ruleId === 'abbreviation-introduction'
+            ? { enabled: true, additionalWellKnown: ['ASD'] }
+            : true,
       })),
     });
 
@@ -133,7 +136,10 @@ describe('textlint lint run', () => {
       false,
     );
     expect(starts).toHaveLength(1);
-    expect(starts[0]?.get('abbreviation-introduction')).toEqual({ additionalWellKnown: ['ASD'] });
+    expect(starts[0]?.get('abbreviation-introduction')).toEqual({
+      enabled: true,
+      additionalWellKnown: ['ASD'],
+    });
     expect(starts[0]?.get('no-contractions')).toEqual({});
   });
 
@@ -199,7 +205,7 @@ describe('textlint lint run', () => {
           {
             ruleId: 'abbreviation-introduction',
             rule: createSteTextlintRule('abbreviation-introduction', observer),
-            options: { additionalWellKnown: [known] },
+            options: { enabled: true, additionalWellKnown: [known] },
           },
         ],
       });
@@ -212,7 +218,10 @@ describe('textlint lint run', () => {
     expect(
       starts.map((configuredRules) => configuredRules.get('abbreviation-introduction')),
     ).toEqual(
-      expect.arrayContaining([{ additionalWellKnown: ['ASD'] }, { additionalWellKnown: ['MIT'] }]),
+      expect.arrayContaining([
+        { enabled: true, additionalWellKnown: ['ASD'] },
+        { enabled: true, additionalWellKnown: ['MIT'] },
+      ]),
     );
   });
 

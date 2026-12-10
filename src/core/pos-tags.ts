@@ -440,8 +440,7 @@ export function sentenceOpensImperative(text: string, extraVerbs: readonly strin
   // exactly the "unknown, non-imperative opener" reading this case needs, and every check below
   // (`#Imperative`, the colon-label guard, the bare-verb-tag-set fallback) already treats a
   // non-verb-tagged first term as "not imperative" on its own, with no additional guard required.
-  const leading = new RegExp(`^[\\s>*_-]+`, 'u');
-  const stripped = text.replace(leading, '');
+  const stripped = stripOpeningMarkup(text);
   if (stripped.length === 0) return false;
   if (NEGATIVE_IMPERATIVE_PREFIX.test(stripped)) return true;
   // Domain + extra lexicon teaching/restoration is scoped to this one call (see
@@ -449,43 +448,88 @@ export function sentenceOpensImperative(text: string, extraVerbs: readonly strin
   // before this function returns, so `compromise`'s shared singleton is never left mutated once
   // control passes back to this function's own caller.
   const extraEntries = normalizeExtraVerbs(extraVerbs);
-  return withLexicons(extraVerbs, () => {
-    const first = nlp(stripped).terms().first();
-    if (!first.found) return false;
-    const firstWord = /^[\p{L}]+/u.exec(stripped)?.[0]?.toLowerCase();
-    if (
-      firstWord !== undefined &&
-      FALSE_IMPERATIVE_OPENERS.has(firstWord) &&
-      !extraEntries.includes(firstWord)
-    ) {
-      return false;
-    }
-    if (first.has('#Imperative')) return true;
-    // A word immediately followed by a colon ("Note:", "Exception:") is a label, not a verb taking
-    // an object — confirmed directly: without this guard, "Note: Exception: The employer need not
-    // document..." misclassifies as procedural because "Note" alone is a bare present-tense verb.
-    if (/^[\p{L}]+:/u.test(stripped)) return false;
-    // `compromise` reliably tags a lone sentence-initial imperative ("Install the driver.") but not
-    // one that opens a coordinated list of imperatives ("Build, flash, and run a sample
-    // application." — confirmed directly: none of the three verbs get `#Imperative` there). A bare
-    // (infinitive, non-passive, non-gerund) verb as the very first word of a sentence is otherwise a
-    // vanishingly rare shape in declarative English, so it is accepted as the same signal
-    // `compromise` itself uses for `#Imperative`, just without the positional condition that is
-    // defeating its tagger on this shape. Uses {@link isImperativeOpenerTagSet}, not the broader
-    // {@link isBareVerbTagSet}: this is deciding whether the sentence *opens an imperative clause*,
-    // exactly the purpose that predicate's own PROVENANCE note says needs the stricter, `Infinitive`
-    // -only check.
-    const firstTags = firstTermTags(stripped);
-    return firstTags !== undefined && isImperativeOpenerTagSet(firstTags);
-  });
+  return withLexicons(extraVerbs, () => opensImperativeInScope(stripped, extraEntries));
 }
 
-/** {@link sentenceOpensImperative} for each text, in order. */
+/** Leading whitespace and structural markup, stripped before classification. See above. */
+const OPENING_MARKUP = /^[\s>*_-]+/u;
+
+function stripOpeningMarkup(text: string): string {
+  return text.replace(OPENING_MARKUP, '');
+}
+
+/**
+ * The `compromise` part of {@link sentenceOpensImperative}, for text already stripped by
+ * {@link stripOpeningMarkup} and not matched by {@link NEGATIVE_IMPERATIVE_PREFIX}. The caller must
+ * run it inside {@link withLexicons}.
+ *
+ * It parses `stripped` once. The `#Imperative` test and the tag-set fallback both read the first
+ * term of that one parse. An earlier version parsed the text a second time for the fallback. Both
+ * parses ran on the same text with the same lexicon, so they gave the same first term.
+ */
+function opensImperativeInScope(stripped: string, extraEntries: readonly string[]): boolean {
+  const first = nlp(stripped).terms().first();
+  if (!first.found) return false;
+  const firstWord = /^[\p{L}]+/u.exec(stripped)?.[0]?.toLowerCase();
+  if (
+    firstWord !== undefined &&
+    FALSE_IMPERATIVE_OPENERS.has(firstWord) &&
+    !extraEntries.includes(firstWord)
+  ) {
+    return false;
+  }
+  if (first.has('#Imperative')) return true;
+  // A word immediately followed by a colon ("Note:", "Exception:") is a label, not a verb taking
+  // an object — confirmed directly: without this guard, "Note: Exception: The employer need not
+  // document..." misclassifies as procedural because "Note" alone is a bare present-tense verb.
+  if (/^[\p{L}]+:/u.test(stripped)) return false;
+  // `compromise` reliably tags a lone sentence-initial imperative ("Install the driver.") but not
+  // one that opens a coordinated list of imperatives ("Build, flash, and run a sample
+  // application." — confirmed directly: none of the three verbs get `#Imperative` there). A bare
+  // (infinitive, non-passive, non-gerund) verb as the very first word of a sentence is otherwise a
+  // vanishingly rare shape in declarative English, so it is accepted as the same signal
+  // `compromise` itself uses for `#Imperative`, just without the positional condition that is
+  // defeating its tagger on this shape. Uses {@link isImperativeOpenerTagSet}, not the broader
+  // {@link isBareVerbTagSet}: this is deciding whether the sentence *opens an imperative clause*,
+  // exactly the purpose that predicate's own PROVENANCE note says needs the stricter, `Infinitive`
+  // -only check.
+  // Same untyped-`.json()` cast as `firstTermTags` above; see its comment for provenance.
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const data = first.json() as readonly CompromiseOffsetSentence[];
+  const firstTags = data[0]?.terms?.[0]?.tags;
+  return firstTags !== undefined && isImperativeOpenerTagSet(firstTags);
+}
+
+/**
+ * {@link sentenceOpensImperative} for each text, in order, with the same result for each text.
+ *
+ * The domain and extra lexicons are taught once for the whole batch, not once for each text. A
+ * text that occurs more than once in the batch is classified once. The batch runs synchronously,
+ * so no other code can change the `compromise` lexicon between two texts of the batch.
+ */
 export function sentencesOpenImperative(
   texts: readonly string[],
   extraVerbs: readonly string[] = [],
 ): readonly boolean[] {
-  return texts.map((text) => sentenceOpensImperative(text, extraVerbs));
+  const extraEntries = normalizeExtraVerbs(extraVerbs);
+  const stripped = texts.map(stripOpeningMarkup);
+  const needsTagger = stripped.some(
+    (text) => text.length > 0 && !NEGATIVE_IMPERATIVE_PREFIX.test(text),
+  );
+  const classify = (): readonly boolean[] => {
+    const seen = new Map<string, boolean>();
+    return stripped.map((text) => {
+      if (text.length === 0) return false;
+      if (NEGATIVE_IMPERATIVE_PREFIX.test(text)) return true;
+      let result = seen.get(text);
+      if (result === undefined) {
+        result = opensImperativeInScope(text, extraEntries);
+        seen.set(text, result);
+      }
+      return result;
+    });
+  };
+  return needsTagger ? withLexicons(extraVerbs, classify) : classify();
 }
 
 // ---------------------------------------------------------------------------

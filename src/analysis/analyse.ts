@@ -11,7 +11,8 @@ import {
   screenExtraPatterns,
 } from '../core/protected-regions.js';
 import { runDeterministicRules } from '../core/runner.js';
-import { sentencesOpenImperative } from '../core/pos-tags.js';
+import { nlpGatesEnabled } from '../core/nlp-gates.js';
+import { sentenceOpensImperative, sentencesOpenImperative } from '../core/pos-tags.js';
 import { defaultStructureOptions, type StructureOptions } from '../core/structure.js';
 import {
   applySuppressions,
@@ -98,10 +99,12 @@ function readerBlocksFor(
   const masked = units.map((unit) => maskUnitContent(unit, opaqueContentRanges));
   const needsClassification = units.map((unit) => unit.kind !== 'heading');
   const classificationInputs = masked.filter((_, index) => needsClassification[index]);
-  const classifications = sentencesOpenImperative(
-    classificationInputs,
-    structureOptions.extraImperativeVerbs,
-  );
+  const extraVerbs = structureOptions.extraImperativeVerbs;
+  // The batch shares one lexicon scope and classifies a repeated text once. With the gates off, each
+  // text is classified on its own, so the differential test also covers the batch.
+  const classifications = nlpGatesEnabled()
+    ? sentencesOpenImperative(classificationInputs, extraVerbs)
+    : classificationInputs.map((text) => sentenceOpensImperative(text, extraVerbs));
   let classificationIndex = 0;
   return units.map((unit, index) => {
     const mode: TextMode = needsClassification[index]

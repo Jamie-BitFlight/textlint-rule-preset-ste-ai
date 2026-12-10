@@ -6,6 +6,9 @@
  * output cannot change the result, the rule skips the module for that sentence. A gate must never
  * change a result. It may only skip work.
  *
+ * The batch classification of block modes (`sentencesOpenImperative`) is not a gate, but it is
+ * switched the same way. With the gates off, each block is classified on its own.
+ *
  * `test/fixtures/nlp-gates.test.ts` turns every gate off with {@link setNlpGatesEnabled}. It then
  * runs the modules on every sentence of the fixture corpus, and requires the same output as the
  * gated run. Production code never turns the gates off.

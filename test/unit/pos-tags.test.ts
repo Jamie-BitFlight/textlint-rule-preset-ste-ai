@@ -1,6 +1,10 @@
 import nlp from 'compromise';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
-import { sentenceOpensImperative, tagByOffset } from '../../src/core/pos-tags.js';
+import {
+  sentenceOpensImperative,
+  sentencesOpenImperative,
+  tagByOffset,
+} from '../../src/core/pos-tags.js';
 import { analyseDocument } from '../../src/core/document.js';
 import { MASK_CHAR } from '../../src/core/text.js';
 
@@ -491,5 +495,34 @@ describe('sentence mode for the second review of PR #132', () => {
     // The masked form of `**Remove** the cover…`, when the emphasis markers are masked.
     const masked = `${MASK_CHAR.repeat(2)}Remove${MASK_CHAR.repeat(2)} the cover and install the filter.`;
     expect(sentenceOpensImperative(masked)).toBe(true);
+  });
+});
+
+describe('sentencesOpenImperative', () => {
+  const texts = [
+    'Install the driver.',
+    'The driver is installed.',
+    'Install the driver.',
+    '',
+    '> ',
+    'Never exceed 50 psi.',
+    'Build, flash, and run a sample application.',
+    'Note: the driver is optional.',
+    'Cache the response before returning.',
+    'VACUUM reclaims storage occupied by dead tuples.',
+  ];
+
+  it.each([[[]], [['cache']], [['vacuum', 'power cycle']]])(
+    'gives the result of sentenceOpensImperative for each text (extra verbs %j)',
+    (extraVerbs) => {
+      const expected = texts.map((text) => sentenceOpensImperative(text, extraVerbs));
+      expect(sentencesOpenImperative(texts, extraVerbs)).toEqual(expected);
+    },
+  );
+
+  it('leaves no lexicon taught once the batch has returned', () => {
+    const before = sharedLexicon()['cache'];
+    sentencesOpenImperative(texts, ['cache']);
+    expect(sharedLexicon()['cache']).toBe(before);
   });
 });

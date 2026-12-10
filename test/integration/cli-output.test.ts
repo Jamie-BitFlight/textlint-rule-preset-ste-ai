@@ -206,7 +206,9 @@ describe('ste-ai lint exit code', () => {
     const configFile = join(dir, 'bad-options-config.json');
     writeFileSync(
       configFile,
-      JSON.stringify({ rules: { 'abbreviation-introduction': { minLength: 8, maxLength: 3 } } }),
+      JSON.stringify({
+        rules: { 'abbreviation-introduction': { enabled: true, minLength: 8, maxLength: 3 } },
+      }),
       'utf8',
     );
     const docFile = join(dir, 'clean.md');

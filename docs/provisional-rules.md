@@ -102,6 +102,8 @@ As above with `limits.descriptiveMaxGradeLevel` (bundled default 8) and the same
 
 ### abbreviation-introduction
 
+**Off by default.** Most of its findings in short texts, such as chat replies, are noise. A reader who does not know an abbreviation can ask. Turn the rule on with `{ "enabled": true }` in the rule's options.
+
 **Triggers** on the _first_ use of an abbreviation-shaped token (2–6 upper-case letters). It fires only when two conditions both hold. The token is not introduced as `Full Name (ABC)` or `ABC (Full Name)`. And the token is not in the well-known list.
 
 **Known failure modes — narrowed, not eliminated**

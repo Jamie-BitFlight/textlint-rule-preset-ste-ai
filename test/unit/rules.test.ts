@@ -885,44 +885,55 @@ describe('no-repeated-words', () => {
 
 describe('abbreviation-introduction', () => {
   const id = 'abbreviation-introduction';
+  // The bundled pack turns this rule off, so every test here turns it on.
+  const runOn = (text: string, config: SteAiConfigInput = {}): RunResult =>
+    run(text, {
+      ...config,
+      rules: { ...config.rules, [id]: { enabled: true, ...config.rules?.[id] } },
+    });
+
+  it('is off by default in the bundled pack', () => {
+    expect(run('The ECU reports a fault.\n').forRule(id)).toHaveLength(0);
+    expect(runOn('The ECU reports a fault.\n').quotesFor(id)).toEqual(['ECU']);
+  });
 
   it('flags an unintroduced abbreviation once', () => {
-    const result = run('The ECU reports a fault. The ECU then halts.\n');
+    const result = runOn('The ECU reports a fault. The ECU then halts.\n');
     expect(result.quotesFor(id)).toEqual(['ECU']);
   });
 
   it('accepts either introduction form', () => {
-    expect(run('The Engine Control Unit (ECU) reports a fault.\n').forRule(id)).toHaveLength(0);
-    expect(run('The ECU (Engine Control Unit) reports a fault.\n').forRule(id)).toHaveLength(0);
+    expect(runOn('The Engine Control Unit (ECU) reports a fault.\n').forRule(id)).toHaveLength(0);
+    expect(runOn('The ECU (Engine Control Unit) reports a fault.\n').forRule(id)).toHaveLength(0);
   });
 
   it('ignores well-known abbreviations and honours configuration', () => {
-    expect(run('The API returns JSON over HTTPS.\n').forRule(id)).toHaveLength(0);
+    expect(runOn('The API returns JSON over HTTPS.\n').forRule(id)).toHaveLength(0);
     expect(
-      run('The ECU halts.\n', { rules: { [id]: { additionalWellKnown: ['ECU'] } } }).forRule(id),
+      runOn('The ECU halts.\n', { rules: { [id]: { additionalWellKnown: ['ECU'] } } }).forRule(id),
     ).toHaveLength(0);
   });
 
   it('does not flag abbreviations that are inside protected content', () => {
-    expect(run('Set `ECU_MODE` to 1.\n').forRule(id)).toHaveLength(0);
+    expect(runOn('Set `ECU_MODE` to 1.\n').forRule(id)).toHaveLength(0);
   });
 
   it('does not flag SQL keyword tokens used bare in prose with no config context', () => {
-    const result = run(
+    const result = runOn(
       'Run VACUUM to reclaim space. Then run ANALYZE and PRAGMA integrity_check.\n',
     );
     expect(result.forRule(id)).toHaveLength(0);
   });
 
   it('does not flag a config-value token inside a quoted mid-sentence literal', () => {
-    const result = run(
+    const result = runOn(
       'Unless running in "auto_vacuum=FULL" mode, the database keeps free pages.\n',
     );
     expect(result.forRule(id)).toHaveLength(0);
   });
 
   it('does not flag a config-value token inside an unquoted mid-sentence assignment', () => {
-    expect(run('Set PRAGMA secure_delete=ON.\n').forRule(id)).toHaveLength(0);
+    expect(runOn('Set PRAGMA secure_delete=ON.\n').forRule(id)).toHaveLength(0);
   });
 
   it('does not flag RFC or FIPS used as a citation number', () => {
@@ -930,26 +941,26 @@ describe('abbreviation-introduction', () => {
     // genuinely unintroduced abbreviation unrelated to this fix, which would fail this
     // assertion for reasons that have nothing to do with citation-number handling — reworded
     // to isolate the citation-number behaviour under test.
-    expect(run('See RFC 3986 for grammar rules.\n').forRule(id)).toHaveLength(0);
-    expect(run('Enable FIPS 140-2 mode.\n').forRule(id)).toHaveLength(0);
+    expect(runOn('See RFC 3986 for grammar rules.\n').forRule(id)).toHaveLength(0);
+    expect(runOn('Enable FIPS 140-2 mode.\n').forRule(id)).toHaveLength(0);
   });
 
   it('does not flag a bare token corroborated by an identifier-shaped occurrence elsewhere in the document', () => {
-    const result = run(
+    const result = runOn(
       'Set LLVM_ENABLE_PROJECTS to configure the build. Building LLVM from source takes a while.\n',
     );
     expect(result.forRule(id)).toHaveLength(0);
   });
 
   it('does not flag a bare token corroborated by a config-fragment occurrence elsewhere in the document', () => {
-    const result = run(
+    const result = runOn(
       'Set journal_mode=WAL for better concurrency. WAL reduces write contention.\n',
     );
     expect(result.forRule(id)).toHaveLength(0);
   });
 
   it('still flags a genuinely fabricated, uncorroborated all-caps token', () => {
-    const result = run('The ZQX module failed during startup.\n');
+    const result = runOn('The ZQX module failed during startup.\n');
     expect(result.forRule(id)).toHaveLength(1);
     expect(result.forRule(id)[0]?.meta?.['abbreviation']).toBe('ZQX');
   });
@@ -959,7 +970,7 @@ describe('abbreviation-introduction', () => {
   // visible'), so this case is closed by the same config-fragment/corroboration mechanism as
   // the mid-sentence FULL/ON cases above, not by any table-specific logic.
   it('does not flag a false-positive token inside a markdown table cell', () => {
-    const result = run('| Option | Value |\n| --- | --- |\n| Mode | auto_vacuum=FULL |\n');
+    const result = runOn('| Option | Value |\n| --- | --- |\n| Mode | auto_vacuum=FULL |\n');
     expect(result.forRule(id)).toHaveLength(0);
   });
 
@@ -970,7 +981,7 @@ describe('abbreviation-introduction', () => {
   // rejected at parse time, which is the path the runner already handles.
   it('rejects an inverted minLength/maxLength pair at parse time instead of throwing', () => {
     const resolved = resolveConfig({
-      rules: { [id]: { minLength: 8, maxLength: 3 } },
+      rules: { [id]: { enabled: true, minLength: 8, maxLength: 3 } },
     });
     // The document also violates `unapproved-vocabulary`, so the run's completion is observable
     // rather than merely uneventful.
@@ -999,7 +1010,7 @@ describe('abbreviation-introduction', () => {
   });
 
   it('accepts minLength equal to maxLength', () => {
-    const result = run('The ZQX module failed. The ZQXY module also failed.\n', {
+    const result = runOn('The ZQX module failed. The ZQXY module also failed.\n', {
       rules: { [id]: { minLength: 3, maxLength: 3 } },
     });
     expect(result.quotesFor(id)).toEqual(['ZQX']);

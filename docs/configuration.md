@@ -26,6 +26,7 @@ Or select and tune individual rules. Per-rule options are **nested under the pre
       "sentence-length-descriptive": { "maxGradeLevel": 7 },
       "no-contractions": true,
       "abbreviation-introduction": {
+        "enabled": true,
         "additionalWellKnown": ["WAL"]
       },
       "punctuation-constraints": { "maxCommas": 2 },

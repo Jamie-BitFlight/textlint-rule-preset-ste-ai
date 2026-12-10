@@ -84,7 +84,7 @@ echo "refused protected pattern exited 3 as documented"
 # clean-looking "0 error(s)" must not also mean exit 0 when a rule the operator configured never
 # ran this session.
 bad_options_config="${RUNNER_TEMP:-/tmp}/ste-ai-bad-options.json"
-printf '{ "rules": { "abbreviation-introduction": { "minLength": 8, "maxLength": 3 } } }\n' > "$bad_options_config"
+printf '{ "rules": { "abbreviation-introduction": { "enabled": true, "minLength": 8, "maxLength": 3 } } }\n' > "$bad_options_config"
 
 set +e
 node "$cli" lint "$clean_doc" --deterministic-only --config "$bad_options_config" > /dev/null

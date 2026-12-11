@@ -46,27 +46,34 @@ Husky has no hook manifest, and no built-in staged-file filtering. `.husky/pre-c
 
 ```sh
 # .husky/pre-commit
-files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.md' '*.txt')
-[ -z "$files" ] && exit 0
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
 git diff --cached --name-only -z --diff-filter=ACMR -- '*.md' '*.txt' \
+  | git checkout-index -z --stdin --prefix="$tmp/"
+[ -z "$(find "$tmp" -type f)" ] && exit 0
+find "$tmp" -type f -print0 \
   | xargs -0 npx --yes textlint-rule-preset-ste-ai lint --fail-on-review --
 ```
 
-`git diff --cached --name-only` lists staged files. `--diff-filter=ACMR` keeps only files that were added, copied, modified, or renamed. A staged deletion is never passed to a tool that expects the file to exist. `[ -z "$files" ]` skips the run entirely when nothing staged matches, so a commit that touches only code is not slowed down.
+This recipe lints what `git commit` will record, not what sits on disk. Husky has no stash step of its own. The recipe therefore copies each staged file out of the index into a scratch directory, and lints the copies.
 
-The `git diff` runs twice on purpose. The first, ordinary run only feeds that emptiness check. The second uses `-z`. Its output is separated by the null byte, not a newline, piped straight into `xargs -0`. A staged filename holding a space or a glob character then still reaches the linter as one argument. Storing that null-byte-separated output in a shell variable is not safe across `sh` implementations. `$(...)` can truncate at the first null byte. The file list is piped directly instead, rather than stored in `$files` a second time.
+`git diff --cached --name-only` lists staged files. `--diff-filter=ACMR` keeps only files that were added, copied, modified, or renamed. A staged deletion is never passed to a tool that expects the file to exist. The `-z` flag separates names with the null byte, not a newline. A staged filename holding a space or a glob character then still reaches the linter as one argument.
 
-The trailing `--` matters too, right before `xargs` hands `npx` its filenames. A tracked file can have a name that starts with a hyphen — `--notes.md`, unusual but legal. Without `--`, that name reaches the CLI's argument parser looking like an unknown flag. The CLI then exits `2`, and never lints it. `--` tells the parser that everything after it is a filename, never an option. `.pre-commit-hooks.yaml`'s own `entry` carries the same `--`, for the same reason.
+`git checkout-index --stdin --prefix="$tmp/"` reads that list and writes each file's index content to `$tmp/<path>`. It does not touch your working tree. The `[ -z … ] && exit 0` line skips the run when nothing staged matches, so a commit that touches only code is not slowed down. The `trap` removes the scratch directory when the hook ends, whether it passes or fails.
 
-Do not write `npx --yes textlint-rule-preset-ste-ai lint docs/**/*.md` instead. `.husky/pre-commit` runs under `sh`. It is not an interactive `bash` with `shopt -s globstar` set. Under `sh`, `**` is not a recursive glob. It matches at most one directory level. `docs/**/*.md` then silently misses a file directly in `docs/`, while still catching one in `docs/sub/`. The staged-files form above never builds a glob at all. This problem never comes up there.
+The linter then receives the absolute path of each copy. A tracked file can have a name that starts with a hyphen, such as `--notes.md`. The absolute path never starts with a hyphen, so it never looks like an option. The trailing `--` is still there, and `.pre-commit-hooks.yaml`'s own `entry` carries the same `--`.
 
-### Partial staging (Husky only)
+Diagnostics print the scratch path, for example `/tmp/tmp.AbC123/docs/guide.md`. Read the part after the random directory name. That part is the repository-relative path of the file. The hook runs from the repository root. Shared configuration files such as `.ste-ai.json` still resolve. They resolve as they do for a bare `ste-ai lint`.
 
-The snippet above lints whatever is on disk at each staged path. It does not lint the staged content itself. Stage a clean fix to a file, then edit that same file further, without staging the new edit. The hook then lints your unstaged edit — not the clean version that would actually be committed. The reverse also happens. A real violation you staged can pass, if an unstaged edit on top of it happens to look clean on disk. Either way, what got checked is not what `git commit` would record.
+Do not write `npx --yes textlint-rule-preset-ste-ai lint docs/**/*.md` instead. `.husky/pre-commit` runs under `sh`. It is not an interactive `bash` with `shopt -s globstar` set. Under `sh`, `**` is not a recursive glob. It matches at most one directory level. `docs/**/*.md` then silently misses a file directly in `docs/`, while still catching one in `docs/sub/`. The recipe above never builds a glob at all. This problem never comes up there.
 
-The Python `pre-commit` framework and `prek` do not have this problem. Verified directly: both stash unstaged changes to a patch file before running any hook. Both restore the patch afterwards. Every hook, including this one, then only ever sees staged content. Husky has no equivalent built in. This CLI has no way to read a file's staged content either. It only reads real paths off disk (`readFileSync`). Tracked as [issue #109](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/issues/109).
+### Partial staging
 
-A Husky user who needs this guarantee today has two options. Route through `.pre-commit-hooks.yaml` instead — `pre-commit` and `prek` both run fine under Husky, not only standalone. Or avoid partially staging a file this hook covers.
+A file can hold a staged clean fix and a further unstaged edit. Linting the path on disk then checks your unstaged edit, not the version that `git commit` records. The error runs both ways. A staged violation can pass when an unstaged edit on top of it looks clean. A clean commit can fail because of an unstaged edit.
+
+The Husky recipe above avoids this, because it never reads the working tree. The Python `pre-commit` framework and `prek` avoid it too. Both stash unstaged changes to a patch file before they run any hook. Both restore the patch afterwards.
+
+The recipe uses scratch copies because the CLI reads only real paths from disk. It cannot read text from standard input. That gap is tracked as [issue #26](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/issues/26). `scripts/ci/check-husky-recipe.sh` extracts the recipe from this page and runs it through both partial-staging cases.
 
 ## Both: the exit code contract
 

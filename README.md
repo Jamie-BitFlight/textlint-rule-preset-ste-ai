@@ -75,13 +75,16 @@ repos:
 
 ```sh
 # .husky/pre-commit
-files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.md' '*.txt')
-[ -z "$files" ] && exit 0
+tmp=$(mktemp -d) || exit 1
+trap 'rm -rf "$tmp"' EXIT
 git diff --cached --name-only -z --diff-filter=ACMR -- '*.md' '*.txt' \
+  | git checkout-index -z --stdin --prefix="$tmp/"
+[ -z "$(find "$tmp" -type f)" ] && exit 0
+find "$tmp" -type f -print0 \
   | xargs -0 npx --yes textlint-rule-preset-ste-ai lint --fail-on-review --
 ```
 
-See [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md) for both, including why the manifest uses `language: system` rather than `language: node`, and for troubleshooting.
+The Husky recipe lints the staged content of each file, not the working-tree copy. See [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md) for both, including why the manifest uses `language: system` rather than `language: node`, and for troubleshooting.
 
 **2. An authoring agent consulting the vocabulary in-loop — proposed, not built**. The agent would check its own draft voluntarily, during composition, not just after the fact:
 
@@ -269,6 +272,8 @@ vp run eval:semantic -- --split heldout --endpoint http://127.0.0.1:8080   # nee
 The repository lints its own docs with its own preset. `.textlintrc.json` and `.ste-ai.json` at the repository root carry the `additionalWellKnown` exceptions this project's own writing needs.
 
 Most of that prose does not pass yet. `scripts/ci/check-dogfood-lint.mjs` ratchets it. `scripts/ci/dogfood-lint-baseline.json` records what each file reports today. Rules follow from it. A file with no entry must be clean. No file may get worse. A file's findings may shrink, even partway, not only to zero. Record that too. Otherwise a later change could quietly reintroduce what was fixed. So the baseline only ever shrinks. Clean a file up, even partway, run the script with `--update`, then commit the smaller baseline.
+
+This repository's own pre-commit hook applies the same ratchet to staged Markdown. It runs `node scripts/ci/check-dogfood-lint.mjs --files` on those files, so a regression fails the commit instead of the CI `dogfood` job. The hook needs a built `dist/`, so run `vp pack` first. The script names the missing piece and exits when `dist/` is absent.
 
 `textlint` resolves `preset-ste-ai` as an installed package here, the same way it does for any consumer. The package name is `textlint-rule-preset-ste-ai`. `package.json` lists this package as its own `devDependency`, using `"file:."`. `vp install` then links it into `node_modules`.
 

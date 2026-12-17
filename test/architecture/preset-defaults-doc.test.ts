@@ -2,22 +2,19 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vite-plus/test';
 import { provisionalRulePack } from '../../src/core/default-pack.js';
-import { rulesConfig } from '../../src/textlint/preset.js';
+import { FAST_DEFAULT_OFF } from '../../src/textlint/fast-defaults.js';
 
 /**
  * Which rules start off, derived from the code rather than kept by hand.
  *
- * Two things turn a rule off by default: the preset's own `rulesConfig` (its candidate
- * generators), and the rule pack's `enabled` flag. `docs/configuration.md` names both lists, and
+ * Two things turn a rule off by default: the preset's fast default (`FAST_DEFAULT_OFF`, its
+ * candidate generators), and the rule pack's `enabled` flag. `docs/configuration.md` names both lists, and
  * `docs/provisional-rules.md` says the preset turns off every rule in its candidate-only section.
  */
 const DOCS = resolve(import.meta.dirname, '..', '..', 'docs');
 const readDoc = (name: string): string => readFileSync(resolve(DOCS, name), 'utf8');
 
-const presetOff = Object.entries(rulesConfig)
-  .filter(([, on]) => on === false)
-  .map(([id]) => id)
-  .toSorted();
+const presetOff = [...FAST_DEFAULT_OFF].toSorted();
 const packOff = provisionalRulePack.rules
   .filter((rule) => !rule.enabled)
   .map((rule) => rule.ruleId)

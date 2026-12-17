@@ -3,19 +3,18 @@ import { analyseText } from '../../src/analysis/analyse.js';
 import type { SteAiConfigInput } from '../../src/core/config.js';
 import type { CompletionRequest, ModelTransport } from '../../src/model-client/types.js';
 import { TransportError } from '../../src/model-client/types.js';
-import { rulesConfig } from '../../src/textlint/preset.js';
+import { FAST_DEFAULT_OFF } from '../../src/textlint/fast-defaults.js';
 
 /**
  * Pins the claim in `docs/configuration.md` ("Fast and deep passes") about when the fast pass uses
  * the semantic service.
  *
- * The fast pass is the preset's own rule set: each rule the preset turns off gets
- * `enabled: false`, and every other rule keeps its pack defaults, as in `src/textlint/adapter.ts`.
+ * The fast pass is the preset's own rule set with no `.ste-ai.json` entry for the candidate
+ * generators: each rule in `FAST_DEFAULT_OFF` gets `enabled: false`, as in `getAnalysis`
+ * (`src/textlint/adapter.ts`), and every other rule keeps its pack defaults.
  */
 const fastRules: Record<string, Record<string, unknown>> = Object.fromEntries(
-  Object.entries(rulesConfig)
-    .filter(([, on]) => on === false)
-    .map(([id]) => [id, { enabled: false }]),
+  [...FAST_DEFAULT_OFF].map((id) => [id, { enabled: false }]),
 );
 
 const TEXT = 'Remove the cover, install the filter.\n\nUtilise the bracket.\n';

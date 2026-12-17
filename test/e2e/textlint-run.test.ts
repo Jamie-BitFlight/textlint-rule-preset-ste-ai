@@ -50,6 +50,7 @@ const markdownPlugin = asTextlintPluginCreator(
 const textPlugin = asTextlintPluginCreator(textPluginModule, '@textlint/textlint-plugin-text');
 import { clearAnalysisCache } from '../../src/textlint/adapter.js';
 import { createSteTextlintRule } from '../../src/textlint/adapter.js';
+import { FAST_DEFAULT_OFF } from '../../src/textlint/fast-defaults.js';
 import { rules, rulesConfig } from '../../src/textlint/preset.js';
 
 /**
@@ -683,17 +684,18 @@ describe('run-level notices, reported once regardless of which rules are enabled
 
 describe('preset shape', () => {
   it('exposes every rule and keeps semantic candidate generators opt-in', () => {
-    // The preset starts the three candidate generators off. textlint then never runs them, so
-    // `.ste-ai.json` cannot turn them on: only the textlint configuration can. The preset starts
-    // every other rule, and the pack's `enabled` decides each of those inside the shared
-    // configuration merge, so `.ste-ai.json` can turn on a rule that the pack turns off.
+    // The preset starts every rule on in textlint, so textlint always runs each rule module. The
+    // three candidate generators start off one layer lower, in the shared configuration merge
+    // (`FAST_DEFAULT_OFF`), so a `.ste-ai.json` entry can turn them on. The pack's `enabled`
+    // decides every other rule in the same merge, so `.ste-ai.json` can also turn on a rule that
+    // the pack turns off. `test/e2e/fast-default-candidates.test.ts` runs both cases.
     expect(Object.keys(rules)).toHaveLength(14);
-    expect(
-      Object.entries(rulesConfig)
-        .filter(([, enabled]) => !enabled)
-        .map(([id]) => id)
-        .toSorted(),
-    ).toEqual(['ambiguous-pronoun-candidate', 'noun-cluster-candidate', 'passive-voice-candidate']);
+    expect(Object.values(rulesConfig).every((on) => on === true)).toBe(true);
+    expect([...FAST_DEFAULT_OFF].toSorted()).toEqual([
+      'ambiguous-pronoun-candidate',
+      'noun-cluster-candidate',
+      'passive-voice-candidate',
+    ]);
     for (const rule of Object.values(rules)) {
       expect(typeof rule).toBe('object');
       expect('linter' in rule && 'fixer' in rule).toBe(true);

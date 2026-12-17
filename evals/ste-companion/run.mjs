@@ -5,7 +5,7 @@
 // Arms:
 //   baseline    — the default Claude Code system prompt only.
 //   instruction — plus one sentence that asks for ASD-STE100.
-//   skill       — plus that sentence and the companion skill's SKILL.md.
+//   skill       — plus that sentence, the companion skill's SKILL.md and its word list.
 // The honest comparison is skill against instruction: what the skill adds on top of the plain ask.
 //
 // Each call runs in an empty temporary directory with no user settings, no MCP servers, no
@@ -30,10 +30,15 @@ export const INSTRUCTION =
   'All output to the user should be thought through step by step and written to ASD-STE100 standards.';
 
 const skill = readFileSync(join(ROOT, '.claude/skills/ste-ai-companion/SKILL.md'), 'utf8');
+// The arm has no tools, so it cannot open the reference file that SKILL.md links. Append it.
+const wordList = readFileSync(
+  join(ROOT, '.claude/skills/ste-ai-companion/references/word-list.md'),
+  'utf8',
+);
 const arms = {
   baseline: null,
   instruction: INSTRUCTION,
-  skill: `${INSTRUCTION}\n\n${skill}`,
+  skill: `${INSTRUCTION}\n\n${skill}\n\n${wordList}`,
 };
 
 const model = process.env.STE_EVAL_MODEL ?? 'sonnet';

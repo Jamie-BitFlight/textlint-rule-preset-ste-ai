@@ -781,6 +781,23 @@ describe('case-equivalent "additional" keys are rejected, not silently order-dep
       { text: 'widget', termIndex: 0 },
     ]);
   });
+
+  it('buildClaimingTermScanner falls back when the joined pattern cannot be built', () => {
+    // One capture group per term: a large imported dictionary passes the engine's capture limit,
+    // and `new RegExp` throws while the scanner is built, before any `matchAll` runs.
+    const many = Array.from({ length: 66_000 }, (_, i) => `term${i}x`);
+    expect(() => buildClaimingTermScanner([...many, 'widget'])).not.toThrow();
+
+    // A list above the join limit, but small enough to scan quickly, gives the per-term result.
+    const doc = analyseDocument({ id: 't', format: 'markdown', text: 'Use the widget.\n' });
+    const sentence = doc.sentences[0];
+    if (sentence === undefined) throw new Error('expected at least one sentence');
+    const terms = [...many.slice(0, 2_000), 'widget', 'the widget'];
+    const scan = buildClaimingTermScanner(terms);
+    expect(scan(sentence).map(({ text, termIndex }) => ({ text, termIndex }))).toEqual([
+      { text: 'widget', termIndex: 2_000 },
+    ]);
+  });
 });
 
 describe('no-contractions', () => {

@@ -11,7 +11,7 @@ The hook sends both content versions to one isolated worker. For each hook invoc
 
 ## Enforcement boundary
 
-The write hook is fail-open. A missing package allows the write. An unsupported dependency allows the write. An unreadable policy also allows the write. Timeouts and malformed output have the same result. This behavior prevents a broken check from blocking all authoring. The hook is a guardrail, not an absolute guarantee. Run the project's ordinary textlint check before merging. Run its continuous integration checks too.
+The write hook is fail-open. A missing package allows the write. An unsupported dependency allows the write. An unreadable policy also allows the write. Timeouts and malformed output have the same result. The hook checks the shape of only its own `ste-ai/` errors. A malformed message from another rule does not count as malformed output. This behavior prevents a broken check from blocking all authoring. The hook is a guardrail, not an absolute guarantee. Run the project's ordinary textlint check before merging. Run its continuous integration checks too.
 
 The worker executes the target project's textlint programmatic API. It also loads that project's configuration and rules. Enable the hook only in a trusted workspace.
 

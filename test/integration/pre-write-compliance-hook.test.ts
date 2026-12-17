@@ -143,6 +143,7 @@ function installStubTextlint(
       "    if (content.includes('STE_TWO')) messages.push({ ruleId: 'ste-ai/stub-rule', message: 'second violation', severity: 2, line: 1, column: 1 });",
       "    if (content.includes('OTHER_VIOLATION')) messages.push({ ruleId: 'other-rule', message: 'unrelated violation', severity: 2, line: 1, column: 1 });",
       "    if (content.includes('MALFORMED_MESSAGE')) messages.push({ ruleId: 'ste-ai/stub-rule', message: 'malformed violation', severity: 2 });",
+      "    if (content.includes('FOREIGN_MALFORMED')) messages.push({ ruleId: 'other-rule', message: 'foreign warning', severity: 1, line: 1, column: 0 }, { message: 'no rule id or location', severity: 2 });",
       "    if (content.includes('MALFORMED_RESULT')) return null;",
       "    return { filePath, messages, padding: 'x'.repeat(scenario.paddingBytes || 0) };",
       '  },',
@@ -608,6 +609,21 @@ describe('block-noncompliant-prose hook', () => {
         tool_input: { file_path: filePath, content: 'STE_VIOLATION MALFORMED_RESULT\n' },
       }).status,
     ).toBe(0);
+    expect(readCalls(projectDir)).toHaveLength(2);
+  });
+
+  it('still blocks when a foreign rule reports a malformed message next to an ste-ai error', () => {
+    // The hook reads only `severity: 2` `ste-ai/` messages. A third-party rule that reports
+    // `column: 0`, or a message with no location, must not turn off the write guard.
+    const projectDir = makeStubProject();
+    const filePath = join(projectDir, 'doc.md');
+    writeFileSync(filePath, 'Existing content.\n');
+    expect(
+      runProjectHook(projectDir, {
+        tool_name: 'Write',
+        tool_input: { file_path: filePath, content: 'STE_VIOLATION FOREIGN_MALFORMED\n' },
+      }).status,
+    ).toBe(2);
     expect(readCalls(projectDir)).toHaveLength(2);
   });
 

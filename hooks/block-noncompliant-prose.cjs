@@ -186,29 +186,30 @@ function parseErrors(jsonOutput) {
     throw new Error('textlint result is not an object');
   }
   if (!Array.isArray(result.messages)) throw new Error('textlint result has no messages array');
-  const messages = result.messages;
+  // Only this preset's errors decide the outcome, so only they are validated. A message from
+  // another rule may be malformed (for example `column: 0`); skipping it keeps the guard on.
+  const errors = result.messages.filter(
+    (message) =>
+      typeof message === 'object' &&
+      message !== null &&
+      !Array.isArray(message) &&
+      message.severity === 2 &&
+      typeof message.ruleId === 'string' &&
+      message.ruleId.startsWith('ste-ai/'),
+  );
   if (
-    !messages.every(
+    !errors.every(
       (message) =>
-        typeof message === 'object' &&
-        message !== null &&
-        !Array.isArray(message) &&
         typeof message.message === 'string' &&
-        Number.isInteger(message.severity) &&
         Number.isInteger(message.line) &&
         message.line > 0 &&
         Number.isInteger(message.column) &&
-        message.column > 0 &&
-        (message.ruleId === undefined ||
-          message.ruleId === null ||
-          typeof message.ruleId === 'string'),
+        message.column > 0,
     )
   ) {
     throw new Error('textlint result has a malformed message');
   }
-  return messages.filter(
-    (message) => message.severity === 2 && message.ruleId?.startsWith('ste-ai/'),
-  );
+  return errors;
 }
 
 /** Load textlint once, then lint every supplied content version under the real target identity. */

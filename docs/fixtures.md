@@ -2,7 +2,7 @@
 
 ## What it is
 
-18 excerpts of real, publicly licensed technical documentation, each with a carefully rewritten counterpart and a machine-readable adjudication record.
+Excerpts of real, publicly licensed technical documentation, each with a machine-readable adjudication record. `fixtures/manifest.json` lists them.
 
 ```
 fixtures/
@@ -10,13 +10,12 @@ fixtures/
   provenance.lock.json    written by scripts/fetch-sources.mjs: real URL, HTTP status, SHA-256, bytes
   LICENSES.md             per-fixture attribution and verbatim licence quotes
   original/<id>.md        verbatim excerpt from the source
-  compliant/<id>.md       this project's rewritten counterpart
-  annotations/<id>.json   what changed, why, and what must not change
+  annotations/<id>.json   expected diagnostics and reviewer verdicts for the original
 ```
 
 ## Licence rules
 
-Only sources whose licence permits redistribution are included. A share-alike or copyleft licence excludes a source. It would propagate its obligations onto the rewritten counterpart, which is an adaptation.
+Only sources whose licence permits redistribution are included. A share-alike or copyleft licence excludes a source.
 
 Accepted licences:
 
@@ -28,7 +27,7 @@ Accepted licences:
 - the PostgreSQL licence
 - `CC-BY-4.0`
 
-`derivativeLicence` records the licence of the counterpart. Permissive and public-domain sources get `MIT (this repository)`. `CC-BY` sources get `CC-BY-4.0`, where attribution propagates. The validator enforces this and rejects any share-alike or copyleft licence outright.
+The validator rejects any share-alike or copyleft licence.
 
 Composition changes as fixtures are added or relicensed. Get the current counts from the manifest itself, not from a copied table:
 
@@ -51,12 +50,13 @@ vp run fixtures:validate   # build, then verify everything below
 - each `originalSha256` matches the committed file.
 - each `provenanceKey` resolves to a lock record with a 2xx status and non-zero bytes, whose URL corresponds to the fixture's `sourceUrl`.
 - no share-alike or copyleft licence, and a licence quote of at least 10 characters with a URL.
-- `CC-BY` sources propagate attribution into `derivativeLicence`.
 - category minimums (≥ 2 per category across 9 categories) and corpus size (≥ 15).
 - `heldout` is at least 25% of the corpus, and the splits are disjoint by content hash.
 - no unlisted files in `fixtures/original/`.
-- **protected literals are byte-identical** between an original and its counterpart.
-- annotations parse, agree with the manifest split, quote text that actually exists, and use real character offsets.
+- each declared protected literal appears in the original.
+- each fixture has an annotation, and the annotation parses.
+- the annotation split agrees with the manifest split.
+- each annotation quote is text in the original, and each offset is a real character offset.
 
 ## Categories
 
@@ -80,33 +80,6 @@ Each category has at least two fixtures:
 
 The separation is enforced three ways. The validator asserts the splits are disjoint by content hash, and that `heldout` is ≥ 25% of the corpus. `vp run eval:semantic` defaults to `heldout`, and requires `--split all` to mix. A test also asserts no `heldout` content hash appears in `dev`.
 
-## Rewriting rules
-
-A counterpart applies **minimal edits**. A sentence with no defect is copied through byte for byte. This is not a style rewrite.
-
-Byte-identical in both versions:
-
-- fenced and inline code, shell commands, literal output.
-- identifiers, API names, and field names.
-- constants, flags, and environment variables.
-- email addresses, file paths, and URLs.
-- product, component and part names.
-- version strings.
-- every number, quantity, tolerance, range and unit.
-- placeholders.
-- table structure and cell literals.
-- the required order of procedural steps.
-
-Preserved in meaning:
-
-- negation.
-- preconditions and conditions.
-- actor responsibility.
-- modal force — `must` / `shall` / `should` / `can` / `may` / `do not` are never softened or strengthened.
-- the distinction between instruction, description, note, caution and warning. A `WARNING` is never downgraded to a note, and no hazard statement is removed.
-
-For the two safety fixtures the permitted changes are narrower still: vocabulary, contractions and sentence splitting only. No requirement is restructured or merged, and no regulatory citation is touched.
-
 ## Annotation records
 
 `src/fixture-tools/annotation-schema.ts` is authoritative. Per change:
@@ -115,7 +88,7 @@ For the two safety fixtures the permitted changes are narrower still: vocabulary
 {
   "passageId": "sqlite-vacuum-space-reclaim-p1",
   "originalText": "…exact substring of the original…",
-  "rewrittenText": "…exact substring of the counterpart…",
+  "rewrittenText": "…the reviewer's proposed rewrite…",
   "ruleIds": ["unapproved-vocabulary"],
   "originalSpans": [{ "start": 412, "end": 420 }],   // real offsets, checked by the validator
   "expectedDiagnostics": [
@@ -131,18 +104,29 @@ For the two safety fixtures the permitted changes are narrower still: vocabulary
 }
 ```
 
-`disputed` is a first-class outcome: it records that the linter was **wrong** and the prose was left alone. A reviewer is not obliged to satisfy a heuristic. The tests are built so that refusing does not fail the build. A fixture with no accepted change must simply be a `hard-negative`, or carry a `notes` explanation. It must also record something as `disputed` or `deferred`.
+`disputed` is a first-class outcome: it records that the linter was **wrong** and the prose was left alone. A reviewer is not obliged to satisfy a heuristic.
 
 ## How the adjudication was run
 
 The corpus holds two populations of record, produced by different runs over different partitions. Conflating them is easy and the distinction matters, so state it first:
 
-| Records | Count | Produced by | Partition | Provenance in the data |
-| --- | --: | --- | --- | --- |
-| `candidateAdjudications` | 102 | `reviewer-a` through `reviewer-d` | 5 / 4 / 4 / 4 fixtures | `reviewerKind`, required |
-| `changes` | 70 | `rewriter-a`, `rewriter-b` | 9 fixtures each | `reviewerKind`, required |
+| Records | Produced by | Partition | Provenance in the data |
+| --- | --- | --- | --- |
+| `candidateAdjudications` | one run for each file in `fixtures/verdicts/` | derived, see below | `reviewerKind`, required |
+| `changes` | `rewriter-a`, `rewriter-b` | 9 fixtures each | `reviewerKind`, required |
 
-**`candidateAdjudications` comes from four independent agent reviewers**, one per `fixtures/verdicts/` file. Each reviewer judges a passage against the rule intent in `provisional-rules.md`, and nothing else. No human produced any of these records. Every record carries `reviewerKind`. That makes the question answerable from the data itself, not from this paragraph. The field is required and undefaulted, so a record can never omit it. Duplicate keys are refused too. The answer a reader gets from the bytes is the answer every consumer gets from the parse. `reviewer` (one of `reviewer-a` through `reviewer-d`) is a label for which run produced a verdict, never a person.
+**`candidateAdjudications` comes from agent reviewer runs.** Each file in `fixtures/verdicts/` holds the verdicts of one run:
+
+- `reviewer-a.json`, `reviewer-b.json`, `reviewer-c.json` and `reviewer-d.json` hold four independent runs. The runs have the same names as the files: `reviewer-a`, `reviewer-b`, `reviewer-c` and `reviewer-d`. Each run judged the candidates of a different set of fixtures.
+- `reviewer-pr132-fixes.json` holds the run `agent-pr132-review-fixes-2026-12-09`. That run judged only the candidate that the `one-instruction-per-sentence` object check added.
+
+`scripts/ci/check-annotation-provenance.sh` declares the record count of each run and the total, and CI checks them. To see the fixtures and records of each run, run this command from the repository root:
+
+```bash
+node -e "const fs=require('fs');for(const f of fs.readdirSync('fixtures/verdicts')){const d=JSON.parse(fs.readFileSync('fixtures/verdicts/'+f,'utf8'));console.log(d.reviewer, Object.keys(d.verdicts).length+' fixtures', Object.values(d.verdicts).flat().length+' records')}"
+```
+
+Each reviewer judges a passage against the rule intent in `provisional-rules.md`, and nothing else. No human produced any of these records. Every record carries `reviewerKind`. That makes the question answerable from the data itself, not from this paragraph. The field is required and undefaulted, so a record can never omit it. Duplicate keys are refused too. The answer a reader gets from the bytes is the answer every consumer gets from the parse. `reviewer` is a label for the run that produced a verdict, never a person.
 
 **`changes` — the rewrite records.** Each has a `status` of accepted, disputed or deferred. These carry the same required `reviewer` and `reviewerKind` as the adjudications. They did not at first, and the gap was not cosmetic. The only trace of who wrote a rewrite used to be the annotation's `reviewers` array. That array was an assertion no record pointed into. So a name could be added to it, or removed from it, without contradicting anything else in the file. It is now derived — exactly the set of names the two record populations carry. `merge-candidate-verdicts.mjs` refuses a file where it is anything else.
 
@@ -164,7 +148,7 @@ One more limit, since the field name invites the wrong reading. `reviewer` names
 
 What the adjudication method establishes, and what it does not:
 
-- **Each passage was judged exactly once**. The four reviewers' fixture sets are pairwise disjoint. Measured, zero fixtures were shared between any pair. `merge-candidate-verdicts.mjs` also rejects a second verdict on the same `(ruleId, span)` as a duplicate. So there is no cross-check to appeal to. No passage was independently confirmed, and `goldLabelFor`'s disagreement path (`labels.size !== 1 → unlabelled`) never fires on this corpus. Agreement between reviewers is not weak evidence here. It is absent, because no two reviewers looked at the same thing.
+- **Each passage was judged exactly once**. The fixture sets of `reviewer-a` through `reviewer-d` are pairwise disjoint. Measured, zero fixtures were shared between any pair. The later run shares a fixture with them, but it judged only a new candidate. `merge-candidate-verdicts.mjs` also rejects a second verdict on the same `(ruleId, span)` as a duplicate. So there is no cross-check to appeal to. No passage was independently confirmed, and `goldLabelFor`'s disagreement path (`labels.size !== 1 → unlabelled`) never fires on this corpus. Agreement between reviewers is not weak evidence here. It is absent, because no two reviewers looked at the same thing.
 - **The binding is enforced even though the judgement is not corroborated**. The merge tool binds each verdict to a `(ruleId, span, quote)` triple. A verdict that does not bind to a live passage fails the build.
 - **The labels are model-authored ground truth for a model-based evaluator**. The semantic evaluators are scored against these records. A favourable score is therefore partly a measure of agreement between two similar applications of judgement. It is not an external check.
 - **The reference documents were not written as controlled language**. A "false positive" here means a finding a reviewer judged wrong against the rule's stated intent. It does not mean a finding that contradicts any external standard. The corpus can therefore say a good deal about precision and very little about recall.
@@ -187,13 +171,7 @@ That check runs `scripts/merge-candidate-verdicts.mjs --check`, which does two t
 | no diagnostic lands inside a code fence, on any fixture | the protected-region guarantee, on real input |
 | every diagnostic quotes non-empty real source | offset integrity, on real input |
 | with the default settings, no fix lands inside an admonition, on any fixture | the autofix policy, on real input |
-| protected literals survive every rewrite | corpus integrity |
-| code fences are byte-identical across a pair | corpus integrity |
-| violation count never increases after a rewrite | the rewrite did not make things worse |
-| violations decrease whenever a change was accepted | the rewrite did what the annotation claims |
-| every accepted change's expected diagnostic no longer fires | the annotation is honest about the fix |
 | every expected diagnostic actually fires on the original | the annotation is honest about the defect |
-| a fixture with no accepted change is documented as a hard negative | refusals are explicit |
 
 ## Adding a fixture
 
@@ -205,5 +183,5 @@ Never hand-write a provenance record: `scripts/fetch-sources.mjs` writes it for 
 4. Quote the licence verbatim in the manifest and in `LICENSES.md`.
 5. Cut a verbatim excerpt of `300–2400` characters into `fixtures/original/<id>.md`, using the header comment the other fixtures use.
 6. Add the manifest entry, including the file's committed `SHA-256`.
-7. Write the counterpart and the annotation.
+7. Write the annotation.
 8. Run `vp run fixtures:validate && vp test test/fixtures`.

@@ -2,7 +2,6 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { annotationSchema } from './annotation-schema.js';
-import { extractProtectedLiterals } from './literals.js';
 import {
   fixtureManifestSchema,
   provenanceLockSchema,
@@ -19,10 +18,10 @@ import {
  * - each `originalSha256` matches the committed file;
  * - each `provenanceKey` resolves to a lock record with a 2xx status and non-zero bytes;
  * - no share-alike or copyleft licence is present, and licence evidence exists;
- * - a CC-BY source propagates attribution into its adaptation's licence;
  * - category minimums, split sizes, and the absence of split leakage;
- * - protected literals are byte-identical between an original and its rewritten counterpart;
- * - annotations parse, agree with the manifest, and quote text that actually exists.
+ * - every fixture has an annotation that parses and agrees with the manifest;
+ * - each declared protected literal, change quote and expected-diagnostic quote occurs in the
+ *   original, and each span is a real range inside it.
  */
 
 export interface ValidationReport {
@@ -32,7 +31,7 @@ export interface ValidationReport {
   readonly summary: string;
 }
 
-/** Share-alike and copyleft licences propagate obligations to adaptations, so they are excluded. */
+/** Share-alike and copyleft licences are excluded from the corpus. */
 const FORBIDDEN_LICENCE =
   /(share-?alike|(?:^|[^A-Za-z])SA(?:[^A-Za-z]|$)|GFDL|(?:^|[^A-Za-z])GPL|LGPL|AGPL|all rights reserved)/i;
 
@@ -106,7 +105,6 @@ export function validateFixtureCorpus(fixturesDir: string): ValidationReport {
   const manifest = manifestParsed.data;
   const lock = lockParsed.data;
   const ids = new Set<string>();
-  let withCounterpart = 0;
 
   for (const fixture of manifest.fixtures) {
     const label = `fixture "${fixture.id}"`;
@@ -152,94 +150,54 @@ export function validateFixtureCorpus(fixturesDir: string): ValidationReport {
       `${label}: licence "${fixture.licence}" is share-alike or copyleft and may not be redistributed here`,
     );
     check(
-      !FORBIDDEN_LICENCE.test(fixture.derivativeLicence),
-      `${label}: derivativeLicence "${fixture.derivativeLicence}" is share-alike or copyleft`,
-    );
-    check(
       fixture.licenceEvidence.quote.trim().length >= 10,
       `${label}: licence evidence quote is too short to be evidence`,
     );
-    if (/^CC-?BY(?!-?SA)/i.test(fixture.licence)) {
-      check(
-        /CC-?BY/i.test(fixture.derivativeLicence),
-        `${label}: source is ${fixture.licence}, so derivativeLicence must also carry attribution, got "${fixture.derivativeLicence}"`,
-      );
-    }
 
-    const compliantPath = join(fixturesDir, fixture.compliantPath);
     const annotationPath = join(fixturesDir, fixture.annotationPath);
-    if (!existsSync(compliantPath)) {
-      notes.push(`${label}: no rewritten counterpart yet (${fixture.compliantPath})`);
+    if (!existsSync(annotationPath)) {
+      failures.push(`${label}: no annotation at ${fixture.annotationPath}`);
       continue;
     }
-    withCounterpart += 1;
+    const parsed = annotationSchema.safeParse(JSON.parse(readFileSync(annotationPath, 'utf8')));
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        failures.push(
+          `${label}: annotation invalid — ${issue.path.join('.') || '<root>'}: ${issue.message}`,
+        );
+      }
+      continue;
+    }
+    const annotation = parsed.data;
+    check(annotation.fixtureId === fixture.id, `${label}: annotation fixtureId mismatch`);
     check(
-      existsSync(annotationPath),
-      `${label}: has a rewritten counterpart but no annotation at ${fixture.annotationPath}`,
+      annotation.split === fixture.split,
+      `${label}: annotation split "${annotation.split}" disagrees with the manifest "${fixture.split}"`,
     );
-
-    const actualCompliantSha = sha256(compliantPath);
-    check(
-      actualCompliantSha === fixture.compliantSha256,
-      `${label}: compliantSha256 mismatch — manifest ${fixture.compliantSha256}, file ${actualCompliantSha}`,
-    );
-    const compliant = readFileSync(compliantPath, 'utf8');
-    for (const literal of extractProtectedLiterals(original)) {
+    check(annotation.changes.length > 0, `${label}: annotation records no changes`);
+    for (const literal of annotation.protectedLiterals) {
       check(
-        compliant.includes(literal),
-        `${label}: protected literal ${JSON.stringify(literal)} is missing from the rewritten counterpart`,
+        original.includes(literal),
+        `${label}: declared protected literal ${JSON.stringify(literal)} is not present in the original`,
       );
     }
-
-    if (existsSync(annotationPath)) {
-      const parsed = annotationSchema.safeParse(JSON.parse(readFileSync(annotationPath, 'utf8')));
-      if (!parsed.success) {
-        for (const issue of parsed.error.issues) {
-          failures.push(
-            `${label}: annotation invalid — ${issue.path.join('.') || '<root>'}: ${issue.message}`,
-          );
-        }
-      } else {
-        const annotation = parsed.data;
-        check(annotation.fixtureId === fixture.id, `${label}: annotation fixtureId mismatch`);
+    for (const change of annotation.changes) {
+      const where = `${label}/${change.passageId}`;
+      check(
+        original.includes(change.originalText),
+        `${where}: originalText does not appear in the original fixture`,
+      );
+      for (const span of change.originalSpans) {
         check(
-          annotation.split === fixture.split,
-          `${label}: annotation split "${annotation.split}" disagrees with the manifest "${fixture.split}"`,
+          span.end > span.start && span.end <= original.length,
+          `${where}: original span ${span.start}-${span.end} is not inside the original`,
         );
-        check(annotation.changes.length > 0, `${label}: annotation records no changes`);
-        for (const change of annotation.changes) {
-          const where = `${label}/${change.passageId}`;
-          check(
-            original.includes(change.originalText),
-            `${where}: originalText does not appear in the original fixture`,
-          );
-          check(
-            compliant.includes(change.rewrittenText),
-            `${where}: rewrittenText does not appear in the rewritten fixture`,
-          );
-          for (const span of change.originalSpans) {
-            check(
-              span.end > span.start && span.end <= original.length,
-              `${where}: original span ${span.start}-${span.end} is not inside the original`,
-            );
-            check(
-              original.slice(span.start, span.end).length > 0,
-              `${where}: original span ${span.start}-${span.end} is empty`,
-            );
-          }
-          for (const expected of change.expectedDiagnostics) {
-            check(
-              original.includes(expected.quote),
-              `${where}: expected-diagnostic quote ${JSON.stringify(expected.quote)} does not appear in the original`,
-            );
-          }
-          for (const literal of annotation.protectedLiterals) {
-            check(
-              original.includes(literal) && compliant.includes(literal),
-              `${label}: declared protected literal ${JSON.stringify(literal)} is not present in both versions`,
-            );
-          }
-        }
+      }
+      for (const expected of change.expectedDiagnostics) {
+        check(
+          original.includes(expected.quote),
+          `${where}: expected-diagnostic quote ${JSON.stringify(expected.quote)} does not appear in the original`,
+        );
       }
     }
   }
@@ -305,8 +263,6 @@ export function validateFixtureCorpus(fixturesDir: string): ValidationReport {
     ok: failures.length === 0,
     failures,
     notes,
-    summary:
-      `${manifest.fixtures.length} fixtures, ${withCounterpart} with a rewritten counterpart, ` +
-      `${dev.length} dev / ${heldout.length} heldout, ${byCategory.size} categories`,
+    summary: `${manifest.fixtures.length} fixtures, ${dev.length} dev / ${heldout.length} heldout, ${byCategory.size} categories`,
   };
 }

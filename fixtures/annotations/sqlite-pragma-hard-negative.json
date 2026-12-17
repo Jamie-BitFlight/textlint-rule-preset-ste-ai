@@ -1,7 +1,6 @@
 {
   "fixtureId": "sqlite-pragma-hard-negative",
   "original": "original/sqlite-pragma-hard-negative.md",
-  "compliant": "compliant/sqlite-pragma-hard-negative.md",
   "split": "dev",
   "changes": [
     {

@@ -13,6 +13,7 @@
       "punctuation-constraints": { "maxCommas": 3 },
       "no-repeated-words": true,
       "abbreviation-introduction": {
+        "enabled": true,
         "additionalWellKnown": ["WAL"],
         "severity": "warning"
       },

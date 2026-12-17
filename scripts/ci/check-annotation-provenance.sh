@@ -44,7 +44,7 @@
 # demoting the corpus's two confirmed `passive-voice-candidate` defects and promoting two other
 # passages of the same rule passed every gate, silently moving which passages the semantic
 # evaluators are scored against. Digesting the whole annotation closes that, and covers the
-# keys no check reads at all (`notes`, `original`, `compliant`) rather than leaving them to be
+# keys no check reads at all (`notes`, `original`) rather than leaving them to be
 # noticed one at a time.
 #
 # Every declaration below is overridable from the environment, and `ANNOTATIONS_DIR` / `FIXTURES_DIR`
@@ -61,14 +61,14 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$repo_root"
 
 # Adjudication records, and the four reviewer runs that produced them, per fixtures/verdicts/.
-export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-102}"
-export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-reviewer-a=25,reviewer-b=25,reviewer-c=23,reviewer-d=29}"
+export EXPECTED_ADJUDICATIONS="${EXPECTED_ADJUDICATIONS:-103}"
+export EXPECTED_ADJUDICATION_REVIEWERS="${EXPECTED_ADJUDICATION_REVIEWERS:-agent-pr132-review-fixes-2026-12-09=1,reviewer-a=25,reviewer-b=25,reviewer-c=23,reviewer-d=29}"
 # Rewrite records, and the two rewriter runs, split nine fixtures each.
 export EXPECTED_CHANGES="${EXPECTED_CHANGES:-70}"
 export EXPECTED_CHANGE_REVIEWERS="${EXPECTED_CHANGE_REVIEWERS:-rewriter-a=36,rewriter-b=34}"
 # Every record in the corpus was produced by an agent run. A human-authored record is a real
 # possibility and the schema allows it; it is not something that should arrive unnoticed.
-export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=172}"
+export EXPECTED_KINDS="${EXPECTED_KINDS:-agent=173}"
 # The evaluation partition is a corpus decision, not a mutable label. Pin each assignment so a
 # balanced dev/heldout rearrangement cannot preserve the aggregate split checks and pass.
 export EXPECTED_SPLITS="${EXPECTED_SPLITS:-curl-url-option-reference=heldout
@@ -94,24 +94,24 @@ zephyr-dependency-table=dev}"
 # `sqlite-pragma-hard-negative` names one run because it emits no candidates, so no adjudication
 # reviewer ever touched it. To refresh a digest after an intended edit, run the script — the failure
 # names the fixture and prints the digest its records now have.
-export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=reviewer-b+rewriter-a|c92ff7aca74f133a02d62d1ba75493724ac5a44261d18804eaf1a33795c50eb4
-django-settings-configuration=reviewer-d+rewriter-a|49861fb07a211131c5bd4a0c0639c620251014322c4bfd64f3dd9d65a289d342
-httpd-mod-ssl-directive-config=reviewer-a+rewriter-b|33acd50f85219d743ddf93b77ef1d288f5eeb17cff40c03fb9f6209117bb0a89
-httpd-mod-ssl-overview=reviewer-b+rewriter-a|923b306b1b73f46bb4bed005d02addcfb8e77cc85b92ad5bbb3038f44e123d22
-k8s-audit-log-troubleshooting=reviewer-c+rewriter-b|1aca2ad77aae62af0622137e3fb93f909508c34b353f2a1b2cedd3fda9840482
-k8s-debug-pod-troubleshooting=reviewer-c+rewriter-a|96614cfe3a49af8cde244adf417d86b0b6b32ca90a5bf13f16019617e3dc9b40
-llvm-getting-started-build=reviewer-a+rewriter-a|f4cec98fb7a2d3d65cb3bf760078b6143ae207078945ab6094075d8865057569
-llvm-standalone-build-table=reviewer-a+rewriter-b|1f2ebb69ec74843d2a56e08d4d7d39dfd6ec5a00cb52c22b851a7d481f6a47c2
-node-cli-hard-negative=reviewer-d+rewriter-b|e95141872f6dd00569b4adb7a575ecf5bb3b4ae0645febf4bf3d2299780e96d6
-osha-lockout-tagout-warning=reviewer-c+rewriter-a|7956bf9e9a9500fdc795a9f292fa4a5d6d10c431c4c97dd3b3496eae2ed7de93
-osha-ppe-requirements=reviewer-d+rewriter-b|e788688eed237f5ae7973d180756eaa03720713c0b3df9e01dfa7a61b9cd5423
-postgres-vacuum-overview=reviewer-b+rewriter-b|8a5a59fe3d8065559475ee4bae5393b847c0ca6d0979ae12d219476802b5c80a
-sqlite-cli-description=reviewer-a+rewriter-b|3bd454e25554da7b4bf4d039088d732603677e702fad805940ab659835d3d01e
-sqlite-cli-dot-commands=reviewer-c+rewriter-a|58f456a8ba71606fd18e9b14ddca09e02fdb70d4f5c6fb8c4b48483d7b7ca3f6
-sqlite-pragma-hard-negative=rewriter-b|d82255533037474391d7aef55f5cf4939d917a0a8f97c839a0ee62cd34b47418
-sqlite-vacuum-space-reclaim=reviewer-d+rewriter-a|b7b39878ed6335402a22ef1f4990726899c42a9718ebbac47ad36a23e5759f09
-zephyr-dependency-setup=reviewer-a+rewriter-a|cb9b09a412e8a7115d6b1b458fc6ae995bb944fe3f44bfb38b41618f443d988a
-zephyr-dependency-table=reviewer-b+rewriter-b|ce7f135c40c6bc085811e64d2432046aa2d549f2ba0b271239d3c880cdabc815}"
+export EXPECTED_PER_FIXTURE="${EXPECTED_PER_FIXTURE:-curl-url-option-reference=agent-pr132-review-fixes-2026-12-09+reviewer-b+rewriter-a|41f405609b0e0b59150d667c20ddabea01df997bac1f47b4ec729e33ecf141a6
+django-settings-configuration=reviewer-d+rewriter-a|2559a366c74e4064ecd9ffa99e0b3610e6c57cc6c2b7d512373fd843f4c95e7d
+httpd-mod-ssl-directive-config=reviewer-a+rewriter-b|05f681d3c67fe3c41fce453d5a65ae3eff8fa9a97f8ad95f8a5f0ad651d5212b
+httpd-mod-ssl-overview=reviewer-b+rewriter-a|1aa9d0e4e3c66595c59a10026b4ea2edb24be0d0b07e0c7768afd085dcc4ae68
+k8s-audit-log-troubleshooting=reviewer-c+rewriter-b|2617b947c6a6219c23b0cec0205c04c4df9f79da15bde17786bd4d4d23f4d88e
+k8s-debug-pod-troubleshooting=reviewer-c+rewriter-a|01710fe1eb00c0cd5e4ac25d415809e207440eeb21d4799b4159aa259c4272bd
+llvm-getting-started-build=reviewer-a+rewriter-a|04025c299ee5ed968ca0709d108007020123040a2d1d69c0563f26c53e9d2ec5
+llvm-standalone-build-table=reviewer-a+rewriter-b|af1e1bbfca33254ade59580c86d89461f9fb155f6145fef260f22515ce720b6a
+node-cli-hard-negative=reviewer-d+rewriter-b|95941853412f61600ca76831c3459bec64e68e11766fefc362297d81eeae2a99
+osha-lockout-tagout-warning=reviewer-c+rewriter-a|1c2fd2743c9ba4b4e45a4994ef361191599a376cfc8630d82be530d0c02a33cd
+osha-ppe-requirements=reviewer-d+rewriter-b|af877ebd6e934fbd08d82f028266d5dbd131efe16309a84472f454c8749c8320
+postgres-vacuum-overview=reviewer-b+rewriter-b|296fe7964cbb1e1ea8286a5fa4801c807c54b83288cc7537b86699a43cf6f073
+sqlite-cli-description=reviewer-a+rewriter-b|4395069d0b1ed4b825b66792e095ce5a3b1461cd344056b9412f3fd8a4e35aea
+sqlite-cli-dot-commands=reviewer-c+rewriter-a|57fa5e72199c2e4c5d37240a6db99ca15469631c0e24439ed29105b157843d2d
+sqlite-pragma-hard-negative=rewriter-b|cc52f163293b408293071c8f329151bc76ebf7d37ec0d058d0738918b565d415
+sqlite-vacuum-space-reclaim=reviewer-d+rewriter-a|ee25c181acdad93704dde84bd8677f6d2a22272b353ac34012b44db340637ceb
+zephyr-dependency-setup=reviewer-a+rewriter-a|ccdb26358db4ecca515d83d968db02688549f9f33e685be817b159ae1758b8f9
+zephyr-dependency-table=reviewer-b+rewriter-b|b825d420d8c20745fbc9087d3e0a994e3b99f75a61c8614c38a22520fd53c587}"
 
 node --input-type=module -e '
 import { createHash } from "node:crypto";
@@ -146,7 +146,7 @@ const bump = (map, k) => map.set(k, (map.get(k) ?? 0) + 1);
 // identical forgery one directory over. `fixtures/verdicts/` is where the adjudications are
 // *derived from*, so a duplicated `reviewer`/`reviewerKind` there flows the last value into every
 // record while the committed annotation and its digest stay byte-identical — the file reads as
-// human-audited and `agent=172` still matches. The same trick on `fixtures/manifest.json` makes the
+// human-audited and the `agent` count in `EXPECTED_KINDS` still matches. The same trick on `fixtures/manifest.json` makes the
 // manifest document a share-alike licence while `validate.ts` reads the permissive duplicate,
 // walking straight through the gate that exists to refuse copyleft. Scanning the whole tree also
 // covers files added later without anyone remembering this.

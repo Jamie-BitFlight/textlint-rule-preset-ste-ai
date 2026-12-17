@@ -1,5 +1,5 @@
 import type { ZodType } from 'zod';
-import type { AutofixPolicy, DiagnosticPolicy } from './config.js';
+import { categorySeverity, type AutofixPolicy, type DiagnosticPolicy } from './config.js';
 import type { SentencePosIndex } from './pos-tags.js';
 import type { WinkPosIndex } from './wink-tags.js';
 import type {
@@ -204,8 +204,30 @@ export interface DiagnosticDraft {
 }
 
 /**
+ * The severity a rule's diagnostic carries before any per-rule override.
+ *
+ * A user's own `diagnostics.severity` entry for the category wins. Otherwise a
+ * `deterministic-violation` takes the rule's `RuleMetadata.defaultSeverity`, the value
+ * `ste-ai rules --json` advertises. Every other category takes its built-in default: a
+ * `review-required` finding means the tool could not decide, whatever the rule's own violations
+ * weigh.
+ */
+export function defaultDiagnosticSeverity(
+  meta: RuleMetadata,
+  policy: DiagnosticPolicy,
+  category: Diagnostic['category'],
+): Diagnostic['severity'] {
+  const chosen = policy.severity[category];
+  if (chosen !== undefined) return chosen;
+  return category === 'deterministic-violation'
+    ? meta.defaultSeverity
+    : categorySeverity(policy, category);
+}
+
+/**
  * Build a diagnostic from a rule draft, applying the severity policy and the rule's declared
- * status. Rules never set severity or status themselves.
+ * status. Rules never set severity or status themselves. `severityOverride` is the per-rule value
+ * from the user or the rule pack, and outranks everything in {@link defaultDiagnosticSeverity}.
  */
 export function buildDiagnostic(
   meta: RuleMetadata,
@@ -217,7 +239,7 @@ export function buildDiagnostic(
     ruleId: meta.id,
     ruleStatus: meta.status,
     category: draft.category,
-    severity: severityOverride ?? policy.severity[draft.category],
+    severity: severityOverride ?? defaultDiagnosticSeverity(meta, policy, draft.category),
     message: draft.message,
     range: draft.range,
     producedBy: 'deterministic',

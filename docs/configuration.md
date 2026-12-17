@@ -26,6 +26,7 @@ Or select and tune individual rules. Per-rule options are **nested under the pre
       "sentence-length-descriptive": { "maxGradeLevel": 7 },
       "no-contractions": true,
       "abbreviation-introduction": {
+        "enabled": true,
         "additionalWellKnown": ["WAL"]
       },
       "punctuation-constraints": { "maxCommas": 2 },
@@ -37,21 +38,58 @@ Or select and tune individual rules. Per-rule options are **nested under the pre
 
 [`examples/`](../examples/) has a complete working file in this shape, plus a sample document to run it against — see [`examples/README.md`](../examples/README.md) to try it. Two separate checks keep it honest. `test/e2e/example-config.test.ts` validates its JSON shape: only known rule ids, and plugins declared as real dependencies. `scripts/ci/check-textlint-configs-resolve.sh` runs the example through the real `textlint` CLI's own module resolution. It asserts the CLI reports real findings. Shape-valid is not the same as resolvable. A gap between the two is what broke in pull request (PR) [#86](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/pull/86).
 
+### Fast and deep passes
+
+The preset turns off these candidate generators: `passive-voice-candidate`, `noun-cluster-candidate` and `ambiguous-pronoun-candidate`. With no configuration for them, they stay off, so an agent can run the fast pass after every write. Any `rules` entry for one of them turns it on, unless the entry sets `"enabled": false`. The entry can be in `.ste-ai.json`, or in the rule's own options in the textlint configuration. The plain value `true` in the textlint configuration does not turn one on. `ste-ai lint` runs them by default. The rule pack decides every other rule through its `enabled` flags. The provisional pack turns off these rules: `abbreviation-introduction`. `test/architecture/preset-defaults-doc.test.ts` derives both lists from the code and compares them with this paragraph. `test/e2e/fast-default-candidates.test.ts` runs the preset with and without a `.ste-ai.json` entry. Run `npx ste-ai rules --json` to list every rule. For a broader human or semantic review, turn on the candidate generators in a separate textlint configuration:
+
+```json
+{
+  "rules": {
+    "preset-ste-ai": {
+      "passive-voice-candidate": { "adjudicate": true },
+      "noun-cluster-candidate": { "adjudicate": true },
+      "ambiguous-pronoun-candidate": { "adjudicate": true }
+    }
+  }
+}
+```
+
+With semantic analysis off, this pass reports candidates as `review-required`. To ask the optional local model to decide them, also set `semantic.enabled` in the shared configuration below. The candidate options can narrow the pass: `requireByAgent` for passive voice, `maxClusterLength` for noun clusters, and `minAntecedents` for pronouns. The fast pass calls the semantic service only when `semantic.enabled` is true. It then sends `one-instruction-per-sentence` candidates, and `unapproved-vocabulary` sense checks when `adjudicateSense` is on. `test/integration/fast-pass-semantic.test.ts` pins this.
+
 ### Severity
 
-Each diagnostic carries the severity of its category (see [diagnostic-policy.md](diagnostic-policy.md)). The adapter maps that severity onto textlint's own severity levels. As a result, `error`, `warning`, and `info` findings are distinguishable in textlint output and to `--max-warnings`.
+Each diagnostic carries one severity. The adapter maps it onto textlint's own severity levels. As a result, `error`, `warning`, and `info` findings are distinguishable in textlint output and to `--max-warnings`.
 
-A per-rule `severity` overrides the category default for that rule:
+A diagnostic that a rule emits directly takes its severity from the first source below that has a value. The list runs from highest to lowest precedence.
+
+1. The per-rule `severity` in the user's own configuration.
+2. The per-rule `severity` in a [rule pack](rule-pack-import.md).
+3. The user's `diagnostics.severity` entry for the diagnostic's category, when the user set one.
+4. The rule's `defaultSeverity`, for a `deterministic-violation` finding only.
+5. The built-in default of the category, listed in [diagnostic-policy.md](diagnostic-policy.md).
+
+The `defaultSeverity` that `ste-ai rules --json` lists for a rule is therefore its runtime severity. That holds when nothing above it is set. A `review-required` finding never takes it. That finding records a case the tool could not decide, so it takes the category severity.
+
+A per-rule `severity` overrides every other source for that rule:
 
 ```json
 { "rules": { "preset-ste-ai": { "preferred-terminology": { "severity": "warning" } } } }
 ```
 
-To move a whole category, set it in the shared configuration file instead:
+To move a whole category, set it in the shared configuration file instead. A value set there outranks each rule's own `defaultSeverity`. This includes a value that repeats the built-in default:
 
 ```json
 { "diagnostics": { "severity": { "review-required": "warning" } } }
 ```
+
+Two kinds of finding do not follow this order. They read the category severity only, so neither a per-rule `severity` nor a rule pack's `severity` changes them:
+
+- A `review-required` finding for a candidate that no semantic evaluator decided. This is what a candidate rule such as `passive-voice-candidate` reports when semantic analysis is off.
+- A finding that semantic analysis produces. This covers `probable-semantic-violation`, `suppressed-low-confidence`, and the `review-required` findings for passages the evaluator could not decide.
+
+To move one of these, set the category in `diagnostics.severity`, as in the example above.
+
+`test/integration/severity-precedence.test.ts` pins this order, and it compares the `ste-ai rules --json` catalog with real diagnostics.
 
 ## Shared configuration file
 
@@ -232,6 +270,14 @@ A suppressed finding is withheld from `diagnostics` but recorded in `AnalysisRes
 This is the default. With `semantic.enabled` false, no network call is made at all — proven by `test/integration/semantic-service.test.ts`, which asserts the fake server received zero requests.
 
 Passages that would have needed adjudication are reported as `review-required`. A `semantic-disabled` run notice records how many there were. Nothing is silently treated as compliant.
+
+In this mode, `analyseText` does not create the semantic broker. So its result has this shape:
+
+- Each `review-required` diagnostic has `producedBy: 'deterministic'`.
+- The `traces` array is empty.
+- A `brokerDeps.trace` observer gets no call.
+
+The `review-required` diagnostics are the same as the ones from `analyseTextDeterministic`. `test/integration/semantic-service.test.ts` pins this shape.
 
 To be explicit in continuous integration (CI):
 

@@ -11,6 +11,7 @@ import type { Diagnostic } from '../core/types.js';
 import { sanitizeQuotedValue } from '../deterministic/helpers.js';
 import { deterministicRules, findDeterministicRule } from '../deterministic/index.js';
 import { tryConfigFingerprint } from './config-fingerprint.js';
+import { FAST_DEFAULT_OFF } from './fast-defaults.js';
 import { loadSharedConfig } from './shared-config.js';
 
 /**
@@ -178,6 +179,11 @@ export async function getAnalysis(
   for (const [id, options] of perRuleOptions) {
     if (Object.keys(options).length === 0) continue;
     mergedRules[id] = { ...mergedRules[id], ...options };
+  }
+  // The lowest layer: a fast-default-off rule that no layer above names stays off. See
+  // `FAST_DEFAULT_OFF` for why, and for what counts as naming it.
+  for (const id of FAST_DEFAULT_OFF) {
+    if (mergedRules[id] === undefined) mergedRules[id] = { enabled: false };
   }
 
   const config: SteAiConfigInput = {

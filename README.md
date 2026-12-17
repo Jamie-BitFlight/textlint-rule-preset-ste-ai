@@ -97,28 +97,30 @@ It cannot be wired up yet. `lint` only reads files, via `readFileSync`, and exit
 
 **4. A blocking Claude Code `PreToolUse` hook gating an agent's own file writes — built, shipped as this repository's own plugin**. This repository is also a Claude Code plugin (see [`PLUGIN.md`](PLUGIN.md)). Its hook blocks `Write` and `Edit` for lowercase `.md` files when the would-be content carries a lint finding the file does not already have. A swapped finding blocks the write too, even when the total error count stays flat. The plugin also ships a namespaced, read-only way-of-working compliance reviewer and pre-push skill.
 
-This is a different integration shape from surface 3. Surface 3 would gate outgoing chat text before it is sent, over stdin. That gap is still open, still tracked under issue #26. This hook instead gates a file write already headed for disk. It checks the write through the real `textlint` CLI, sending the would-be content over stdin while preserving the real target path with `--stdin-filename`. It does not create a scratch file. This hook-specific stdin integration does not provide the general-purpose `ste-ai` CLI stdin surface that issue #26 tracks.
+This is a different integration shape from surface 3. Surface 3 would gate outgoing chat text before it is sent, over stdin. That gap is still open, still tracked under issue #26. This hook instead gates a file write already headed for disk. It sends the current and proposed content to one isolated worker. For each hook invocation, that worker loads the target project's textlint API and configuration once. It calls `lintText` with the real target path and does not create a scratch file. This hook-specific worker does not provide the general-purpose `ste-ai` CLI stdin surface that issue #26 tracks.
 
 ## The rules
 
 Run `npx ste-ai rules` for the current list and count, or `npx ste-ai rules --json | jq length` for just the count. Both read from the live registry, so they stay correct as rules are added or removed.
 
-| Rule                           | Decides?           | Fix                                  |
-| ------------------------------ | ------------------ | ------------------------------------ |
-| `sentence-length-procedural`   | yes                | –                                    |
-| `sentence-length-descriptive`  | yes                | –                                    |
-| `unapproved-vocabulary`        | yes                | when the pack marks it safe          |
-| `preferred-terminology`        | yes                | when the pack marks it safe          |
-| `no-contractions`              | yes                | unambiguous expansions only          |
-| `punctuation-constraints`      | yes                | –                                    |
-| `no-repeated-words`            | yes                | unless it would change negation      |
-| `abbreviation-introduction`    | yes                | –                                    |
-| `number-unit-format`           | yes                | never — quantities are not autofixed |
-| `list-instruction-structure`   | yes                | –                                    |
-| `one-instruction-per-sentence` | obvious shape only | –                                    |
-| `passive-voice-candidate`      | **no** — candidate | –                                    |
-| `noun-cluster-candidate`       | **no** — candidate | –                                    |
-| `ambiguous-pronoun-candidate`  | **no** — candidate | –                                    |
+| Rule                           | Decides?             | Fix                                  |
+| ------------------------------ | -------------------- | ------------------------------------ |
+| `sentence-length-procedural`   | yes                  | –                                    |
+| `sentence-length-descriptive`  | yes                  | –                                    |
+| `unapproved-vocabulary`        | yes                  | when the pack marks it safe          |
+| `preferred-terminology`        | yes                  | when the pack marks it safe          |
+| `no-contractions`              | yes                  | unambiguous expansions only          |
+| `punctuation-constraints`      | yes                  | –                                    |
+| `no-repeated-words`            | yes                  | unless it would change negation      |
+| `abbreviation-introduction`    | yes — off by default | –                                    |
+| `number-unit-format`           | yes                  | never — quantities are not autofixed |
+| `list-instruction-structure`   | yes                  | –                                    |
+| `one-instruction-per-sentence` | obvious shape only   | –                                    |
+| `passive-voice-candidate`      | **no** — candidate   | –                                    |
+| `noun-cluster-candidate`       | **no** — candidate   | –                                    |
+| `ambiguous-pronoun-candidate`  | **no** — candidate   | –                                    |
+
+`abbreviation-introduction` is off by default. In short texts such as chat replies, most of its findings are noise. To turn it on, set `"abbreviation-introduction": { "enabled": true }` under `preset-ste-ai` in `.textlintrc.json`, or under `rules` in `.ste-ai.json`. The value `true`, or options without `enabled`, do not turn it on. `test/e2e/textlint-run.test.ts` pins each of these paths.
 
 Candidate rules never assert a violation. Each one detects a shape that cannot be decided lexically, and hands it to a named evaluator. With semantic analysis off, each reports `review-required` instead. Each rule's trigger, rationale, and **observed failure modes** are in [`docs/provisional-rules.md`](docs/provisional-rules.md).
 
@@ -221,7 +223,7 @@ console.log(full.notices, full.traces, full.pack.metadata.conformanceClaim);
 
 ## Fixture corpus
 
-The corpus is real licensed documentation. Each excerpt has a rewritten counterpart and an adjudication record. `fixtures/manifest.json` is the source of truth for the excerpt count and the source organisations:
+The corpus is real licensed documentation. Each excerpt has an adjudication record. `fixtures/manifest.json` is the source of truth for the excerpt count and the source organisations:
 
 ```bash
 node -e "const m = require('./fixtures/manifest.json'); \

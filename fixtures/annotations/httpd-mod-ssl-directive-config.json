@@ -1,7 +1,6 @@
 {
   "fixtureId": "httpd-mod-ssl-directive-config",
   "original": "original/httpd-mod-ssl-directive-config.md",
-  "compliant": "compliant/httpd-mod-ssl-directive-config.md",
   "split": "heldout",
   "changes": [
     {

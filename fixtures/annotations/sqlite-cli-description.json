@@ -1,7 +1,6 @@
 {
   "fixtureId": "sqlite-cli-description",
   "original": "original/sqlite-cli-description.md",
-  "compliant": "compliant/sqlite-cli-description.md",
   "split": "dev",
   "changes": [
     {

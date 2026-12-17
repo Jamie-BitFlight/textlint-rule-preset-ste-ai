@@ -1,4 +1,9 @@
-import type { AutofixPolicy, DiagnosticPolicy, SemanticConfig } from '../core/config.js';
+import {
+  categorySeverity,
+  type AutofixPolicy,
+  type DiagnosticPolicy,
+  type SemanticConfig,
+} from '../core/config.js';
 import type {
   AnalysedDocument,
   CandidatePassage,
@@ -169,7 +174,7 @@ export async function analyseSemantically(
         ruleId: candidate.ruleId,
         ruleStatus,
         category: 'suppressed-low-confidence',
-        severity: policy.severity['suppressed-low-confidence'],
+        severity: categorySeverity(policy, 'suppressed-low-confidence'),
         message:
           `A semantic violation was reported below the decision threshold and was suppressed: ` +
           verdict.explanation,
@@ -190,7 +195,7 @@ export async function analyseSemantically(
       ruleId: candidate.ruleId,
       ruleStatus,
       category: 'probable-semantic-violation',
-      severity: policy.severity['probable-semantic-violation'],
+      severity: categorySeverity(policy, 'probable-semantic-violation'),
       message: `${verdict.explanation} (semantic adjudication, model-reported confidence ${verdict.confidence.toFixed(2)})`,
       range,
       producedBy: 'semantic',
@@ -260,7 +265,7 @@ function pushReviewRequired(
     ruleId: candidate.ruleId,
     ruleStatus,
     category: 'review-required',
-    severity: policy.severity['review-required'],
+    severity: categorySeverity(policy, 'review-required'),
     message,
     range: candidate.range,
     producedBy: 'semantic',

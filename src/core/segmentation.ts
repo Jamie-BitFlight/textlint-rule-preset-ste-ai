@@ -51,6 +51,11 @@ const EXTRA_ABBREVIATIONS: readonly string[] = [
   'Art.',
   'incl.',
   'excl.',
+  // Times of day. Without these, `9 a.m. every day` ends a sentence at `a.m.`.
+  'a.m.',
+  'A.M.',
+  'p.m.',
+  'P.M.',
 ];
 
 const SPLIT_OPTIONS: splitOptions = {

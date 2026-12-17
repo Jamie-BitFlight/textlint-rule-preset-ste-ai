@@ -1,7 +1,6 @@
 {
   "fixtureId": "llvm-standalone-build-table",
   "original": "original/llvm-standalone-build-table.md",
-  "compliant": "compliant/llvm-standalone-build-table.md",
   "split": "dev",
   "changes": [
     {

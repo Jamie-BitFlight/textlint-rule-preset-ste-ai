@@ -385,7 +385,7 @@ This is a small gap, and it is containable. The AST still gives the exact byte r
 
 ### 6. Issue #11's ground truth (`fixtures/verdicts/`)
 
-I checked this and did not assume it. There are 4 reviewer files. There are 18 source documents in `fixtures/original/`. Verdicts are keyed by `(ruleId, span, quote)`, exactly as described. One example is `{"passageId":"passive-voice-candidate:s3:399","span":{"start":399,"end":409},"quote":"is deleted",...}` in `fixtures/verdicts/reviewer-d.json`.
+I checked this and did not assume it. Each reviewer run is one file in `fixtures/verdicts/`, and the source documents are in `fixtures/original/`. Verdicts are keyed by `(ruleId, span, quote)`, exactly as described. One example is `{"passageId":"passive-voice-candidate:s3:399","span":{"start":399,"end":409},"quote":"is deleted",...}` in `fixtures/verdicts/reviewer-d.json`.
 
 **Suppose migrating a document to the new reader moves any span that the corpus already covers. That is a trigger to re-review every verdict keyed against that document. A span-remapping script should not paper over it.** A verdict is a judgement about one specific quoted passage. The reviewer named on the record recorded it. These are agent runs, per `reviewerKind`. See [`fixtures.md`](./fixtures.md#how-the-adjudication-was-run). Suppose the new reader reports the "same" finding two characters to the left. A cause could be that the leading space of a table cell is now excluded from its `Str` child. The old regex scanner included it. Then the quote that the reviewer judged may no longer be the quote that the tool now reports. Silently rewriting `span` to match would assert something false. It would claim that the reviewer verified something they did not look at.
 

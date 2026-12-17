@@ -357,9 +357,11 @@ export const noContractionsRule: DeterministicRule<z.output<typeof contractionOp
   run({ doc, options, pack, policy }): RuleOutput {
     const allow = new Set(options.allow.map((t) => t.toLowerCase()));
     const entries = pack.contractions.filter((e) => !allow.has(e.from.toLowerCase()));
-    const variants = entries.flatMap((entry) =>
-      variantsOf(entry.from).map((term) => ({ entry, term })),
-    );
+    // Longest first, as in the other two vocabulary rules: the scanner gives a span to the first
+    // term that matches it, so `can't` before `can't've` would claim it and fix to "cannot've".
+    const variants = entries
+      .flatMap((entry) => variantsOf(entry.from).map((term) => ({ entry, term })))
+      .toSorted((a, b) => b.term.length - a.term.length);
     const scan = buildClaimingTermScanner(variants.map(({ term }) => term));
     const diagnostics: Diagnostic[] = [];
 

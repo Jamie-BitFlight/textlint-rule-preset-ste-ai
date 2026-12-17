@@ -538,13 +538,28 @@ export interface IndexedTermMatch extends TermMatch {
 }
 
 /**
- * The most terms that `buildClaimingTermScanner` joins into one pattern. A longer list uses the
- * per-term scan. The joined pattern has one named capture per term, and the engine compiles it
- * lazily, at the first match. In V8 on Node 22, that first compile takes about 0.8 seconds for
- * 1,000 terms, and it overflows the stack for 2,000 terms. `new RegExp` throws at construction
- * for more than 32,767 captures.
+ * The longest joined pattern, in characters, that `buildClaimingTermScanner` builds. A longer
+ * pattern is not built, and the scanner uses the per-term scan.
+ *
+ * The engine compiles the joined pattern lazily, at the first match, and the stack depth of that
+ * compile grows with the pattern. The limit is on length, not on the number of terms, because a
+ * phrase adds more to the pattern than a word. In V8 on Node 22, the compile overflowed the stack
+ * at about 55,000 characters for four-word phrases and at about 95,000 characters for words. The
+ * compile also takes time: about 80 milliseconds at this limit. The limit also keeps the number
+ * of named captures far below the engine's limit (32,767 in V8), so `new RegExp` cannot refuse
+ * the pattern when it is built.
  */
-const MAX_JOINED_TERMS = 500;
+export const MAX_JOINED_PATTERN_LENGTH = 16_384;
+
+/** A sentence scanner from {@link buildClaimingTermScanner}. */
+export interface ClaimingTermScanner {
+  (sentence: Sentence): readonly IndexedTermMatch[];
+  /**
+   * True while the scanner uses the joined pattern. False when it uses the per-term scan: from
+   * the start, or after the joined pattern failed to compile.
+   */
+  readonly joined: boolean;
+}
 
 /**
  * Build one sentence scanner for a priority-ordered term list.
@@ -558,12 +573,15 @@ const MAX_JOINED_TERMS = 500;
  * not only the first. Then, for each term, the scanner keeps its matches from left to right and
  * skips a match that overlaps the previous one, as `matchAll` does in `findTerm`.
  *
- * A list of more than {@link MAX_JOINED_TERMS} terms, a blank term, or a pattern that the engine
- * refuses gives the per-term scan instead.
+ * The scanner uses the per-term scan instead for an empty list, a blank term, or a joined pattern
+ * longer than `maxPatternLength`. It also changes to the per-term scan, for this sentence and all
+ * later sentences, when the joined pattern fails to compile. `maxPatternLength` is a parameter
+ * only so that a test can remove the limit.
  */
 export function buildClaimingTermScanner(
   terms: readonly string[],
-): (sentence: Sentence) => readonly IndexedTermMatch[] {
+  maxPatternLength: number = MAX_JOINED_PATTERN_LENGTH,
+): ClaimingTermScanner {
   const scanTermByTerm = (sentence: Sentence): readonly IndexedTermMatch[] => {
     const claimed: SourceRange[] = [];
     const out: IndexedTermMatch[] = [];
@@ -577,29 +595,23 @@ export function buildClaimingTermScanner(
     }
     return out;
   };
-  if (
-    terms.length === 0 ||
-    terms.length > MAX_JOINED_TERMS ||
-    terms.some((term) => term.trim().length === 0)
-  )
-    return scanTermByTerm;
 
-  const bodies = terms.map((term) => `${escapeForMatching(term)}(?![\\p{L}\\p{N}_])`);
-  // `(?:(?=(?<tN>...))|)` is an optional lookahead. The `u` flag refuses a quantified lookahead.
-  const captures = bodies.map((body, index) => `(?:(?=(?<t${index}>${body}))|)`).join('');
-  let pattern: RegExp;
-  try {
-    pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(?=(?:${bodies.join('|')}))${captures}`, 'giu');
-  } catch {
-    // The engine can refuse the pattern when it is built, for example when it has too many
-    // captures. The per-term scan gives the same result.
-    return scanTermByTerm;
+  let source: string | undefined;
+  if (terms.length > 0 && terms.every((term) => term.trim().length > 0)) {
+    const bodies = terms.map((term) => `${escapeForMatching(term)}(?![\\p{L}\\p{N}_])`);
+    // `(?:(?=(?<tN>...))|)` is an optional lookahead. The `u` flag refuses a quantified lookahead.
+    const captures = bodies.map((body, index) => `(?:(?=(?<t${index}>${body}))|)`).join('');
+    source = `(?<![\\p{L}\\p{N}_])(?=(?:${bodies.join('|')}))${captures}`;
   }
+  const pattern =
+    source !== undefined && source.length <= maxPatternLength
+      ? new RegExp(source, 'giu')
+      : undefined;
 
-  return (sentence) => {
+  const scanJoined = (sentence: Sentence, joined: RegExp): readonly IndexedTermMatch[] => {
     const byTerm: TermMatch[][] = terms.map(() => []);
     try {
-      for (const match of sentence.masked.matchAll(pattern)) {
+      for (const match of sentence.masked.matchAll(joined)) {
         const groups = match.groups ?? {};
         const start = sentence.range.start + match.index;
         for (let termIndex = 0; termIndex < terms.length; termIndex += 1) {
@@ -609,9 +621,10 @@ export function buildClaimingTermScanner(
         }
       }
     } catch {
-      // The combined pattern compiles lazily, inside `matchAll`, like `termPattern`'s. A
-      // pathological term can make that compile fail (see `findTerm`). Fall back to the per-term
-      // scan, so `findTerm`'s own guard drops only the failing term.
+      // The joined pattern compiles lazily, inside `matchAll`, like `termPattern`'s. A
+      // pathological term can make that compile fail (see `findTerm`). Do not compile it again for
+      // each sentence. Use the per-term scan, so `findTerm`'s own guard drops only the failing term.
+      scanner.joined = false;
       return scanTermByTerm(sentence);
     }
     const claimed: SourceRange[] = [];
@@ -631,6 +644,15 @@ export function buildClaimingTermScanner(
     }
     return out;
   };
+
+  const scanner = Object.assign(
+    (sentence: Sentence): readonly IndexedTermMatch[] =>
+      scanner.joined && pattern !== undefined
+        ? scanJoined(sentence, pattern)
+        : scanTermByTerm(sentence),
+    { joined: pattern !== undefined },
+  );
+  return scanner;
 }
 
 /**

@@ -14,6 +14,7 @@ import {
   findCaseConflicts,
   findTerm,
   reportUncheckedGroup,
+  type IndexedTermMatch,
   type IssueReporter,
 } from '../../src/deterministic/helpers.js';
 import { provisionalRulePack } from '../../src/rule-pack/provisional-pack.js';
@@ -259,6 +260,15 @@ function runRaw(config: SteAiConfigInput) {
     pack: provisionalRulePack,
   });
 }
+
+/** Scan the first sentence of `text`, and keep the text and term index of each match. */
+const scannedTerms = (scan: (sentence: Sentence) => readonly IndexedTermMatch[], text: string) => {
+  const sentence = analyseDocument({ id: 't', format: 'markdown', text }).sentences[0];
+  if (sentence === undefined) throw new Error('expected at least one sentence');
+  return scan(sentence).map(({ text: matched, termIndex }) => ({ text: matched, termIndex }));
+};
+const phrases = (count: number) =>
+  Array.from({ length: count }, (_, i) => `alpha${i} beta${i} gamma${i} delta${i}`);
 
 /**
  * `additional` keys are matched case-insensitively (`termPattern()` in `src/deterministic/
@@ -768,35 +778,49 @@ describe('case-equivalent "additional" keys are rejected, not silently order-dep
   });
 
   it('buildClaimingTermScanner keeps the other terms when one term is pathological', () => {
-    // The scanner joins every term into one pattern. That pattern compiles lazily, inside
-    // `matchAll`, like `termPattern`'s, so one pathological term would fail the whole pattern. The
-    // scanner falls back to the per-term scan, where `findTerm` drops only the failing term.
-    const doc = analyseDocument({ id: 't', format: 'markdown', text: 'Use the widget.\n' });
-    const sentence = doc.sentences[0];
-    if (sentence === undefined) throw new Error('expected at least one sentence');
-
-    const scan = buildClaimingTermScanner(['widget', `a${'x'.repeat(100_000)}`]);
-    expect(() => scan(sentence)).not.toThrow();
-    expect(scan(sentence).map(({ text, termIndex }) => ({ text, termIndex }))).toEqual([
-      { text: 'widget', termIndex: 0 },
-    ]);
+    // The joined pattern compiles lazily, inside `matchAll`, like `termPattern`'s, so one
+    // pathological term fails the whole pattern. No length limit here, so the scanner builds the
+    // joined pattern. It then falls back to the per-term scan, where `findTerm` drops only the
+    // failing term, and it keeps the per-term scan for the next sentence.
+    const scan = buildClaimingTermScanner(['widget', `a${'x'.repeat(100_000)}`], Infinity);
+    expect(scan.joined).toBe(true);
+    expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 0 }]);
+    expect(scan.joined).toBe(false);
+    expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 0 }]);
   });
 
-  it('buildClaimingTermScanner falls back when the joined pattern cannot be built', () => {
-    // One capture group per term: a large imported dictionary passes the engine's capture limit,
-    // and `new RegExp` throws while the scanner is built, before any `matchAll` runs.
-    const many = Array.from({ length: 66_000 }, (_, i) => `term${i}x`);
-    expect(() => buildClaimingTermScanner([...many, 'widget'])).not.toThrow();
+  it('buildClaimingTermScanner joins a short term list', () => {
+    const scan = buildClaimingTermScanner(['widget', 'pressure switch']);
+    expect(scan.joined).toBe(true);
+    expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 0 }]);
+    expect(scan.joined).toBe(true);
+  });
 
-    // A list above the join limit, but small enough to scan quickly, gives the per-term result.
-    const doc = analyseDocument({ id: 't', format: 'markdown', text: 'Use the widget.\n' });
-    const sentence = doc.sentences[0];
-    if (sentence === undefined) throw new Error('expected at least one sentence');
+  it('buildClaimingTermScanner uses the per-term scan when the joined pattern is too long', () => {
+    // One capture group per term: 66,000 terms pass the engine's capture limit, and `new RegExp`
+    // would throw while the scanner is built.
+    const many = Array.from({ length: 66_000 }, (_, i) => `term${i}x`);
+    expect(buildClaimingTermScanner([...many, 'widget']).joined).toBe(false);
+
+    // The limit is on the pattern's length, not on the number of terms. In V8 on Node 22, the
+    // joined pattern for 500 four-word phrases overflows the stack at its first match.
+    expect(buildClaimingTermScanner(phrases(500)).joined).toBe(false);
+
     const terms = [...many.slice(0, 2_000), 'widget', 'the widget'];
     const scan = buildClaimingTermScanner(terms);
-    expect(scan(sentence).map(({ text, termIndex }) => ({ text, termIndex }))).toEqual([
-      { text: 'widget', termIndex: 2_000 },
-    ]);
+    expect(scan.joined).toBe(false);
+    expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 2_000 }]);
+  });
+
+  it('buildClaimingTermScanner remembers that the joined pattern failed to compile', () => {
+    // Without the length limit, 500 four-word phrases give a joined pattern that V8 refuses at
+    // the first match. The scanner must not compile it again for each sentence.
+    const terms = [...phrases(500), 'widget'];
+    const scan = buildClaimingTermScanner(terms, Infinity);
+    expect(scan.joined).toBe(true);
+    expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 500 }]);
+    expect(scan.joined).toBe(false);
+    expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 500 }]);
   });
 });
 

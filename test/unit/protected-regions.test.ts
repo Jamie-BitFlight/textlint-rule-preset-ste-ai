@@ -6,6 +6,7 @@ import {
   opaqueRangesOf,
 } from '../../src/core/protected-regions.js';
 import { MASK_CHAR, mergeRanges } from '../../src/core/text.js';
+import { extractProtectedLiterals, missingLiterals } from '../../src/fixture-tools/literals.js';
 import type { ProtectedRegion, ProtectedRegionKind } from '../../src/core/types.js';
 
 /**
@@ -529,5 +530,19 @@ describe('word tokenisation', () => {
         expect(text.slice(word.range.start, word.range.end)).toBe(word.text);
       }
     }
+  });
+});
+
+describe('protected literals of a Claude dynamic command', () => {
+  it('keep the line-leading marker out of the literal', () => {
+    // The marker is masked as part of the inline-code region, so prose rules do not read it as an
+    // exclamation mark. It is not part of the command, so a rewrite need not reproduce it.
+    const text = 'Run the tests first:\n\n!`npm test`\n';
+    expect(extractProtectedLiterals(text)).toEqual(['`npm test`']);
+    expect(missingLiterals(text, 'Run the tests first: `npm test`.\n')).toEqual([]);
+  });
+
+  it('keep an exclamation mark that is not a line-leading marker', () => {
+    expect(extractProtectedLiterals('Stop! `npm test` failed.\n')).toEqual(['`npm test`']);
   });
 });

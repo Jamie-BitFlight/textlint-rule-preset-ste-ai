@@ -304,7 +304,9 @@ const referenceDefinitionPass: Pass = {
  *
  * Claude skill files also use a line-leading `!` immediately before an inline code span as a
  * dynamic-command marker. Include that marker in the protected range so prose rules do not read
- * it as an exclamation mark while the command itself is masked.
+ * it as an exclamation mark while the command itself is masked. The pass cannot see the file
+ * name, so this applies in every Markdown document. `extractProtectedLiterals` in
+ * `src/fixture-tools/literals.ts` leaves the marker out of the literal.
  */
 const inlineCodePass: Pass = {
   kind: 'inline-code',

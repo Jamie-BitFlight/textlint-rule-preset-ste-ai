@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it, vi } from 'vite-plus/test';
 import { resolveConfig, type SteAiConfigInput } from '../../src/core/config.js';
 import { analyseDocument } from '../../src/core/document.js';
 import { runDeterministicRules } from '../../src/core/runner.js';
@@ -813,14 +813,29 @@ describe('case-equivalent "additional" keys are rejected, not silently order-dep
   });
 
   it('buildClaimingTermScanner remembers that the joined pattern failed to compile', () => {
-    // Without the length limit, 500 four-word phrases give a joined pattern that V8 refuses at
-    // the first match. The scanner must not compile it again for each sentence.
-    const terms = [...phrases(500), 'widget'];
-    const scan = buildClaimingTermScanner(terms, Infinity);
-    expect(scan.joined).toBe(true);
-    expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 500 }]);
-    expect(scan.joined).toBe(false);
-    expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 500 }]);
+    // The pathological term from the test above makes the compile fail on every Node version,
+    // with no length limit. Count the scans that use the joined pattern: the scanner must not
+    // try it again for the second sentence.
+    const terms = [`a${'x'.repeat(100_000)}`, 'widget'];
+    const original = RegExp.prototype[Symbol.matchAll];
+    let joinedScans = 0;
+    const spy = vi.spyOn(RegExp.prototype, Symbol.matchAll).mockImplementation(function (
+      this: RegExp,
+      text: string,
+    ) {
+      if (this.source.includes('(?<t1>')) joinedScans += 1;
+      return original.call(this, text);
+    });
+    try {
+      const scan = buildClaimingTermScanner(terms, Infinity);
+      expect(scan.joined).toBe(true);
+      expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 1 }]);
+      expect(scan.joined).toBe(false);
+      expect(scannedTerms(scan, 'Use the widget.\n')).toEqual([{ text: 'widget', termIndex: 1 }]);
+      expect(joinedScans).toBe(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

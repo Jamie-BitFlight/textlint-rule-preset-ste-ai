@@ -8,6 +8,7 @@ import {
   renderSkillBlock,
   renderWordList,
 } from '../../scripts/lib/skill-pack-summary.js';
+import { deterministicRuleIds } from '../../src/deterministic/index.js';
 
 /**
  * The `ste-ai-companion` skill teaches the limits and replacements of the bundled rule pack. This
@@ -61,5 +62,33 @@ describe('ste-ai-companion skill pack data', () => {
     };
     expect(renderSkillBlock(changed)).toContain('The grade limit is 99 for an instruction');
     expect(renderSkillBlock(changed)).not.toBe(renderSkillBlock());
+  });
+});
+
+describe('ste-ai-companion skill rule coverage', () => {
+  const doc = readFileSync(
+    resolve(import.meta.dirname, '..', '..', 'docs', 'design', 'ste-companion-skill.md'),
+    'utf8',
+  );
+  const section = doc.slice(doc.indexOf('## 3. Skill-linter agreement'), doc.indexOf('## 4. '));
+  const rows = section
+    .split('\n')
+    .filter((line) => /^\| `[a-z-]+` \|/u.test(line))
+    .map((line) => line.split('|').map((cell) => cell.trim()));
+
+  it('the agreement table has one row for each registered rule', () => {
+    const ids = rows.map((cells) => (cells[1] ?? '').replaceAll('`', ''));
+    expect(ids.toSorted()).toEqual([...deterministicRuleIds].toSorted());
+  });
+
+  it('each row records what the skill teaches for its rule', () => {
+    for (const cells of rows) expect(cells[3], cells[1]).toMatch(/\S/u);
+  });
+
+  it('the skill description fits the 1024-character limit of the skill specification', () => {
+    const markdown = readFileSync(resolve(SKILL_DIR, 'SKILL.md'), 'utf8');
+    const description = /^description: (.+)$/mu.exec(markdown)?.[1] ?? '';
+    expect(description.length).toBeGreaterThan(0);
+    expect(description.length).toBeLessThanOrEqual(1024);
   });
 });

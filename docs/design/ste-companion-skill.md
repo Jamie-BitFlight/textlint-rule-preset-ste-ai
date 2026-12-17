@@ -57,7 +57,7 @@ The source is the Agent Skills guide `skill-creation/best-practices.md`. The gui
 | Use real material | `Effective skills are grounded in real expertise` | Start from real expertise | The content comes from the rule code and from real lint runs. |
 | Refine with real runs | `Run the skill against real tasks, then feed the results ... back into the creation process` | Refine with real execution | Section 6 has an evaluation step. |
 | Name rules | `Must match the parent directory name` | Specification, `name` field | The name is `ste-ai-companion`. |
-| Description limit | `Must be 1-1024 characters` | Specification, `description` field | The draft description has fewer than 500 characters. |
+| Description limit | `Must be 1-1024 characters` | Specification, `description` field | `test/architecture/skill-pack-summary.test.ts` checks this limit. |
 | Imperative trigger | `Use imperative phrasing` and `Err on the side of being pushy` | Optimizing skill descriptions | The description starts with `Use this skill` and says to use it when the user does not name the linter. |
 | Near-miss negatives | `The most valuable negative test cases are near-misses` | Optimizing skill descriptions | The description excludes code and quoted output. The trigger test set must include these cases. |
 
@@ -84,14 +84,11 @@ The full draft is in `.claude/skills/ste-ai-companion/SKILL.md`. This report doe
 - An abbreviation gets its full term at first use in a new file or on a new subject. A term that the reader already uses needs no introduction. The introduction goes in a description, because an instruction cannot contain parentheses.
 - All literal text goes in a code span or a fenced block. This includes paths, commands, tool names, error text and bad examples.
 
-The draft passes the linter with zero `error` lines:
+Run this command to check the draft. It must report no `error` line. The `info` lines are `review-required` candidates, and they do not block.
 
-```text
-$ node_modules/.bin/textlint .claude/skills/ste-ai-companion/SKILL.md .claude/skills/ste-ai-companion/references/word-list.md
-✖ 14 problems (0 errors, 0 warnings, 14 infos)
+```sh
+node_modules/.bin/textlint .claude/skills/ste-ai-companion/SKILL.md .claude/skills/ste-ai-companion/references/word-list.md
 ```
-
-The 14 `info` lines are `review-required` candidates. They do not block.
 
 The first draft failed with 44 errors. Two of those errors taught the gotchas in the final draft:
 
@@ -112,7 +109,7 @@ The skill must not hold hand-copied rule data. The plan has three parts:
 - **Drift test.** A test runs the script in memory and compares the result with the committed files. This is the same model as `test/architecture/doc-pack-control-surface.test.ts`.
 - **Coverage test.** A second test reads each rule id from `deterministicRuleIds`. Each id must appear in a list of rules that the skill teaches or in a list of rules that it does not teach. A new rule then fails the build until someone decides what the skill says about it.
 
-The generator and the drift test are committed. `scripts/write-skill-pack-summary.ts` writes both files from `scripts/lib/skill-pack-summary.ts`. `test/architecture/skill-pack-summary.test.ts` fails when a committed file and the renderer disagree. The coverage test is not done yet.
+The generator, the drift test and the coverage test are committed. `scripts/write-skill-pack-summary.ts` writes both files from `scripts/lib/skill-pack-summary.ts`. `test/architecture/skill-pack-summary.test.ts` fails when a committed file and the renderer disagree. The coverage test reads the rule column of the table in section 3. It fails when that column and `deterministicRuleIds` disagree. Each row says what the skill teaches for its rule.
 
 ## 3. Skill-linter agreement
 
@@ -121,9 +118,9 @@ The generator and the drift test are committed. `scripts/write-skill-pack-summar
 | `sentence-length-procedural` | Grade level of an instruction | Short sentences, one action | None |
 | `sentence-length-descriptive` | Grade level of a description | Short sentences, one statement | None |
 | `unapproved-vocabulary` | Words from a closed list | Generated list of replacements | The linter misses other word forms. `utilized` and `commences` pass. |
-| `preferred-terminology` | Seven spelling choices | In the reference file only | None. The list is short and rare in chat. |
+| `preferred-terminology` | A short list of spelling choices | In the reference file only | None. The list is short and rare in chat. |
 | `no-contractions` | A closed list of contractions | No contractions at all | The skill is stricter. `I'm`, `I've`, `I'll` and `Here's` pass the linter. |
-| `punctuation-constraints` | Six checks. The list is in `punctuationConstraintsRule`. | The same list | The slash check blocks `Write/Edit` outside backticks. The skill teaches backticks. |
+| `punctuation-constraints` | The checks in `punctuationConstraintsRule` | The same list | The slash check blocks `Write/Edit` outside backticks. The skill teaches backticks. |
 | `no-repeated-words` | A doubled word | Not taught | None. An agent seldom makes this error. |
 | `abbreviation-introduction` | Off by default. First use without its full term. | Full term at first use in a new context | None while the rule is off. See section 4. |
 | `number-unit-format` | Space between number and unit | One line | None |
@@ -334,7 +331,7 @@ Dependency: none.
 
 Acceptance: the drift test fails when one pack entry changes. The coverage test fails when a new rule has no entry.
 
-Status: the generator and the drift test are done. A change to `maxSentencesPerProceduralStep` makes the drift test fail. The coverage test is still open.
+Status: done. A change to `maxSentencesPerProceduralStep` makes the drift test fail. A rule id that is missing from the section 3 table makes the coverage test fail.
 
 ### Step 7: skill evaluation
 

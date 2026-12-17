@@ -50,6 +50,7 @@ const markdownPlugin = asTextlintPluginCreator(
 const textPlugin = asTextlintPluginCreator(textPluginModule, '@textlint/textlint-plugin-text');
 import { clearAnalysisCache } from '../../src/textlint/adapter.js';
 import { createSteTextlintRule } from '../../src/textlint/adapter.js';
+import { FAST_DEFAULT_OFF } from '../../src/textlint/fast-defaults.js';
 import { rules, rulesConfig } from '../../src/textlint/preset.js';
 
 /**
@@ -191,6 +192,34 @@ describe('textlint lint run', () => {
 
     expect(result.messages).toHaveLength(0);
     expect(starts).toHaveLength(2);
+  });
+
+  it('runs an explicitly enabled deep pass as one shared analysis', async () => {
+    const starts: ReadonlyMap<string, Readonly<Record<string, unknown>>>[] = [];
+    const observer = {
+      analysisStarted: (configuredRules: (typeof starts)[number]) => starts.push(configuredRules),
+    };
+    const configured = [
+      ['passive-voice-candidate', { requireByAgent: true }],
+      ['noun-cluster-candidate', { maxClusterLength: 5 }],
+      ['ambiguous-pronoun-candidate', { minAntecedents: 3 }],
+    ] as const;
+
+    await kernel.lintText('The control module status is checked by the service.\n', {
+      ...options([]),
+      rules: configured.map(([ruleId, ruleOptions]) => ({
+        ruleId,
+        rule: createSteTextlintRule(ruleId, observer),
+        options: ruleOptions,
+      })),
+    });
+
+    expect(starts).toHaveLength(1);
+    expect(starts[0]).toHaveLength(14);
+    for (const [ruleId, ruleOptions] of configured) {
+      expect(starts[0]?.get(ruleId)).toEqual(ruleOptions);
+    }
+    expect(starts[0]?.get('no-contractions')).toEqual({ enabled: false });
   });
 
   it('isolates simultaneous document lifecycles and their rule options', async () => {
@@ -547,6 +576,32 @@ describe('run-level notices, reported once regardless of which rules are enabled
     expect(notices).toHaveLength(1);
   });
 
+  it('reports an unknown shared rule id once through an enabled handler', async () => {
+    const shared = { rules: { 'not-a-real-rule': { enabled: true } } };
+    const result = await kernel.lintText(text, {
+      ext: '.md',
+      plugins: [{ pluginId: 'markdown', plugin: markdownPlugin }],
+      rules: [
+        {
+          ruleId: 'unapproved-vocabulary',
+          rule: mustGetRule('unapproved-vocabulary'),
+          options: { shared },
+        },
+        {
+          ruleId: 'no-contractions',
+          rule: mustGetRule('no-contractions'),
+          options: { shared },
+        },
+      ],
+    });
+    const notices = result.messages.filter((message) =>
+      message.message.includes('unknown-rule-id'),
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.message).toContain('not-a-real-rule');
+    expect(['unapproved-vocabulary', 'no-contractions']).toContain(notices[0]?.ruleId);
+  });
+
   it('surfaces distinct notices from different rules, not just whichever ran first', async () => {
     // Found in external review of PR #73, on the fix above: `getAnalysis` computes a config
     // scoped to whichever rule is calling it, so two rules can genuinely compute *different*
@@ -628,11 +683,19 @@ describe('run-level notices, reported once regardless of which rules are enabled
 });
 
 describe('preset shape', () => {
-  it('exposes one rule module per core rule and starts them all by default', () => {
-    // The preset starts every rule. The bundled pack's `enabled` decides inside the shared
-    // configuration merge, so `.ste-ai.json` can turn on a rule that the pack turns off.
+  it('exposes every rule and keeps semantic candidate generators opt-in', () => {
+    // The preset starts every rule on in textlint, so textlint always runs each rule module. The
+    // three candidate generators start off one layer lower, in the shared configuration merge
+    // (`FAST_DEFAULT_OFF`), so a `.ste-ai.json` entry can turn them on. The pack's `enabled`
+    // decides every other rule in the same merge, so `.ste-ai.json` can also turn on a rule that
+    // the pack turns off. `test/e2e/fast-default-candidates.test.ts` runs both cases.
     expect(Object.keys(rules)).toHaveLength(14);
-    expect(Object.values(rulesConfig).every((v) => v === true)).toBe(true);
+    expect(Object.values(rulesConfig).every((on) => on === true)).toBe(true);
+    expect([...FAST_DEFAULT_OFF].toSorted()).toEqual([
+      'ambiguous-pronoun-candidate',
+      'noun-cluster-candidate',
+      'passive-voice-candidate',
+    ]);
     for (const rule of Object.values(rules)) {
       expect(typeof rule).toBe('object');
       expect('linter' in rule && 'fixer' in rule).toBe(true);

@@ -386,6 +386,25 @@ describe('deterministic-only mode', () => {
     expect(result.notices.some((n) => n.code === 'semantic-disabled')).toBe(true);
   });
 
+  it('does not build the broker when semantic analysis is disabled', async () => {
+    // Pins the shape that docs/configuration.md documents in "Offline, deterministic-only mode". The
+    // candidates become review-required diagnostics from the deterministic pass. No broker runs,
+    // so no trace is recorded and the trace observer is never called.
+    const traced: unknown[] = [];
+    const result = await analyseText(TWO_ACTIONS, {
+      config: { semantic: { enabled: false } },
+      brokerDeps: { trace: (trace) => traced.push(trace) },
+    });
+    const reviewRequired = result.diagnostics.filter((d) => d.category === 'review-required');
+    expect(reviewRequired.length).toBeGreaterThan(0);
+    expect(new Set(result.diagnostics.map((d) => d.producedBy))).toEqual(
+      new Set(['deterministic']),
+    );
+    expect(result.traces).toEqual([]);
+    expect(traced).toEqual([]);
+    expect(result.diagnostics).toEqual(analyseTextDeterministic(TWO_ACTIONS).diagnostics);
+  });
+
   it('still finds every deterministic violation offline', () => {
     const result = analyseTextDeterministic("Prior to the test, don't utilise the the bracket.\n");
     const ids = new Set(result.diagnostics.map((d) => d.ruleId));

@@ -839,6 +839,21 @@ describe('rule pack: limits, contractions, path resolution, and the autofix gate
     expect(withEntry).toHaveLength(1);
   });
 
+  it('lets the longer of two overlapping contractions claim the span, whatever the pack order', () => {
+    // The shorter entry comes first. The scanner keeps a match only where no earlier term matched,
+    // so without a longest-first sort `can't` claims the span, and the fix writes "cannot've".
+    const result = analyse("You can't've seen it.\n", {
+      rulePack: pack({
+        contractions: [
+          { from: "can't", to: 'cannot', safeSubstitution: true },
+          { from: "can't've", to: 'cannot have', safeSubstitution: true },
+        ],
+      }),
+    });
+    const found = result.diagnostics.filter((d) => d.ruleId === 'no-contractions');
+    expect(found.map((d) => d.fix?.text)).toEqual(['cannot have']);
+  });
+
   it('throws RulePackError with the failing field path, never falling back silently', () => {
     // docs/rule-pack-import.md, "The schema": "A pack that fails validation throws RulePackError
     // with the failing field paths. The linter never falls back to the provisional pack silently."

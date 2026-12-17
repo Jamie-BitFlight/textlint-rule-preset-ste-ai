@@ -486,6 +486,13 @@ describe('sentence mode for the second review of PR #132', () => {
     ['Always close the valve.', 'procedural'],
     ['Never open the cover.', 'procedural'],
     ['Always-on monitoring is enabled on every node in the cluster by default.', 'descriptive'],
+    // Punctuation after the adverb still opens an instruction, as on base 1b64e3e. Only a hyphen
+    // or a word character makes the adverb part of a longer word.
+    ['Never, under any condition, open the valve.', 'procedural'],
+    ['Always, before you start, check the gauge.', 'procedural'],
+    ['Never: touch the wire.', 'procedural'],
+    ['Don’t—ever—touch the wire.', 'procedural'],
+    ["Don't—ever—touch the wire.", 'procedural'],
   ])('%s -> %s', (text, mode) => {
     const doc = analyseDocument({ id: 't', format: 'markdown', text: `${text}\n` });
     expect(doc.sentences.map((sentence) => sentence.mode)).toEqual([mode]);

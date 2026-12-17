@@ -373,10 +373,12 @@ function withLexicons<T>(extraVerbs: readonly string[], fn: () => T): T {
  * This prefix check is a documented supplement to `compromise`'s own tagging, not a replacement
  * for it, and matches the previous heuristic's own special case exactly.
  *
- * A space must follow the adverb. A hyphenated compound such as `Always-on monitoring` is an
- * adjective, so it goes to `compromise` instead of counting as an instruction.
+ * A hyphen or a word character must not follow the adverb. A hyphenated compound such as
+ * `Always-on monitoring` is an adjective, so it goes to `compromise` instead of counting as an
+ * instruction. Punctuation may follow it: `Never, under any condition, open the valve.` and
+ * `Don't—ever—touch the wire.` are instructions.
  */
-const NEGATIVE_IMPERATIVE_PREFIX = /^(?:do not|don['’]t|never|always)(?=\s)/iu;
+const NEGATIVE_IMPERATIVE_PREFIX = /^(?:do not|don['’]t|never|always)(?![-\p{L}\p{N}_])/iu;
 
 /**
  * Words `compromise`'s stock lexicon tags as a possible bare-imperative verb, but that corpus

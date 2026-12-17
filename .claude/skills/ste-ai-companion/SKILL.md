@@ -16,7 +16,7 @@ The examples in this file are in backticks because the linter does not check bac
 - Put one statement in each sentence. Split the sentence at "and", "which", "so" or "but" when both parts can stand alone.
 - Write the subject first, then the verb, then the object.
 - Use the active voice. Write `The hook blocks the write`, not `The write is blocked by the hook`.
-- Keep each sentence short. A long sentence with long words fails the grade limit below.
+- Keep each sentence short. A sentence at the word count below gets a grade score, and long words make it fail. Split it before it gets that long.
 - Use no more commas than the limit below. Split the sentence before you add one more.
 - Write no contractions. Write `it is`, `do not`, `I am` and `here is`.
 
@@ -25,8 +25,10 @@ The examples in this file are in backticks because the linter does not check bac
 The linter reads a sentence that starts with a bare verb as an instruction. Instructions get stricter checks.
 
 - Give one action in each instruction. Write `Open the file. Add the entry.` in place of `Open the file and add the entry`.
+- Do not join two verbs with `and`, `then` or `or` in an instruction. Write `Push the change. The CI job then runs again.` in place of `Push the change and let the CI job run again`.
+- A word after `and` can look like a second verb to the linter. Examples are `fix`, `network` and `prop`. Split the sentence, or move the word away from `and`.
 - Repeat the article when two nouns follow one verb. Write `Replace the gasket and the seal.` The linter can read the shorter form as two actions.
-- Put each numbered step in one sentence. Put a condition in its own step, or in a paragraph after the list.
+- Put each numbered step in one sentence. Do not put a reason or a note in a step. Put it in a paragraph after the list.
 - Do not put parentheses in an instruction. Write the extra text as its own sentence.
 - Start a description with its subject. Write `I added a flag.` or `The CLI now reads standard input.` in place of `Added a flag`.
 
@@ -49,6 +51,7 @@ The linter reads a sentence that starts with a bare verb as an instruction. Inst
 
 - Give every item in one list the same end punctuation. Use a full stop on all items, or on none.
 - Start every item in one list with the same kind of text. Use a capital letter for all items, or a code span for all items.
+- Do not start a list item with a digit or with a lower-case word such as `npm`. Put the name in a code span. You can also start the item with a different word.
 
 ## Code, paths, errors and quotes
 
@@ -77,7 +80,7 @@ Read these values from the block below. Do not copy them into other files. A scr
 
 <!-- BEGIN GENERATED: ste-ai rule pack summary. Do not edit by hand. -->
 
-- The linter scores a sentence for grade level only when it has 20 words or more. Keep most sentences below this length.
+- The linter scores a sentence for grade level only when it has 20 words or more. Keep every sentence below this length. Split a sentence that reaches it.
 - The grade limit is 7 for an instruction and 8 for a description.
 - A sentence can have 3 commas at most.
 - A numbered step can have 1 sentence at most.

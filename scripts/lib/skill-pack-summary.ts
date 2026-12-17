@@ -45,7 +45,7 @@ export function renderSkillBlock(pack: RulePack = provisionalRulePack): string {
   return [
     '',
     '',
-    `- The linter scores a sentence for grade level only when it has ${limits.sentenceReadabilityFloorWords} words or more. Keep most sentences below this length.`,
+    `- The linter scores a sentence for grade level only when it has ${limits.sentenceReadabilityFloorWords} words or more. Keep every sentence below this length. Split a sentence that reaches it.`,
     `- The grade limit is ${limits.proceduralMaxGradeLevel} for an instruction and ${limits.descriptiveMaxGradeLevel} for a description.`,
     `- A sentence can have ${defaultMaxCommas()} commas at most.`,
     `- A numbered step can have ${limits.maxSentencesPerProceduralStep} sentence at most.`,

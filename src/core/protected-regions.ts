@@ -336,50 +336,64 @@ const inlineCodePass: Pass = {
   kind: 'inline-code',
   opaque: true,
   note: 'Inline code is a literal.',
-  find: (masked) => {
-    const out: SourceRange[] = [];
-    let i = 0;
-    while (i < masked.length) {
-      if (masked[i] !== '`') {
-        i += 1;
-        continue;
-      }
-      let runLength = 0;
-      while (masked[i + runLength] === '`') runLength += 1;
-      const open = '`'.repeat(runLength);
-      const searchFrom = i + runLength;
-      let closeIndex = -1;
-      let probe = searchFrom;
-      while (probe < masked.length) {
-        const found = masked.indexOf(open, probe);
-        if (found < 0) break;
-        let after = found + runLength;
-        if (masked[after] === '`') {
-          while (masked[after] === '`') after += 1;
-          probe = after;
-          continue;
-        }
-        closeIndex = found;
-        break;
-      }
-      if (closeIndex < 0) {
-        i += runLength;
-        continue;
-      }
-      const end = closeIndex + runLength;
-      if (masked.slice(i, end).includes('\n\n')) {
-        i += runLength;
-        continue;
-      }
-      const lineStart = masked.lastIndexOf('\n', i - 1) + 1;
-      const linePrefix = masked.slice(lineStart, i);
-      const start = /^[ \t]{0,3}!$/.test(linePrefix) ? i - 1 : i;
-      out.push({ start, end });
-      i = end;
-    }
-    return out;
+  // A code span cannot cross the edge of a fence body that `codeBlocks.scanLanguages` reads as
+  // prose. So each side of each edge is matched on its own. Otherwise a stray backtick before the
+  // fence pairs with a backtick inside the body, and the body's own code span loses protection.
+  find: (masked, _raw, options) => {
+    const edges = [
+      ...new Set((options.scannedCode ?? []).flatMap((r) => [r.start, r.end])),
+    ].toSorted((a, b) => a - b);
+    const bounds = [0, ...edges.filter((e) => e > 0 && e < masked.length), masked.length];
+    return bounds.slice(1).flatMap((end, k) => findInlineCode(masked, bounds[k] ?? 0, end));
   },
 };
+
+/** The code spans in `source` that start and end inside `[from, to)`. */
+function findInlineCode(source: string, from: number, to: number): SourceRange[] {
+  // Cut the text at `to`, so that no closing backtick after the edge can end a span.
+  const masked = source.slice(0, to);
+  const out: SourceRange[] = [];
+  let i = from;
+  while (i < masked.length) {
+    if (masked[i] !== '`') {
+      i += 1;
+      continue;
+    }
+    let runLength = 0;
+    while (masked[i + runLength] === '`') runLength += 1;
+    const open = '`'.repeat(runLength);
+    const searchFrom = i + runLength;
+    let closeIndex = -1;
+    let probe = searchFrom;
+    while (probe < masked.length) {
+      const found = masked.indexOf(open, probe);
+      if (found < 0) break;
+      let after = found + runLength;
+      if (masked[after] === '`') {
+        while (masked[after] === '`') after += 1;
+        probe = after;
+        continue;
+      }
+      closeIndex = found;
+      break;
+    }
+    if (closeIndex < 0) {
+      i += runLength;
+      continue;
+    }
+    const end = closeIndex + runLength;
+    if (masked.slice(i, end).includes('\n\n')) {
+      i += runLength;
+      continue;
+    }
+    const lineStart = masked.lastIndexOf('\n', i - 1) + 1;
+    const linePrefix = masked.slice(lineStart, i);
+    const start = /^[ \t]{0,3}!$/.test(linePrefix) ? i - 1 : i;
+    out.push({ start, end });
+    i = end;
+  }
+  return out;
+}
 
 const mathPass: Pass = {
   kind: 'math',

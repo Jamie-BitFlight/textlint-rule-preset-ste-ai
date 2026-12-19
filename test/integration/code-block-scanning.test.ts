@@ -215,4 +215,21 @@ describe('codeBlocks.scanLanguages', () => {
     );
     expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(['Utilise']);
   });
+  it('keeps inline code in a listed fence protected when a stray backtick comes before the fence', () => {
+    // The stray backtick before the fence must not pair with a backtick inside the body. If it did,
+    // `Utilise` in the sample would lose its inline-code protection and get an automatic fix.
+    const text = 'The ` character.\n```markdown\nUse `Utilise`.\n```\n';
+    const hits = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hits).toEqual([]);
+  });
+
+  it('keeps inline code in a listed fence protected when a stray backtick is inside the body', () => {
+    const text = '```markdown\nThe ` character.\n```\n\nUse `Utilise` here.\n';
+    const hits = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hits).toEqual([]);
+  });
 });

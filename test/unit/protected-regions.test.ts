@@ -546,3 +546,20 @@ describe('protected literals of a Claude dynamic command', () => {
     expect(extractProtectedLiterals('Stop! `npm test` failed.\n')).toEqual(['`npm test`']);
   });
 });
+
+describe('inline code at a scanned fence body edge', () => {
+  it('reads the dynamic-command marker from the real start of the line, not from the edge', () => {
+    // The scanned range starts after the inline comment, in the middle of the line. The `!` there
+    // follows the comment, so it is not a line-leading marker and stays outside the code span.
+    const text = '```markdown\n<!-- c -->!`cmd`\n```\n';
+    const edge = text.indexOf('-->') + 3;
+    const bodyEnd = text.indexOf('\n```\n', edge) + 1;
+    const regions = extractProtectedRegions(text, {
+      ...defaultProtectedRegionOptions,
+      format: 'markdown',
+      scannedCode: [{ start: edge, end: bodyEnd }],
+    });
+    const code = regions.filter((r) => r.kind === 'inline-code');
+    expect(code.map((r) => text.slice(r.range.start, r.range.end))).toEqual(['`cmd`']);
+  });
+});

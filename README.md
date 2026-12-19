@@ -154,6 +154,8 @@ What counts as protected:
 - table markup, front matter, and raw HTML
 - any terminology you declare in `approvedTerms`
 
+A fenced code block is protected unless you list its language in `codeBlocks.scanLanguages`, for example `markdown`. The linter then reads the body of that block as prose. The fence lines stay protected. A fence inside that body also stays protected. Only a fence at the top level of the file, with no indentation, is read. A fence inside a blockquote or a list item stays protected. Set it for all files, or per file with `overrides`. See [`docs/configuration.md`](docs/configuration.md).
+
 ## Autofix, and why it usually refuses
 
 A fix needs one of two things to exist at all:
@@ -161,15 +163,16 @@ A fix needs one of two things to exist at all:
 - a closed, deterministic substitution that cannot change meaning
 - a model rewrite that passed an **independent** meaning-preservation gate
 
+Content in a warning, caution, danger, or note admonition is not autofixed by default. The finding and its suggestion are still reported. Set `autofix.allowInAdmonitions: true` to allow the fix, for all files or per file with `overrides`.
+
 Several things are never autofixed:
 
-- content in a warning, caution, danger, or note admonition
 - anything that changes a digit, a negation, a modal verb, or an ordering word
 - anything overlapping a protected region
 
 When two rules propose overlapping edits, both are refused.
 
-When a fix is withheld, the diagnostic says why: `(No automatic fix: content in a warning admonition is never autofixed.)` See [`docs/diagnostic-policy.md`](docs/diagnostic-policy.md#autofix-policy).
+When a fix is withheld, the diagnostic says why: `(No automatic fix: content in a warning admonition is not autofixed by default.)` See [`docs/diagnostic-policy.md`](docs/diagnostic-policy.md#autofix-policy).
 
 ## Optional semantic adjudication
 

@@ -116,4 +116,44 @@ describe('getAnalysis merges a shared-config file with an inline shared option',
     const [resultA, resultB] = await Promise.all([promiseA, promiseB]);
     expect(resultA.diagnostics).toEqual(resultB.diagnostics);
   });
+
+  it('applies a matching override above the file and shared options, and below the rule options', async () => {
+    writeFileSync(
+      join(baseDir, '.ste-ai.json'),
+      JSON.stringify({
+        rules: { 'sentence-length-descriptive': { maxWords: 30 } },
+        overrides: [
+          {
+            files: ['docs/**'],
+            approvedTerms: ['Utilise'],
+            rules: { 'sentence-length-descriptive': { maxWords: 10, enabled: false } },
+          },
+        ],
+      }),
+    );
+    const result = await getAnalysis(
+      'Utilise the bracket.\n',
+      join(baseDir, 'docs', 'a.md'),
+      baseDir,
+      { approvedTerms: ['Shared'] },
+      new Map([['sentence-length-descriptive', { maxWords: 12 }]]),
+    );
+    expect(result.config.approvedTerms).toEqual(['Utilise']);
+    expect(result.config.rules['sentence-length-descriptive']).toEqual({
+      maxWords: 12,
+      enabled: false,
+    });
+  });
+
+  it('rejects the returned promise, and does not throw, for an invalid shared option', async () => {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const invalid = { codeBlocks: { scanLanguage: ['markdown'] } } as unknown as Parameters<
+      typeof getAnalysis
+    >[3];
+    let call: Promise<unknown> | undefined;
+    expect(() => {
+      call = getAnalysis('Text.\n', undefined, baseDir, invalid, new Map());
+    }).not.toThrow();
+    await expect(call).rejects.toThrow(/codeBlocks/);
+  });
 });

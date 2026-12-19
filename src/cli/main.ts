@@ -3,8 +3,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parseArgs as parseArgsNode, type ParseArgsOptionsConfig } from 'node:util';
 import { analyseText, analyseTextDeterministic } from '../analysis/analyse.js';
-import type { SteAiConfigInput } from '../core/config.js';
-import { resolveConfig } from '../core/config.js';
+import { resolveConfig, resolveConfigForFile, type SteAiConfig } from '../core/config.js';
 import type { AnalysedDocument, Diagnostic, RunNotice, SuppressionRecord } from '../core/types.js';
 import { deterministicRules } from '../deterministic/index.js';
 import { evaluatorDefinitions } from '../semantic/evaluators.js';
@@ -29,8 +28,9 @@ Usage:
 
 Options:
   --json                  Machine-readable output on stdout
-  --deterministic-only    Never contact the semantic service (default unless --semantic)
+  --deterministic-only    Never contact the semantic service
   --semantic              Enable semantic adjudication
+                          Without either flag, semantic.enabled from the config applies
   --endpoint <url>        llama.cpp endpoint (default http://127.0.0.1:8080)
   --model <id>            Model id recorded in traces
   --trace                 Print one trace line per semantic request to stderr
@@ -107,9 +107,9 @@ function isSeverityKey(value: string): value is keyof typeof SEVERITY_ORDER {
   return value in SEVERITY_ORDER;
 }
 
-function buildConfig(args: Args): SteAiConfigInput {
+function loadBaseConfig(args: Args): SteAiConfig {
   const configPath = args.flags.get('config');
-  const base: SteAiConfigInput =
+  const base: SteAiConfig =
     typeof configPath === 'string'
       ? // The file's shape is genuinely unknown until validated — `JSON.parse` returns `any`, and
         // an assertion would only assume correctness, not check it. `resolveConfig` is the same
@@ -126,13 +126,27 @@ function buildConfig(args: Args): SteAiConfigInput {
         // respected them. `loadSharedConfig(undefined)` searches `process.cwd()` only, which is
         // right here: the CLI has no "textlint config base directory" of its own to search first.
         loadSharedConfig(undefined).config;
-  const semanticEnabled = args.flags.get('semantic') === true;
+  return base;
+}
+
+/**
+ * The configuration for one file: the file's `overrides` first, then the command-line flags, so a
+ * flag always wins over an override. Without `--semantic` or `--deterministic-only`, the file's own
+ * `semantic.enabled` applies. `--deterministic-only` wins over `--semantic`.
+ */
+function configForFile(base: SteAiConfig, file: string, args: Args): SteAiConfig {
+  const fileConfig = resolveConfigForFile(base, file, process.cwd());
+  const semanticEnabled =
+    args.flags.get('deterministic-only') === true
+      ? false
+      : args.flags.get('semantic') === true || fileConfig.semantic.enabled;
   const endpoint = args.flags.get('endpoint');
   const model = args.flags.get('model');
   return {
-    ...base,
+    ...fileConfig,
+    overrides: [],
     semantic: {
-      ...base.semantic,
+      ...fileConfig.semantic,
       enabled: semanticEnabled,
       ...(typeof endpoint === 'string' ? { endpoint } : {}),
       ...(typeof model === 'string' ? { model } : {}),
@@ -146,9 +160,7 @@ async function lint(args: Args): Promise<number> {
     process.stderr.write('ste-ai lint needs at least one file\n');
     return 2;
   }
-  const config = buildConfig(args);
-  const deterministicOnly =
-    args.flags.get('deterministic-only') === true || args.flags.get('semantic') !== true;
+  const baseConfig = loadBaseConfig(args);
   const formatFlag = args.flags.get('format');
   const minSeverity = args.flags.get('min-severity');
   const threshold =
@@ -170,13 +182,14 @@ async function lint(args: Args): Promise<number> {
 
   for (const file of args.files) {
     const text = readFileSync(file, 'utf8');
+    const config = configForFile(baseConfig, file, args);
     const format =
       typeof formatFlag === 'string' && (formatFlag === 'markdown' || formatFlag === 'text')
         ? formatFlag
         : /\.(txt|text)$/i.test(file)
           ? 'text'
           : 'markdown';
-    const analysis = deterministicOnly
+    const analysis = !config.semantic.enabled
       ? analyseTextDeterministic(text, { path: file, format, config })
       : await analyseText(text, {
           path: file,

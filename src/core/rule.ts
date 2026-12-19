@@ -176,8 +176,8 @@ export function gateFix(input: FixGateInput): FixRefusal | null {
   const { doc, fix, admonition, ruleFixable, autofix } = input;
   if (!autofix.enabled) return { reason: 'autofix is disabled by configuration' };
   if (!ruleFixable) return { reason: 'the rule does not declare a fix' };
-  if (admonition !== 'none') {
-    return { reason: `content in a ${admonition} admonition is never autofixed` };
+  if (admonition !== 'none' && !autofix.allowInAdmonitions) {
+    return { reason: `content in a ${admonition} admonition is not autofixed by default` };
   }
   if (doc.isProtected(fix.range)) {
     return { reason: 'the fix overlaps a protected region' };

@@ -121,12 +121,20 @@ The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base di
   // Verbs that mark a passage as an instruction, added to the built-in list.
   "extraImperativeVerbs": ["torque", "safety-wire", "swage"],
 
+  // Fenced code block languages whose body is linted as prose. Empty by default.
+  // "*" matches every fence. The fence lines themselves stay protected.
+  // Only a top-level fence with no indentation is read. A fence inside a
+  // blockquote or a list item stays protected.
+  "codeBlocks": { "scanLanguages": [] },
+
   "autofix": {
     "enabled": true,
     // Accept model-proposed rewrites that passed an independent equivalence gate.
     // Off by default: enabling it trusts a model verdict to authorise a source edit.
     "allowSemanticFixes": false,
-    // "allowInAdmonitions" cannot be set to true.
+    // Apply fixes inside note, caution, warning and danger admonitions.
+    // Off by default. Findings and suggestions are reported either way.
+    "allowInAdmonitions": false,
   },
 
   // Inline `ste-ai-ignore-*` directives. See docs/suppression.md.
@@ -178,8 +186,31 @@ The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base di
     "unapproved-vocabulary": { "allow": ["terminate"], "adjudicateSense": true },
     "noun-cluster-candidate": { "maxClusterLength": 4 },
   },
+
+  // Settings for some files only. See "Per-file overrides" below.
+  "overrides": [
+    {
+      "files": ["docs/**/*.md"],
+      "ignores": ["docs/vendor/**"],
+      "codeBlocks": { "scanLanguages": ["markdown"] },
+    },
+  ],
 }
 ```
+
+### Per-file overrides
+
+An `overrides` entry applies its settings only to the files that it matches. Each entry has these keys:
+
+- The `files` key: one or more glob patterns. This key is necessary.
+- The `ignores` key: glob patterns for files that the entry does not apply to, even when `files` matches them.
+- The other keys: any setting from the shared file, with the same syntax as at the top level.
+
+The patterns match the file path relative to the textlint configuration base directory. The `ste-ai` CLI uses the working directory. The matcher is `path.matchesGlob` from Node.js, so this feature needs Node.js 22.5 or later.
+
+The linter applies the entries in their order, on top of the top-level settings. If two entries set the same key, the later entry wins. A rule's own textlint options and the `ste-ai` CLI flags have priority over all entries. An object setting, for example `autofix`, merges key by key. An array setting, for example `approvedTerms`, replaces the array from the top level.
+
+You cannot set `rulePack`, `trustedRulePackIds` or `overrides` in an entry. The linter validates each entry when it loads the file, also when the entry matches no file. An incorrect key in an entry is an error, the same as at the top level.
 
 ### An unrecognised key is an error
 
@@ -223,7 +254,8 @@ For a rule's options, lowest first:
 
 1. `rules.<id>` in the shared file.
 2. `rules.<id>` inside a `shared` object in the rule's textlint options.
-3. the rule's own textlint options.
+3. `rules.<id>` in each `overrides` entry that matches the file.
+4. the rule's own textlint options.
 
 Layers are merged key by key. A lower layer's `enabled: false` is therefore not lost when a higher layer sets an unrelated key.
 
@@ -269,8 +301,10 @@ Every candidate rule's schema (`passive-voice-candidate`, `noun-cluster-candidat
 
 ## CLI
 
+The CLI runs semantic analysis for a file when `semantic.enabled` is true for that file. An `overrides` entry can set it. `--semantic` turns it on for every file. `--deterministic-only` turns it off for every file, and it has priority over `--semantic`.
+
 ```bash
-# machine-readable, deterministic only
+# machine-readable; semantic analysis follows the config
 npx ste-ai lint docs/install.md --json
 
 # with a local model, tracing each request to stderr

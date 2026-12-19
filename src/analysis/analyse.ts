@@ -1,6 +1,6 @@
 import {
   categorySeverity,
-  resolveConfig,
+  resolveConfigForFile,
   type SteAiConfig,
   type SteAiConfigInput,
 } from '../core/config.js';
@@ -21,7 +21,7 @@ import {
   refuseInAdmonition,
   scanSuppressions,
 } from '../core/suppressions.js';
-import { maskRanges, mergeRanges } from '../core/text.js';
+import { indexRanges, maskRanges, mergeRanges, rangesNear, type RangeIndex } from '../core/text.js';
 import type {
   AnalysedDocument,
   BlockKind,
@@ -40,7 +40,7 @@ import type {
 } from '../core/types.js';
 import { deterministicRules } from '../deterministic/index.js';
 import type { ModelTransport } from '../model-client/types.js';
-import { readMarkdownUnitsSync } from '../reader/markdown-reader.js';
+import { readMarkdownUnitsSync, scannedCodeRanges } from '../reader/markdown-reader.js';
 import { readPlainTextUnitsSync } from '../reader/plain-text-reader.js';
 import type { TextUnit } from '../reader/types.js';
 import { resolveRulePack, verifiedAuthority } from '../rule-pack/loader.js';
@@ -81,10 +81,11 @@ function readerBlocksFor(
   sourceDoc: SourceDocument,
   structureOptions: StructureOptions,
   regions: ReturnType<typeof prepareDocument>['regions'],
+  scanCodeBlockLanguages: readonly string[],
 ): readonly TextBlock[] {
   const units: readonly TextUnit[] =
     sourceDoc.format === 'markdown'
-      ? readMarkdownUnitsSync(sourceDoc, false)
+      ? readMarkdownUnitsSync(sourceDoc, false, scanCodeBlockLanguages)
       : readPlainTextUnitsSync(sourceDoc);
 
   // Same extraction `analyseDocument` runs for its own `fullMask`, computed here too because a
@@ -96,7 +97,8 @@ function readerBlocksFor(
     regions.filter((r) => r.opaque && !STRUCTURAL_MARKER_KINDS.has(r.kind)).map((r) => r.range),
   );
 
-  const masked = units.map((unit) => maskUnitContent(unit, opaqueContentRanges));
+  const opaqueIndex = indexRanges(opaqueContentRanges);
+  const masked = units.map((unit) => maskUnitContent(unit, opaqueIndex));
   const needsClassification = units.map((unit) => unit.kind !== 'heading');
   const classificationInputs = masked.filter((_, index) => needsClassification[index]);
   const extraVerbs = structureOptions.extraImperativeVerbs;
@@ -188,8 +190,8 @@ function unitToBlock(unit: TextUnit, mode: TextMode): TextBlock {
  * from 0 at `unit.range.start`. `maskRanges` is idempotent on characters `unit.masked` already
  * masked, so this only ever adds masking, never removes the reader's own blockquote-marker mask.
  */
-function maskUnitContent(unit: TextUnit, opaqueContentRanges: readonly SourceRange[]): string {
-  const local = opaqueContentRanges
+function maskUnitContent(unit: TextUnit, index: RangeIndex): string {
+  const local = rangesNear(index, unit.range.start, unit.range.end)
     .map((r) => ({ start: r.start - unit.range.start, end: r.end - unit.range.start }))
     .filter((r) => r.end > 0 && r.start < unit.masked.length)
     .map((r) => ({ start: Math.max(0, r.start), end: Math.min(unit.masked.length, r.end) }));
@@ -256,8 +258,9 @@ function prepareRun(
   /** One per refused `extraProtectedPatterns` entry. Empty for a configuration with none. */
   readonly patternNotices: readonly RunNotice[];
 } {
-  const config = resolveConfig(options.config ?? {});
-  const pack = resolveRulePack(config.rulePack, options.baseDir ?? process.cwd());
+  const baseDir = options.baseDir ?? process.cwd();
+  const config = resolveConfigForFile(options.config ?? {}, options.path, baseDir);
+  const pack = resolveRulePack(config.rulePack, baseDir);
   const format = options.format ?? 'markdown';
 
   const sourceDoc: SourceDocument = {
@@ -275,12 +278,20 @@ function prepareRun(
   const protectedRegionOptions: Partial<ProtectedRegionOptions> = {
     approvedTerms: [...config.approvedTerms, ...pack.approvedTechnicalTerms],
     extraPatterns: screenedPatterns.accepted,
+    ...(format === 'markdown' && config.codeBlocks.scanLanguages.length > 0
+      ? { scannedCode: scannedCodeRanges(text, config.codeBlocks.scanLanguages) }
+      : {}),
   };
   const preparation = prepareDocument(sourceDoc, protectedRegionOptions);
   const document = analyseDocument(sourceDoc, {
     protectedRegions: protectedRegionOptions,
     structure: structureOptions,
-    blocks: readerBlocksFor(sourceDoc, structureOptions, preparation.regions),
+    blocks: readerBlocksFor(
+      sourceDoc,
+      structureOptions,
+      preparation.regions,
+      config.codeBlocks.scanLanguages,
+    ),
     preparation,
   });
 

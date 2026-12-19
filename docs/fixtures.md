@@ -170,7 +170,7 @@ That check runs `scripts/merge-candidate-verdicts.mjs --check`, which does two t
 | the full validator passes | provenance and licences |
 | no diagnostic lands inside a code fence, on any fixture | the protected-region guarantee, on real input |
 | every diagnostic quotes non-empty real source | offset integrity, on real input |
-| no fix lands inside an admonition, on any fixture | the autofix policy, on real input |
+| with the default settings, no fix lands inside an admonition, on any fixture | the autofix policy, on real input |
 | every expected diagnostic actually fires on the original | the annotation is honest about the defect |
 
 ## Adding a fixture

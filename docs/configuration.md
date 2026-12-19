@@ -100,7 +100,7 @@ Several settings apply to the whole document and would otherwise have to be repe
 3. The same names in `process.cwd()`.
 4. Built-in defaults: bundled provisional pack, semantic analysis **off**.
 
-The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base directory" of its own. It follows this same order starting from step 1, using `process.cwd()` for step 3. So a bare `ste-ai lint` applies the same `.ste-ai.json` as `textlint --config .textlintrc.json` does. This holds for a `pre-commit` or `prek` hook too. The Husky recipe in [`docs/pre-commit-hooks.md`](pre-commit-hooks.md#husky) reads the same files from the index, not from the disk. It sees only configuration that git tracks. The CLI's own `--config <path>` flag is a separate override. It takes precedence over all four steps above when given.
+The CLI (`ste-ai lint`, with no `--config` flag) has no "textlint config base directory" of its own. It follows this same order starting from step 1, using `process.cwd()` for step 3. So a bare `ste-ai lint` applies the same `.ste-ai.json` as `textlint --config .textlintrc.json` does. This holds for a `pre-commit` or `prek` hook too. `ste-ai lint --staged`, the Husky recipe in [`docs/pre-commit-hooks.md`](pre-commit-hooks.md#husky), finds the configuration the same way. It reads only the staged prose from the index. The CLI's own `--config <path>` flag is a separate override. It takes precedence over all four steps above when given.
 
 `.ste-ai.json`:
 
@@ -312,6 +312,9 @@ npx ste-ai lint docs/install.md --semantic --endpoint http://127.0.0.1:8080 --tr
 
 # fail CI on anything needing review
 npx ste-ai lint docs/**/*.md --fail-on-review
+
+# lint the staged *.md and *.txt files from the git index, as a commit hook does
+npx ste-ai lint --staged --fail-on-review
 
 # inspect the rule set and the evaluators
 npx ste-ai rules --json

@@ -101,7 +101,7 @@ The Husky recipe lints the staged content of each file, not the working-tree cop
 
 This is a different integration shape from surface 2. A hook is invoked by the harness, not by the agent's own choice. It conventionally receives text on stdin, and reports pass or fail through its exit code, not through MCP.
 
-It cannot be wired up yet. `lint` only reads files, via `readFileSync`, and exits `2` with no file arguments. There is no stdin path. The programmatic API (`analyseTextDeterministic`/`analyseText`) already accepts an arbitrary string, with no file dependency. This gap is in the CLI surface only, not in the underlying analysis. Tracked as [issue #26](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/issues/26).
+It cannot be wired up yet. `lint` reads named files from disk, or with `--staged` it reads staged files from the git index. It exits `2` with neither. There is no stdin path. The programmatic API (`analyseTextDeterministic`/`analyseText`) already accepts an arbitrary string, with no file dependency. This gap is in the CLI surface only, not in the underlying analysis. Tracked as [issue #26](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/issues/26).
 
 **4. A blocking Claude Code `PreToolUse` hook gating an agent's own file writes — built, shipped as this repository's own plugin**. This repository is also a Claude Code plugin (see [`PLUGIN.md`](PLUGIN.md)). Its hook blocks `Write` and `Edit` for lowercase `.md` files when the would-be content carries a lint finding the file does not already have. A swapped finding blocks the write too, even when the total error count stays flat. The plugin also ships a namespaced, read-only way-of-working compliance reviewer and pre-push skill.
 

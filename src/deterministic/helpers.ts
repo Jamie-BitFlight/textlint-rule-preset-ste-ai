@@ -623,6 +623,82 @@ export function reportUncheckedGroup(
   ctx.addIssue({ code: 'custom', path: ['additional'], message });
 }
 
+/**
+ * The canonical key of a vocabulary term. Two terms have the same key exactly when
+ * {@link termPattern} matches them as one term, which is when {@link sameTermSpan} equates them.
+ *
+ * The regex matcher stays the definition, and this key follows it. `termPattern` trims the term and
+ * matches each whitespace run with `\s+`, so the key trims the term and collapses each run to one
+ * space. The `/iu` flag equates two code points when they have the same simple case folding, so the
+ * key replaces each code point with one fixed member of its case-fold class (see
+ * {@link caseFoldClasses}). The `/iu` flag maps one code point to one code point: `ß` does not
+ * match `ss`, and the dotless `ı` does not match `i`.
+ *
+ * `test/unit/term-identity.test.ts` proves the equivalence. It checks every pair of code points
+ * that has a case mapping, and generated terms with whitespace runs.
+ */
+export function termIdentity(term: string): string {
+  const collapsed = term.trim().replace(/\s+/g, ' ');
+  if (!/[^\p{ASCII}]/u.test(collapsed)) return collapsed.toLowerCase();
+  let key = '';
+  for (const char of collapsed) {
+    key += char.charCodeAt(0) < 0x80 ? char.toLowerCase() : (caseFoldClasses().get(char) ?? char);
+  }
+  return key;
+}
+
+/** The last code point that has a case mapping. The test of {@link termIdentity} checks it. */
+const LAST_CASED_CODE_POINT = 0x1_ffff;
+
+let foldClasses: Map<string, string> | undefined;
+
+/**
+ * Each non-ASCII code point that shares its `/iu` case-fold class with a different code point,
+ * mapped to the representative of that class. Built once, at the first use.
+ *
+ * Two code points that `/iu` equates always have the same lower-upper-lower mapping, so that
+ * mapping makes the candidate groups. It can also join code points that `/iu` keeps apart (`ı` and
+ * `i`). The regex itself then splits each group into its real classes. The representative is the
+ * lowest code point of the class. When that code point is ASCII, it is lowercased, so that it agrees
+ * with the ASCII path of {@link termIdentity}.
+ */
+function caseFoldClasses(): Map<string, string> {
+  if (foldClasses !== undefined) return foldClasses;
+  const groups = new Map<string, string[]>();
+  for (let codePoint = 0; codePoint <= LAST_CASED_CODE_POINT; codePoint += 1) {
+    if (codePoint >= 0xd800 && codePoint <= 0xdfff) continue;
+    const char = String.fromCodePoint(codePoint);
+    if (char.toLowerCase() === char && char.toUpperCase() === char) continue;
+    const candidateKey = char.toLowerCase().toUpperCase().toLowerCase();
+    const group = groups.get(candidateKey);
+    if (group === undefined) groups.set(candidateKey, [char]);
+    else group.push(char);
+  }
+  const classes = new Map<string, string>();
+  for (const group of groups.values()) {
+    const split: { readonly pattern: RegExp; readonly members: string[] }[] = [];
+    for (const char of group) {
+      const home = split.find(({ pattern }) => pattern.test(char));
+      if (home === undefined) {
+        split.push({ pattern: new RegExp(`^${escapeForMatching(char)}$`, 'iu'), members: [char] });
+      } else home.members.push(char);
+    }
+    for (const { members } of split) {
+      // Groups fill in code point order, so the first member is the lowest.
+      const lowest = members[0];
+      if (lowest === undefined) continue;
+      const representative = lowest.charCodeAt(0) < 0x80 ? lowest.toLowerCase() : lowest;
+      for (const member of members) {
+        if (member !== representative && member.charCodeAt(0) >= 0x80) {
+          classes.set(member, representative);
+        }
+      }
+    }
+  }
+  foldClasses = classes;
+  return classes;
+}
+
 /** Escape regex metacharacters and collapse whitespace runs to a flexible `\s+`. */
 function escapeForMatching(term: string): string {
   return term

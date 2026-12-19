@@ -1,7 +1,6 @@
 {
   "fixtureId": "osha-ppe-requirements",
   "original": "original/osha-ppe-requirements.md",
-  "compliant": "compliant/osha-ppe-requirements.md",
   "split": "heldout",
   "changes": [
     {

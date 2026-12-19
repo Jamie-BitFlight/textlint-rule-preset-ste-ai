@@ -33,7 +33,7 @@ const ALLOWED: Record<string, readonly string[]> = {
   // `cli` reuses `textlint`'s shared-config-file discovery (`findSharedConfigPath`,
   // `loadSharedConfig`) so `ste-ai lint` run without `--config` applies the same
   // `.ste-ai.json`/`STE_AI_CONFIG` resolution `textlint --config .textlintrc.json` already does in
-  // the same project -- see src/cli/main.ts's `buildConfig`. docs/architecture.md's "Shape" table
+  // the same project -- see src/cli/main.ts's `loadBaseConfig`. docs/architecture.md's "Shape" table
   // already documents `cli → all of the above`; this brings the enforced allow-list in line with
   // that, rather than widening what the module was already declared to permit.
   cli: ['core', 'rule-pack', 'deterministic', 'semantic', 'analysis', 'model-client', 'textlint'],

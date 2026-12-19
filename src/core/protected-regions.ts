@@ -11,6 +11,12 @@ export interface ProtectedRegionOptions {
   readonly approvedTerms: readonly string[];
   /** Additional user-supplied regular expressions, each protected as `identifier`. */
   readonly extraPatterns: readonly string[];
+  /**
+   * Source ranges inside fenced code that are read as prose, from `codeBlocks.scanLanguages`.
+   * `src/analysis/analyse.ts` supplies them from `scannedCodeRanges` in `src/reader/markdown-reader.ts`,
+   * which uses the Markdown parser. The fenced-code pass leaves these ranges unprotected.
+   */
+  readonly scannedCode?: readonly SourceRange[];
 }
 
 export const defaultProtectedRegionOptions: ProtectedRegionOptions = {
@@ -207,7 +213,7 @@ const fencedCodePass: Pass = {
   kind: 'fenced-code',
   opaque: true,
   note: 'Fenced code must never be rewritten or lexically judged.',
-  find: (masked) => {
+  find: (masked, _raw, options) => {
     const out: SourceRange[] = [];
     const re = /^([ \t]{0,3})(`{3,}|~{3,})[^\n]*\n?/gm;
     let searchFrom = 0;
@@ -228,9 +234,34 @@ const fencedCodePass: Pass = {
       out.push({ start: open.index, end });
       searchFrom = end;
     }
-    return out;
+    return subtractRanges(out, options.scannedCode ?? []);
   },
 };
+
+/**
+ * `ranges` with every part that `holes` covers removed. Both lists are sorted, and one pass over
+ * them does the work, so the cost grows with the number of ranges and holes, not their product.
+ */
+function subtractRanges(
+  ranges: readonly SourceRange[],
+  holes: readonly SourceRange[],
+): SourceRange[] {
+  const sortedHoles = holes.toSorted((x, y) => x.start - y.start);
+  const out: SourceRange[] = [];
+  let first = 0;
+  for (const range of ranges.toSorted((x, y) => x.start - y.start)) {
+    while (first < sortedHoles.length && (sortedHoles[first]?.end ?? 0) <= range.start) first += 1;
+    let cursor = range.start;
+    for (let k = first; k < sortedHoles.length; k += 1) {
+      const hole = sortedHoles[k];
+      if (hole === undefined || hole.start >= range.end) break;
+      if (hole.start > cursor) out.push({ start: cursor, end: hole.start });
+      cursor = Math.max(cursor, hole.end);
+    }
+    if (cursor < range.end) out.push({ start: cursor, end: range.end });
+  }
+  return out;
+}
 
 const htmlCommentPass: Pass = {
   kind: 'comment',
@@ -299,52 +330,79 @@ const referenceDefinitionPass: Pass = {
   find: regexPass(/^[ \t]{0,3}\[[^\]\n]+\]:[ \t]*\S+[ \t]*(?:"[^"\n]*")?[ \t]*$/gm),
 };
 
-/** Inline code spans with backtick-run matching. */
+/**
+ * Inline code spans with backtick-run matching.
+ *
+ * Claude skill files also use a line-leading `!` immediately before an inline code span as a
+ * dynamic-command marker. Include that marker in the protected range so prose rules do not read
+ * it as an exclamation mark while the command itself is masked. The pass cannot see the file
+ * name, so this applies in every Markdown document. `extractProtectedLiterals` in
+ * `src/fixture-tools/literals.ts` leaves the marker out of the literal.
+ */
 const inlineCodePass: Pass = {
   kind: 'inline-code',
   opaque: true,
   note: 'Inline code is a literal.',
-  find: (masked) => {
-    const out: SourceRange[] = [];
-    let i = 0;
-    while (i < masked.length) {
-      if (masked[i] !== '`') {
-        i += 1;
-        continue;
-      }
-      let runLength = 0;
-      while (masked[i + runLength] === '`') runLength += 1;
-      const open = '`'.repeat(runLength);
-      const searchFrom = i + runLength;
-      let closeIndex = -1;
-      let probe = searchFrom;
-      while (probe < masked.length) {
-        const found = masked.indexOf(open, probe);
-        if (found < 0) break;
-        let after = found + runLength;
-        if (masked[after] === '`') {
-          while (masked[after] === '`') after += 1;
-          probe = after;
-          continue;
-        }
-        closeIndex = found;
-        break;
-      }
-      if (closeIndex < 0) {
-        i += runLength;
-        continue;
-      }
-      const end = closeIndex + runLength;
-      if (masked.slice(i, end).includes('\n\n')) {
-        i += runLength;
-        continue;
-      }
-      out.push({ start: i, end });
-      i = end;
-    }
-    return out;
+  // A code span cannot cross the edge of a fence body that `codeBlocks.scanLanguages` reads as
+  // prose. So each side of each edge is matched on its own. Otherwise a stray backtick before the
+  // fence pairs with a backtick inside the body, and the body's own code span loses protection.
+  find: (masked, _raw, options) => {
+    const edges = [
+      ...new Set((options.scannedCode ?? []).flatMap((r) => [r.start, r.end])),
+    ].toSorted((a, b) => a - b);
+    const bounds = [0, ...edges.filter((e) => e > 0 && e < masked.length), masked.length];
+    return bounds.slice(1).flatMap((end, k) => findInlineCode(masked, bounds[k] ?? 0, end));
   },
 };
+
+/** The code spans in `source` that start and end inside `[from, to)`. */
+function findInlineCode(source: string, from: number, to: number): SourceRange[] {
+  // Match in a copy of the piece alone, so that no backtick outside it can open or close a span.
+  // The pieces together copy the text once.
+  const masked = source.slice(from, to);
+  const out: SourceRange[] = [];
+  let i = 0;
+  while (i < masked.length) {
+    if (masked[i] !== '`') {
+      i += 1;
+      continue;
+    }
+    let runLength = 0;
+    while (masked[i + runLength] === '`') runLength += 1;
+    const open = '`'.repeat(runLength);
+    const searchFrom = i + runLength;
+    let closeIndex = -1;
+    let probe = searchFrom;
+    while (probe < masked.length) {
+      const found = masked.indexOf(open, probe);
+      if (found < 0) break;
+      let after = found + runLength;
+      if (masked[after] === '`') {
+        while (masked[after] === '`') after += 1;
+        probe = after;
+        continue;
+      }
+      closeIndex = found;
+      break;
+    }
+    if (closeIndex < 0) {
+      i += runLength;
+      continue;
+    }
+    const end = closeIndex + runLength;
+    if (masked.slice(i, end).includes('\n\n')) {
+      i += runLength;
+      continue;
+    }
+    // Read the line prefix from `source`, because a piece can start in the middle of a line.
+    const lineStart = source.lastIndexOf('\n', from + i - 1) + 1;
+    const linePrefix = source.slice(lineStart, from + i);
+    const start = /^[ \t]{0,3}!$/.test(linePrefix) ? i - 1 : i;
+    out.push({ start: from + start, end: from + end });
+    i = end;
+  }
+  return out;
+}
 
 const mathPass: Pass = {
   kind: 'math',

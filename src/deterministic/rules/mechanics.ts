@@ -25,7 +25,7 @@ const punctuationMeta: RuleMetadata = {
   sourceRef: 'provisional:docs/provisional-rules.md#punctuation-constraints',
   kind: 'deterministic',
   appliesTo: ['procedural', 'descriptive'],
-  defaultSeverity: 'warning',
+  defaultSeverity: 'error',
   fixable: false,
   inspectsProtectedRegions: false,
   description:
@@ -288,7 +288,7 @@ const abbreviationMeta: RuleMetadata = {
   sourceRef: 'provisional:docs/provisional-rules.md#abbreviation-introduction',
   kind: 'deterministic',
   appliesTo: ['procedural', 'descriptive'],
-  defaultSeverity: 'warning',
+  defaultSeverity: 'error',
   fixable: false,
   inspectsProtectedRegions: false,
   description:
@@ -377,7 +377,7 @@ const numberUnitMeta: RuleMetadata = {
   sourceRef: 'provisional:docs/provisional-rules.md#number-unit-format',
   kind: 'deterministic',
   appliesTo: ['procedural', 'descriptive'],
-  defaultSeverity: 'warning',
+  defaultSeverity: 'error',
   fixable: false,
   inspectsProtectedRegions: true,
   description:

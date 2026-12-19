@@ -1,7 +1,6 @@
 {
   "fixtureId": "sqlite-cli-dot-commands",
   "original": "original/sqlite-cli-dot-commands.md",
-  "compliant": "compliant/sqlite-cli-dot-commands.md",
   "split": "dev",
   "changes": [
     {

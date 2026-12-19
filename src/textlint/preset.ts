@@ -22,6 +22,9 @@ import { createSteTextlintRule } from './adapter.js';
 const rules: Record<string, TextlintRuleModule> = {};
 const rulesConfig: Record<string, boolean | Record<string, unknown>> = {};
 
+// Every rule starts on in textlint. The candidate generators in `FAST_DEFAULT_OFF`
+// (`./fast-defaults.ts`) start off one layer lower, in the shared configuration merge, so that a
+// `.ste-ai.json` entry can turn them on.
 for (const rule of deterministicRules) {
   rules[rule.meta.id] = createSteTextlintRule(rule.meta.id);
   rulesConfig[rule.meta.id] = true;

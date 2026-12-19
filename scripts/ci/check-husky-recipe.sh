@@ -67,7 +67,8 @@ fail() {
 
 run_hook() {
   set +e
-  sh "$scratch/hook.sh" > "$scratch/out" 2>&1
+  # Husky 9 runs each hook with `sh -e`, so the pin does too.
+  sh -e "$scratch/hook.sh" > "$scratch/out" 2>&1
   hook_status=$?
   set -e
 }

@@ -80,7 +80,8 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/tree"
 git diff --cached --name-only -z --diff-filter=ACMR -- '*.md' '*.txt' \
   | git checkout-index -z --stdin --prefix="$tmp/tree/"
-(cd "$tmp/tree" && find . -type f -print0) > "$tmp/targets"
+(cd "$tmp/tree" && find . -type l -exec printf 'Not linted, a symlink: %s\n' {} + >&2 \
+  && find . -type f -print0) > "$tmp/targets"
 [ -s "$tmp/targets" ] || exit 0
 git ls-files -z -- '*.json' '*.jsonc' | git checkout-index -z --stdin --prefix="$tmp/tree/"
 [ ! -d node_modules ] || ln -s "$PWD/node_modules" "$tmp/tree/node_modules"

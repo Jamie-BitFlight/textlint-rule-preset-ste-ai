@@ -108,6 +108,26 @@ git add code.c
 run_hook
 [ "$hook_status" -eq 0 ] || fail "failed with no staged prose (exit $hook_status)."
 
+# A staged Markdown symlink: its blob is the link target, not prose. The hook must name it on
+# stderr instead of passing in silence, and must still lint a regular file staged beside it.
+git reset -q
+rm -f code.c
+printf 'Utilise the the tool.\n' > target.txt
+git add target.txt
+git commit -q -m target
+ln -s target.txt link.md
+git add link.md
+run_hook
+[ "$hook_status" -eq 0 ] || fail "failed on a staged symlink alone (exit $hook_status)."
+grep -q "link.md" "$scratch/out" || fail "skipped a staged symlink without naming it."
+printf 'Utilise the tool.\n' > beside.md
+git add beside.md
+run_hook
+[ "$hook_status" -ne 0 ] || fail "did not lint a regular file staged beside a symlink."
+grep -q "beside.md" "$scratch/out" || fail "did not name the regular file staged beside a symlink."
+git reset -q
+rm -f link.md beside.md
+
 # The configuration a bare `ste-ai lint` finds from the repository root must apply unchanged. That
 # includes the `.jsonc` file name, a `rulePack` path relative to the root, and `overrides` globs
 # matched against the repository-relative path, in both directions.

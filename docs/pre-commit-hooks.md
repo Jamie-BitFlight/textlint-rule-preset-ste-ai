@@ -51,7 +51,8 @@ trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/tree"
 git diff --cached --name-only -z --diff-filter=ACMR -- '*.md' '*.txt' \
   | git checkout-index -z --stdin --prefix="$tmp/tree/"
-(cd "$tmp/tree" && find . -type f -print0) > "$tmp/targets"
+(cd "$tmp/tree" && find . -type l -exec printf 'Not linted, a symlink: %s\n' {} + >&2 \
+  && find . -type f -print0) > "$tmp/targets"
 [ -s "$tmp/targets" ] || exit 0
 git ls-files -z -- '*.json' '*.jsonc' | git checkout-index -z --stdin --prefix="$tmp/tree/"
 [ ! -d node_modules ] || ln -s "$PWD/node_modules" "$tmp/tree/node_modules"
@@ -63,7 +64,7 @@ This recipe lints what `git commit` will record, not what sits on disk. Husky ha
 
 `git diff --cached --name-only` lists staged files. `--diff-filter=ACMR` keeps only files that were added, copied, modified, or renamed. A staged deletion is never passed to a tool that expects the file to exist. The `-z` flag separates names with the null byte, not a newline. A staged filename holding a space or a glob character then still reaches the linter as one argument.
 
-`git checkout-index --stdin --prefix="$tmp/tree/"` reads that list and writes the index content of each file to `$tmp/tree/<path>`. It does not touch your working tree. `find` then records the copies in `$tmp/targets`. The `[ -s … ] || exit 0` line stops the hook when nothing staged matches. A commit that touches only code is then not slowed down. The `trap` removes the scratch directory when the hook ends, whether it passes or fails.
+`git checkout-index --stdin --prefix="$tmp/tree/"` reads that list and writes the index content of each file to `$tmp/tree/<path>`. It does not touch your working tree. `find` then records the regular files among the copies in `$tmp/targets`. A staged symlink is not linted, because its blob holds the link target, not prose. The hook names each such symlink on standard error. The `[ -s … ] || exit 0` line stops the hook when nothing staged matches. A commit that touches only code is then not slowed down. The `trap` removes the scratch directory when the hook ends, whether it passes or fails.
 
 The linter runs from inside the scratch directory, and each copy keeps its repository path there. The second `git checkout-index` copies each tracked JSON file into the same directory, from the index. These files include `.ste-ai.json`, `.ste-ai.jsonc`, `ste-ai.config.json`, and a rule pack. The configuration therefore applies as it does for a bare `ste-ai lint` from the repository root:
 

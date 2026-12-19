@@ -232,4 +232,19 @@ describe('codeBlocks.scanLanguages', () => {
     }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
     expect(hits).toEqual([]);
   });
+  it('masks each code span in each of many listed fences, and reads the prose around it', () => {
+    // Many fences give many text units. Each code span and comment stays protected, and the prose
+    // around it is still read.
+    const fences = Array.from(
+      { length: 50 },
+      (_, k) => `Step ${k}.\n\n\`\`\`markdown\nUtilise \`utilise\` <!-- utilise --> now.\n\`\`\`\n`,
+    );
+    const text = fences.join('\n');
+    const hits = analyseTextDeterministic(text, {
+      config: { codeBlocks: { scanLanguages: ['markdown'] } },
+    }).diagnostics.filter((d) => d.ruleId.endsWith('unapproved-vocabulary'));
+    expect(hits.map((d) => text.slice(d.range.start, d.range.end))).toEqual(
+      Array.from({ length: 50 }, () => 'Utilise'),
+    );
+  });
 });

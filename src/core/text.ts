@@ -158,3 +158,38 @@ export function contentHashParts(parts: readonly string[]): string {
 export function contentHash(...parts: readonly string[]): string {
   return contentHashParts(parts);
 }
+
+/** Ranges sorted by start, with the running maximum end, so a lookup skips far ranges. */
+export interface RangeIndex {
+  readonly ranges: readonly SourceRange[];
+  readonly maxEnd: readonly number[];
+}
+
+export function indexRanges(ranges: readonly SourceRange[]): RangeIndex {
+  const sorted = ranges.toSorted((x, y) => x.start - y.start);
+  const maxEnd: number[] = [];
+  for (const r of sorted) maxEnd.push(Math.max(maxEnd.at(-1) ?? 0, r.end));
+  return { ranges: sorted, maxEnd };
+}
+
+/**
+ * The indexed ranges that can overlap `[start, end)`. A document with many text units, such as
+ * one with many fences that `codeBlocks.scanLanguages` reads, then does not compare every unit with
+ * every range.
+ */
+export function rangesNear(index: RangeIndex, start: number, end: number): SourceRange[] {
+  let lo = 0;
+  let hi = index.ranges.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if ((index.maxEnd[mid] ?? 0) > start) hi = mid;
+    else lo = mid + 1;
+  }
+  const out: SourceRange[] = [];
+  for (let k = lo; k < index.ranges.length; k += 1) {
+    const r = index.ranges[k];
+    if (r === undefined || r.start >= end) break;
+    out.push(r);
+  }
+  return out;
+}

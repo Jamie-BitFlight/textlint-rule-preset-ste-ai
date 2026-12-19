@@ -238,20 +238,27 @@ const fencedCodePass: Pass = {
   },
 };
 
-/** `ranges` with every part that `holes` covers removed. */
+/**
+ * `ranges` with every part that `holes` covers removed. Both lists are sorted, and one pass over
+ * them does the work, so the cost grows with the number of ranges and holes, not their product.
+ */
 function subtractRanges(
   ranges: readonly SourceRange[],
   holes: readonly SourceRange[],
 ): SourceRange[] {
-  let out = [...ranges];
-  for (const hole of holes) {
-    out = out.flatMap((range) => {
-      if (hole.end <= range.start || hole.start >= range.end) return [range];
-      const parts: SourceRange[] = [];
-      if (range.start < hole.start) parts.push({ start: range.start, end: hole.start });
-      if (hole.end < range.end) parts.push({ start: hole.end, end: range.end });
-      return parts;
-    });
+  const sortedHoles = holes.toSorted((x, y) => x.start - y.start);
+  const out: SourceRange[] = [];
+  let first = 0;
+  for (const range of ranges.toSorted((x, y) => x.start - y.start)) {
+    while (first < sortedHoles.length && (sortedHoles[first]?.end ?? 0) <= range.start) first += 1;
+    let cursor = range.start;
+    for (let k = first; k < sortedHoles.length; k += 1) {
+      const hole = sortedHoles[k];
+      if (hole === undefined || hole.start >= range.end) break;
+      if (hole.start > cursor) out.push({ start: cursor, end: hole.start });
+      cursor = Math.max(cursor, hole.end);
+    }
+    if (cursor < range.end) out.push({ start: cursor, end: range.end });
   }
   return out;
 }
@@ -350,10 +357,11 @@ const inlineCodePass: Pass = {
 
 /** The code spans in `source` that start and end inside `[from, to)`. */
 function findInlineCode(source: string, from: number, to: number): SourceRange[] {
-  // Cut the text at `to`, so that no closing backtick after the edge can end a span.
-  const masked = source.slice(0, to);
+  // Match in a copy of the piece alone, so that no backtick outside it can open or close a span.
+  // The pieces together copy the text once.
+  const masked = source.slice(from, to);
   const out: SourceRange[] = [];
-  let i = from;
+  let i = 0;
   while (i < masked.length) {
     if (masked[i] !== '`') {
       i += 1;
@@ -389,7 +397,7 @@ function findInlineCode(source: string, from: number, to: number): SourceRange[]
     const lineStart = masked.lastIndexOf('\n', i - 1) + 1;
     const linePrefix = masked.slice(lineStart, i);
     const start = /^[ \t]{0,3}!$/.test(linePrefix) ? i - 1 : i;
-    out.push({ start, end });
+    out.push({ start: from + start, end: from + end });
     i = end;
   }
   return out;

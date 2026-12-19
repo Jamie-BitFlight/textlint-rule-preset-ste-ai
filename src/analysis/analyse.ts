@@ -21,7 +21,7 @@ import {
   refuseInAdmonition,
   scanSuppressions,
 } from '../core/suppressions.js';
-import { maskRanges, mergeRanges } from '../core/text.js';
+import { indexRanges, maskRanges, mergeRanges, rangesNear, type RangeIndex } from '../core/text.js';
 import type {
   AnalysedDocument,
   BlockKind,
@@ -97,7 +97,8 @@ function readerBlocksFor(
     regions.filter((r) => r.opaque && !STRUCTURAL_MARKER_KINDS.has(r.kind)).map((r) => r.range),
   );
 
-  const masked = units.map((unit) => maskUnitContent(unit, opaqueContentRanges));
+  const opaqueIndex = indexRanges(opaqueContentRanges);
+  const masked = units.map((unit) => maskUnitContent(unit, opaqueIndex));
   const needsClassification = units.map((unit) => unit.kind !== 'heading');
   const classificationInputs = masked.filter((_, index) => needsClassification[index]);
   const extraVerbs = structureOptions.extraImperativeVerbs;
@@ -189,8 +190,8 @@ function unitToBlock(unit: TextUnit, mode: TextMode): TextBlock {
  * from 0 at `unit.range.start`. `maskRanges` is idempotent on characters `unit.masked` already
  * masked, so this only ever adds masking, never removes the reader's own blockquote-marker mask.
  */
-function maskUnitContent(unit: TextUnit, opaqueContentRanges: readonly SourceRange[]): string {
-  const local = opaqueContentRanges
+function maskUnitContent(unit: TextUnit, index: RangeIndex): string {
+  const local = rangesNear(index, unit.range.start, unit.range.end)
     .map((r) => ({ start: r.start - unit.range.start, end: r.end - unit.range.start }))
     .filter((r) => r.end > 0 && r.start < unit.masked.length)
     .map((r) => ({ start: Math.max(0, r.start), end: Math.min(unit.masked.length, r.end) }));

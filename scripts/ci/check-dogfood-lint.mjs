@@ -5,6 +5,14 @@
  *   node scripts/ci/check-dogfood-lint.mjs                                  # assert (CI)
  *   node scripts/ci/check-dogfood-lint.mjs --update                        # rewrite the baseline after a cleanup
  *   node scripts/ci/check-dogfood-lint.mjs --update --accept-regressions   # deliberately record new debt
+ *   node scripts/ci/check-dogfood-lint.mjs --files README.md docs/a.md     # assert only these files (pre-commit)
+ *
+ * `--files` is what `vite.config.ts`'s `staged` block runs on staged Markdown. It applies the same
+ * ratchet rules to the named files only, and ignores the rest of the corpus and the baseline's
+ * entries for it. A named file that is not a tracked `*.md` file is skipped. `--files` cannot
+ * combine with `--update`, because a baseline written from a subset would drop every other entry.
+ * When `dist/` is missing or older than `src/`, `--files` prints a warning and exits 0 without
+ * linting: a stale build would apply old rules, and CI's `dogfood` job still enforces the ratchet.
  *
  * Why a ratchet and not a plain gate.
  *
@@ -115,7 +123,7 @@
  * that file, so the exclusion applies to every invocation, not only this script.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '@textlint/markdown-to-ast';
@@ -412,7 +420,7 @@ export function toForwardSlashes(path) {
  * Returns a Map<string, Map<string, number>>: file path -> (findingKey -> count), containing only
  * files with at least one error. Returns undefined if the build is not ready to lint.
  */
-function lint() {
+function lint(targets = discoverMarkdownFiles()) {
   if (!existsSync(TEXTLINT_BIN)) {
     console.error(relative(REPO_ROOT, TEXTLINT_BIN) + " is missing. Run 'vp install' first.");
     process.exitCode = 2;
@@ -424,7 +432,7 @@ function lint() {
     return undefined;
   }
 
-  const targets = discoverMarkdownFiles();
+  if (targets.length === 0) return new Map();
 
   let stdout;
   try {
@@ -545,6 +553,47 @@ export function findImprovements(byFile, baseline) {
   return [...new Set(improved)];
 }
 
+/**
+ * The repository-root-relative, forward-slash paths named after `--files`, narrowed to files this
+ * script covers (see `discoverMarkdownFiles`). `vp staged` passes absolute paths, so each argument
+ * resolves against `REPO_ROOT`. Returns undefined when `--files` is absent.
+ */
+export function scopedTargets(argv, tracked, root) {
+  const index = argv.indexOf('--files');
+  if (index === -1) return undefined;
+  const covered = new Set(tracked);
+  const named = argv
+    .slice(index + 1)
+    .filter((argument) => !argument.startsWith('--'))
+    .map((argument) => toForwardSlashes(relative(root, resolve(root, argument))));
+  return [...new Set(named)].filter((path) => covered.has(path));
+}
+
+/**
+ * Why a `--files` run cannot trust the preset build under `root`: `'missing'` when
+ * `dist/textlint/preset.js` does not exist, `'stale'` when a file under `src/` is newer than it, and
+ * undefined when the build is current. Compares modification times only, so a fresh checkout of
+ * `src/` reads as stale until the next `vp pack`. That errs toward a skip, never toward old rules.
+ */
+export function stagedRunSkipReason(root) {
+  const preset = resolve(root, 'dist/textlint/preset.js');
+  if (!existsSync(preset)) return 'missing';
+  const built = statSync(preset).mtimeMs;
+  const sourceRoot = resolve(root, 'src');
+  if (!existsSync(sourceRoot)) return undefined;
+  for (const entry of readdirSync(sourceRoot, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    if (statSync(resolve(entry.parentPath, entry.name)).mtimeMs > built) return 'stale';
+  }
+  return undefined;
+}
+
+/** The baseline entries for `targets` only, so a scoped run never calls an unnamed file stale. */
+export function scopeBaseline(baseline, targets) {
+  const wanted = new Set(targets);
+  return Object.fromEntries(Object.entries(baseline).filter(([path]) => wanted.has(path)));
+}
+
 function printRegressions(regressions) {
   for (const r of regressions) {
     console.error('  ' + r.path + ' [' + r.ruleId + ']: ' + r.before + ' -> ' + r.after);
@@ -568,7 +617,26 @@ export function regressionsToGuard(byFile, baselineExists, existing) {
 function main() {
   const update = process.argv.includes('--update');
   const acceptRegressions = process.argv.includes('--accept-regressions');
-  const byFile = lint();
+  const scoped = scopedTargets(process.argv, discoverMarkdownFiles(), REPO_ROOT);
+  if (scoped !== undefined && update) {
+    console.error(
+      '--files cannot combine with --update. Run --update alone, over the whole corpus.',
+    );
+    process.exitCode = 2;
+    return;
+  }
+  if (scoped !== undefined) {
+    const reason = stagedRunSkipReason(REPO_ROOT);
+    if (reason !== undefined) {
+      console.warn(
+        'dogfood lint skipped for staged Markdown: dist/ is ' +
+          (reason === 'missing' ? 'missing' : 'older than src/') +
+          ". Run 'vp pack' to check at commit time. CI's dogfood job still enforces the ratchet.",
+      );
+      return;
+    }
+  }
+  const byFile = lint(scoped);
   if (byFile === undefined) return;
 
   if (update) {
@@ -606,7 +674,8 @@ function main() {
     process.exitCode = 2;
     return;
   }
-  const baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
+  const fullBaseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8'));
+  const baseline = scoped === undefined ? fullBaseline : scopeBaseline(fullBaseline, scoped);
 
   const added = [...byFile.keys()]
     .filter((path) => baseline[path] === undefined)
@@ -641,6 +710,11 @@ function main() {
 
   if (added.length > 0 || regressions.length > 0 || stale.length > 0 || improved.length > 0) {
     process.exitCode = 1;
+    return;
+  }
+
+  if (scoped !== undefined) {
+    console.log('dogfood lint holds for ' + scoped.length + ' staged Markdown files.');
     return;
   }
 

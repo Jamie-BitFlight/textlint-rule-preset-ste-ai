@@ -75,13 +75,10 @@ repos:
 
 ```sh
 # .husky/pre-commit
-files=$(git diff --cached --name-only --diff-filter=ACMR -- '*.md' '*.txt')
-[ -z "$files" ] && exit 0
-git diff --cached --name-only -z --diff-filter=ACMR -- '*.md' '*.txt' \
-  | xargs -0 npx --yes textlint-rule-preset-ste-ai lint --fail-on-review --
+npx --yes textlint-rule-preset-ste-ai lint --staged --fail-on-review
 ```
 
-See [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md) for both, including why the manifest uses `language: system` rather than `language: node`, and for troubleshooting.
+The Husky command lints the staged content of each `*.md` and `*.txt` file, not the working-tree copy. It applies your configuration as a bare `ste-ai lint` does from the repository root. See [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md) for both, including why the manifest uses `language: system` rather than `language: node`, and for troubleshooting.
 
 **2. An authoring agent consulting the vocabulary in-loop — proposed, not built**. The agent would check its own draft voluntarily, during composition, not just after the fact:
 
@@ -93,7 +90,7 @@ See [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md) for both, including w
 
 This is a different integration shape from surface 2. A hook is invoked by the harness, not by the agent's own choice. It conventionally receives text on stdin, and reports pass or fail through its exit code, not through MCP.
 
-It cannot be wired up yet. `lint` only reads files, via `readFileSync`, and exits `2` with no file arguments. There is no stdin path. The programmatic API (`analyseTextDeterministic`/`analyseText`) already accepts an arbitrary string, with no file dependency. This gap is in the CLI surface only, not in the underlying analysis. Tracked as [issue #26](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/issues/26).
+It cannot be wired up yet. `lint` reads named files from disk, or with `--staged` it reads staged files from the git index. It exits `2` with neither. There is no stdin path. The programmatic API (`analyseTextDeterministic`/`analyseText`) already accepts an arbitrary string, with no file dependency. This gap is in the CLI surface only, not in the underlying analysis. Tracked as [issue #26](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/issues/26).
 
 **4. A blocking Claude Code `PreToolUse` hook gating an agent's own file writes — built, shipped as this repository's own plugin**. This repository is also a Claude Code plugin (see [`PLUGIN.md`](PLUGIN.md)). Its hook blocks `Write` and `Edit` for lowercase `.md` files when the would-be content carries a lint finding the file does not already have. A swapped finding blocks the write too, even when the total error count stays flat. The plugin also ships a namespaced, read-only way-of-working compliance reviewer and pre-push skill.
 
@@ -272,6 +269,8 @@ vp run eval:semantic -- --split heldout --endpoint http://127.0.0.1:8080   # nee
 The repository lints its own docs with its own preset. `.textlintrc.json` and `.ste-ai.json` at the repository root carry the `additionalWellKnown` exceptions this project's own writing needs.
 
 Most of that prose does not pass yet. `scripts/ci/check-dogfood-lint.mjs` ratchets it. `scripts/ci/dogfood-lint-baseline.json` records what each file reports today. Rules follow from it. A file with no entry must be clean. No file may get worse. A file's findings may shrink, even partway, not only to zero. Record that too. Otherwise a later change could quietly reintroduce what was fixed. So the baseline only ever shrinks. Clean a file up, even partway, run the script with `--update`, then commit the smaller baseline.
+
+This repository's own pre-commit hook applies the same ratchet to staged Markdown. It runs `node scripts/ci/check-dogfood-lint.mjs --files` on those files, so a regression fails the commit instead of the CI `dogfood` job. The hook lints with the build in `dist/`, so run `vp pack` first. When `dist/` is missing or older than `src/`, the hook prints a warning and lets the commit through without the ratchet. The CI `dogfood` job still applies it.
 
 `textlint` resolves `preset-ste-ai` as an installed package here, the same way it does for any consumer. The package name is `textlint-rule-preset-ste-ai`. `package.json` lists this package as its own `devDependency`, using `"file:."`. `vp install` then links it into `node_modules`.
 

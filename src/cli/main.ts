@@ -9,6 +9,7 @@ import { deterministicRules } from '../deterministic/index.js';
 import { evaluatorDefinitions } from '../semantic/evaluators.js';
 import { packPermitsConformanceClaim, verifiedAuthority } from '../rule-pack/loader.js';
 import { loadSharedConfig } from '../textlint/shared-config.js';
+import { stagedProse, type StagedSource } from './staged.js';
 
 /**
  * `ste-ai` — a thin CLI over the programmatic API.
@@ -23,6 +24,7 @@ const USAGE = `ste-ai — Simplified Technical English linter (provisional; not 
 
 Usage:
   ste-ai lint <file...> [options]     Lint files and print diagnostics
+  ste-ai lint --staged [options]      Lint the staged *.md and *.txt files, as git commit records them
   ste-ai rules [--json]               List rules with their authority status
   ste-ai evaluators [--json]          List semantic evaluators
 
@@ -38,6 +40,7 @@ Options:
   --format <markdown|text>
   --min-severity <info|warning|error>
   --fail-on-review        Exit non-zero when review-required diagnostics are present
+  --staged                Read each staged *.md and *.txt file from the git index, not the disk
   -h, --help
 `;
 
@@ -67,6 +70,7 @@ const OPTIONS: ParseArgsOptionsConfig = {
   semantic: { type: 'boolean' },
   trace: { type: 'boolean' },
   'fail-on-review': { type: 'boolean' },
+  staged: { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
   endpoint: { type: 'string' },
   model: { type: 'string' },
@@ -155,12 +159,44 @@ function configForFile(base: SteAiConfig, file: string, args: Args): SteAiConfig
   };
 }
 
-async function lint(args: Args): Promise<number> {
-  if (args.files.length === 0) {
-    process.stderr.write('ste-ai lint needs at least one file\n');
-    return 2;
+/**
+ * What `lint` reads. With `--staged`, each staged prose file's index content under its real path, so
+ * `configForFile` sees the same path a bare `ste-ai lint <path>` does. Otherwise each named file from
+ * disk. Undefined after a usage error, which this function has already printed.
+ */
+function lintSources(args: Args): readonly StagedSource[] | undefined {
+  if (args.flags.get('staged') !== true) {
+    if (args.files.length === 0) {
+      process.stderr.write('ste-ai lint needs at least one file, or --staged\n');
+      return undefined;
+    }
+    return args.files.map((file) => ({ file, text: readFileSync(file, 'utf8') }));
   }
-  const baseConfig = loadBaseConfig(args);
+  if (args.files.length > 0) {
+    process.stderr.write('ste-ai lint --staged takes no file arguments\n');
+    return undefined;
+  }
+  let selection: ReturnType<typeof stagedProse>;
+  try {
+    selection = stagedProse();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    process.stderr.write(`ste-ai lint --staged could not read the git index: ${detail}\n`);
+    return undefined;
+  }
+  for (const skipped of selection.skipped) {
+    process.stderr.write(`Not linted, ${skipped.reason}: ${skipped.file}\n`);
+  }
+  return selection.sources;
+}
+
+async function lint(args: Args): Promise<number> {
+  const sources = lintSources(args);
+  if (sources === undefined) return 2;
+  // Loaded at the first file, not before. Only `--staged` can select nothing, and a commit with no
+  // staged prose then passes without reading the configuration, so an unfinished config edit does
+  // not block a code-only commit. The report below still prints, empty.
+  let baseConfig: SteAiConfig | undefined;
   const formatFlag = args.flags.get('format');
   const minSeverity = args.flags.get('min-severity');
   const threshold =
@@ -180,8 +216,8 @@ async function lint(args: Args): Promise<number> {
   // and a document is neither serialisable nor anything a consumer of that output asked for.
   const documents: AnalysedDocument[] = [];
 
-  for (const file of args.files) {
-    const text = readFileSync(file, 'utf8');
+  for (const { file, text } of sources) {
+    baseConfig ??= loadBaseConfig(args);
     const config = configForFile(baseConfig, file, args);
     const format =
       typeof formatFlag === 'string' && (formatFlag === 'markdown' || formatFlag === 'text')

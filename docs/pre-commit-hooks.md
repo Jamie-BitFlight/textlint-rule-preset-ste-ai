@@ -46,47 +46,29 @@ Husky has no hook manifest, and no built-in staged-file filtering. `.husky/pre-c
 
 ```sh
 # .husky/pre-commit
-tmp=$(mktemp -d) || exit 1
-trap 'rm -rf "$tmp"' EXIT
-mkdir "$tmp/tree"
-git diff --cached --name-only -z --diff-filter=ACMR -- '*.md' '*.txt' \
-  | git checkout-index -z --stdin --prefix="$tmp/tree/"
-(cd "$tmp/tree" && find . -type l -exec printf 'Not linted, a symlink: %s\n' {} + >&2 \
-  && find . -type f -print0) > "$tmp/targets"
-[ -s "$tmp/targets" ] || exit 0
-git ls-files -z -- '*.json' '*.jsonc' | git checkout-index -z --stdin --prefix="$tmp/tree/"
-[ ! -d node_modules ] || ln -s "$PWD/node_modules" "$tmp/tree/node_modules"
-cd "$tmp/tree"
-xargs -0 npx --yes textlint-rule-preset-ste-ai lint --fail-on-review -- < "$tmp/targets"
+npx --yes textlint-rule-preset-ste-ai lint --staged --fail-on-review
 ```
 
-This recipe lints what `git commit` will record, not what sits on disk. Husky has no stash step of its own. The recipe therefore copies each staged file out of the index into a scratch directory. It lints the copies there.
+`--staged` lints what `git commit` will record, not what sits on disk. Husky has no stash step of its own, so the CLI does the work itself. It lists the staged `*.md` and `*.txt` files with `git diff --cached --name-only -z --diff-filter=ACMR`. A staged deletion is never linted. It reads each file's content from the index with `git cat-file`. It never reads the working tree, and it copies no file.
 
-`git diff --cached --name-only` lists staged files. `--diff-filter=ACMR` keeps only files that were added, copied, modified, or renamed. A staged deletion is never passed to a tool that expects the file to exist. The `-z` flag separates names with the null byte, not a newline. A staged filename holding a space or a glob character then still reaches the linter as one argument.
+Each file keeps its real repository path, and the CLI runs from your repository root. The configuration therefore applies exactly as it does for a bare `ste-ai lint` there:
 
-`git checkout-index --stdin --prefix="$tmp/tree/"` reads that list and writes the index content of each file to `$tmp/tree/<path>`. It does not touch your working tree. `find` then records the regular files among the copies in `$tmp/targets`. A staged symlink is not linted, because its blob holds the link target, not prose. The hook names each such symlink on standard error. The `[ -s … ] || exit 0` line stops the hook when nothing staged matches. A commit that touches only code is then not slowed down. The `trap` removes the scratch directory when the hook ends, whether it passes or fails.
-
-The linter runs from inside the scratch directory, and each copy keeps its repository path there. The second `git checkout-index` copies each tracked JSON file into the same directory, from the index. These files include `.ste-ai.json`, `.ste-ai.jsonc`, `ste-ai.config.json`, and a rule pack. The configuration therefore applies as it does for a bare `ste-ai lint` from the repository root:
-
+- `STE_AI_CONFIG`, `.ste-ai.json`, `.ste-ai.jsonc` and `ste-ai.config.json` resolve as usual. A configuration file or a rule pack does not need to be tracked by git.
 - A relative `rulePack` path finds its pack.
-- An `overrides` glob such as `docs/**/*.md` matches the copy of `docs/guide.md`.
-- Diagnostics name each file by its repository path, for example `./docs/guide.md`.
+- An `overrides` glob such as `docs/**/*.md` matches `docs/guide.md`.
+- Diagnostics name each file by its repository path, for example `docs/guide.md`.
 
-The `node_modules` link lets `npx` find your local install from the scratch directory.
+A staged symlink is not linted, because its blob holds the link target, not prose. The CLI names each such symlink on standard error. When no matching file is staged, the command exits `0`. A commit that touches only code is then not slowed down. The command passes no file names on its command line, so the exit codes below reach Husky unchanged.
 
-The hook reads the configuration from the index, not from the disk. Stage a configuration change in the same commit, or in an earlier commit. The hook does not see a configuration file or a rule pack that git does not track. A relative `$STE_AI_CONFIG` path resolves in the scratch directory, so it must also name a tracked file.
-
-A tracked file can have a name that starts with a hyphen, such as `--notes.md`. `find` writes each path as `./--notes.md`, so a path never starts with a hyphen and never looks like an option. The trailing `--` is still there, and `.pre-commit-hooks.yaml`'s own `entry` carries the same `--`.
-
-Do not write `npx --yes textlint-rule-preset-ste-ai lint docs/**/*.md` instead. `.husky/pre-commit` runs under `sh`. It is not an interactive `bash` with `shopt -s globstar` set. Under `sh`, `**` is not a recursive glob. It matches at most one directory level. `docs/**/*.md` then silently misses a file directly in `docs/`, while still catching one in `docs/sub/`. The recipe above never builds a glob at all. This problem never comes up there.
+Do not write `npx --yes textlint-rule-preset-ste-ai lint docs/**/*.md` instead. `.husky/pre-commit` runs under `sh`. It is not an interactive `bash` with `shopt -s globstar` set. Under `sh`, `**` is not a recursive glob. It matches at most one directory level. `docs/**/*.md` then silently misses a file directly in `docs/`, while still catching one in `docs/sub/`. That glob also lints the working tree, not the staged content.
 
 ### Partial staging
 
 A file can hold a staged clean fix and a further unstaged edit. Linting the path on disk then checks your unstaged edit, not the version that `git commit` records. The error runs both ways. A staged violation can pass when an unstaged edit on top of it looks clean. A clean commit can fail because of an unstaged edit.
 
-The Husky recipe above avoids this, because it never reads the working tree. The Python `pre-commit` framework and `prek` avoid it too. Both stash unstaged changes to a patch file before they run any hook. Both restore the patch afterwards.
+The Husky recipe above avoids this, because `--staged` never reads the working tree. The Python `pre-commit` framework and `prek` avoid it too. Both stash unstaged changes to a patch file before they run any hook. Both restore the patch afterwards.
 
-The recipe uses scratch copies because the CLI reads only real paths from disk. It cannot read text from standard input. That gap is tracked as [issue #26](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/issues/26). `scripts/ci/check-husky-recipe.sh` extracts the recipe from this page. It runs the recipe through both partial-staging cases, and through the configuration cases above.
+`scripts/ci/check-husky-recipe.sh` checks that this page and `README.md` show the same command. It then runs the command in a scratch git repository. It covers both partial-staging cases, the configuration cases above, and each exit code.
 
 ## Both: the exit code contract
 

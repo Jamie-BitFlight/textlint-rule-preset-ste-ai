@@ -193,10 +193,10 @@ function lintSources(args: Args): readonly StagedSource[] | undefined {
 async function lint(args: Args): Promise<number> {
   const sources = lintSources(args);
   if (sources === undefined) return 2;
-  // Only `--staged` can select nothing. A commit with no staged prose then passes before any
-  // configuration loads, so an unfinished config edit does not block a code-only commit.
-  if (sources.length === 0) return 0;
-  const baseConfig = loadBaseConfig(args);
+  // Loaded at the first file, not before. Only `--staged` can select nothing, and a commit with no
+  // staged prose then passes without reading the configuration, so an unfinished config edit does
+  // not block a code-only commit. The report below still prints, empty.
+  let baseConfig: SteAiConfig | undefined;
   const formatFlag = args.flags.get('format');
   const minSeverity = args.flags.get('min-severity');
   const threshold =
@@ -217,6 +217,7 @@ async function lint(args: Args): Promise<number> {
   const documents: AnalysedDocument[] = [];
 
   for (const { file, text } of sources) {
+    baseConfig ??= loadBaseConfig(args);
     const config = configForFile(baseConfig, file, args);
     const format =
       typeof formatFlag === 'string' && (formatFlag === 'markdown' || formatFlag === 'text')

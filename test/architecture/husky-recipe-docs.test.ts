@@ -177,6 +177,10 @@ describe('ste-ai lint --staged', () => {
     stage('code.c', 'int x;\n');
     git('rm', '-q', '--cached', 'seed.md');
     expect((await lintStaged()).code).toBe(0);
+    // `--json` still prints its report, with no results, for a caller that parses stdout.
+    const json = await lintStaged('--json');
+    expect(json.code).toBe(0);
+    expect(JSON.parse(json.stdout)).toMatchObject({ tool: 'ste-ai', results: [] });
     // Control: with prose staged, the same broken file is read. `main()` throws, and the `ste-ai`
     // entry point turns that into exit 2.
     stage('doc.md', 'Use the tool.\n');

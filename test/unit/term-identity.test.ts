@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { sameTermSpan, termIdentity } from '../../src/deterministic/helpers.js';
+import { analyseDocument } from '../../src/core/document.js';
+import {
+  buildClaimingTermScanner,
+  buildTermTable,
+  findTerm,
+  sameTermSpan,
+  termIdentity,
+} from '../../src/deterministic/helpers.js';
 
 /**
  * `termIdentity` is the one definition of "the same term" that the vocabulary rules use (#203). The
  * regex matcher, `termPattern`, stays the source of truth: `sameTermSpan` is that matcher anchored
- * at both ends. These tests prove that the key and the matcher agree.
+ * at both ends. These tests prove that the key and the matcher agree, and that every stage of
+ * `buildTermTable` follows the key.
  */
 
 /** mulberry32: a seeded 32-bit generator. `Math.imul` keeps every step exact. */
@@ -177,6 +185,86 @@ describe('termIdentity equals the matcher on generated terms', () => {
     for (const { pair, equal } of pairs) {
       expect(termIdentity(pair.a) === termIdentity(pair.b), JSON.stringify(pair)).toBe(equal);
       expect(sameTermSpan(pair.b, pair.a), JSON.stringify(pair)).toBe(equal);
+    }
+  });
+});
+
+interface Row {
+  readonly term: string;
+  readonly value: string;
+}
+
+function table(pack: readonly Row[], additional: readonly Row[], allow: readonly string[] = []) {
+  return buildTermTable<Row>({
+    ruleId: 'test-rule',
+    pack,
+    additional,
+    allow,
+    termOf: (row) => row.term,
+    sameValue: (x, y) => x.value === y.value,
+  });
+}
+
+/** The first sentence of a plain-text document. */
+function sentenceOf(text: string) {
+  const sentence = analyseDocument({ id: 't', format: 'text', text }).sentences[0];
+  if (sentence === undefined) throw new Error('expected a sentence');
+  return sentence;
+}
+
+describe('every stage of buildTermTable treats a pair the matcher equates as one term', () => {
+  const pairs = generatedPairs(0x20_3b, 400);
+
+  it('generates pairs of both kinds', () => {
+    expect(equalShare(pairs)).toBeGreaterThan(0.25);
+    expect(equalShare(pairs)).toBeLessThan(0.9);
+  });
+
+  it.each([
+    ['allow', ({ a, b }: Pair) => table([{ term: a, value: 'p' }], [], [b]).entries.length === 0],
+    [
+      'the conflict check',
+      ({ a, b }: Pair) =>
+        table(
+          [],
+          [
+            { term: a, value: 'x' },
+            { term: b, value: 'y' },
+          ],
+        ).conflicts.length === 1,
+    ],
+    [
+      'the shadow split',
+      ({ a, b }: Pair) =>
+        table([{ term: a, value: 'p' }], [{ term: b, value: 'q' }]).notices.length === 1,
+    ],
+    [
+      'precedence',
+      ({ a, b }: Pair) => {
+        const entries = table([{ term: a, value: 'p' }], [{ term: b, value: 'p' }]).entries;
+        return entries.length === 1 && entries[0]?.term === a;
+      },
+    ],
+  ])('%s', (_stage, sameTerm) => {
+    for (const { pair, equal } of pairs) expect(sameTerm(pair), JSON.stringify(pair)).toBe(equal);
+  });
+
+  it('the scanner', () => {
+    for (const { pair, equal } of pairs) {
+      if (!equal) continue;
+      // The pack term as it appears in prose: one space for each whitespace run.
+      const sentence = sentenceOf(`Say ${pair.a.trim().replace(/\s+/g, ' ')} now.`);
+      const ranges = (term: string) => findTerm(sentence, term).map((match) => match.range);
+      // The matcher claims the same span for both terms.
+      expect(ranges(pair.b), JSON.stringify(pair)).toEqual(ranges(pair.a));
+      expect(ranges(pair.a), JSON.stringify(pair)).toHaveLength(1);
+      // The table gives the scanner one term, so the span goes to the pack's entry.
+      const entries = table([{ term: pair.a, value: 'p' }], [{ term: pair.b, value: 'q' }]).entries;
+      const matches = buildClaimingTermScanner(entries.map((row) => row.term))(sentence);
+      expect(
+        matches.map((match) => entries[match.termIndex]?.value),
+        JSON.stringify(pair),
+      ).toEqual(['p']);
     }
   });
 });

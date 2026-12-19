@@ -394,8 +394,9 @@ function findInlineCode(source: string, from: number, to: number): SourceRange[]
       i += runLength;
       continue;
     }
-    const lineStart = masked.lastIndexOf('\n', i - 1) + 1;
-    const linePrefix = masked.slice(lineStart, i);
+    // Read the line prefix from `source`, because a piece can start in the middle of a line.
+    const lineStart = source.lastIndexOf('\n', from + i - 1) + 1;
+    const linePrefix = source.slice(lineStart, from + i);
     const start = /^[ \t]{0,3}!$/.test(linePrefix) ? i - 1 : i;
     out.push({ start: from + start, end: from + end });
     i = end;

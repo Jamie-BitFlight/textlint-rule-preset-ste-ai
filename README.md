@@ -77,14 +77,18 @@ repos:
 # .husky/pre-commit
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/tree"
 git diff --cached --name-only -z --diff-filter=ACMR -- '*.md' '*.txt' \
-  | git checkout-index -z --stdin --prefix="$tmp/"
-[ -z "$(find "$tmp" -type f)" ] && exit 0
-find "$tmp" -type f -print0 \
-  | xargs -0 npx --yes textlint-rule-preset-ste-ai lint --fail-on-review --
+  | git checkout-index -z --stdin --prefix="$tmp/tree/"
+(cd "$tmp/tree" && find . -type f -print0) > "$tmp/targets"
+[ -s "$tmp/targets" ] || exit 0
+git ls-files -z -- '*.json' '*.jsonc' | git checkout-index -z --stdin --prefix="$tmp/tree/"
+[ ! -d node_modules ] || ln -s "$PWD/node_modules" "$tmp/tree/node_modules"
+cd "$tmp/tree"
+xargs -0 npx --yes textlint-rule-preset-ste-ai lint --fail-on-review -- < "$tmp/targets"
 ```
 
-The Husky recipe lints the staged content of each file, not the working-tree copy. See [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md) for both, including why the manifest uses `language: system` rather than `language: node`, and for troubleshooting.
+The Husky recipe lints the staged content of each file, not the working-tree copy. It applies your tracked configuration as a bare `ste-ai lint` does. See [`docs/pre-commit-hooks.md`](docs/pre-commit-hooks.md) for both, including why the manifest uses `language: system` rather than `language: node`, and for troubleshooting.
 
 **2. An authoring agent consulting the vocabulary in-loop — proposed, not built**. The agent would check its own draft voluntarily, during composition, not just after the fact:
 

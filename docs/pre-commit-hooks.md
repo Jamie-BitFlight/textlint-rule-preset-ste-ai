@@ -48,22 +48,34 @@ Husky has no hook manifest, and no built-in staged-file filtering. `.husky/pre-c
 # .husky/pre-commit
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "$tmp"' EXIT
+mkdir "$tmp/tree"
 git diff --cached --name-only -z --diff-filter=ACMR -- '*.md' '*.txt' \
-  | git checkout-index -z --stdin --prefix="$tmp/"
-[ -z "$(find "$tmp" -type f)" ] && exit 0
-find "$tmp" -type f -print0 \
-  | xargs -0 npx --yes textlint-rule-preset-ste-ai lint --fail-on-review --
+  | git checkout-index -z --stdin --prefix="$tmp/tree/"
+(cd "$tmp/tree" && find . -type f -print0) > "$tmp/targets"
+[ -s "$tmp/targets" ] || exit 0
+git ls-files -z -- '*.json' '*.jsonc' | git checkout-index -z --stdin --prefix="$tmp/tree/"
+[ ! -d node_modules ] || ln -s "$PWD/node_modules" "$tmp/tree/node_modules"
+cd "$tmp/tree"
+xargs -0 npx --yes textlint-rule-preset-ste-ai lint --fail-on-review -- < "$tmp/targets"
 ```
 
-This recipe lints what `git commit` will record, not what sits on disk. Husky has no stash step of its own. The recipe therefore copies each staged file out of the index into a scratch directory, and lints the copies.
+This recipe lints what `git commit` will record, not what sits on disk. Husky has no stash step of its own. The recipe therefore copies each staged file out of the index into a scratch directory. It lints the copies there.
 
 `git diff --cached --name-only` lists staged files. `--diff-filter=ACMR` keeps only files that were added, copied, modified, or renamed. A staged deletion is never passed to a tool that expects the file to exist. The `-z` flag separates names with the null byte, not a newline. A staged filename holding a space or a glob character then still reaches the linter as one argument.
 
-`git checkout-index --stdin --prefix="$tmp/"` reads that list and writes each file's index content to `$tmp/<path>`. It does not touch your working tree. The `[ -z … ] && exit 0` line skips the run when nothing staged matches, so a commit that touches only code is not slowed down. The `trap` removes the scratch directory when the hook ends, whether it passes or fails.
+`git checkout-index --stdin --prefix="$tmp/tree/"` reads that list and writes the index content of each file to `$tmp/tree/<path>`. It does not touch your working tree. `find` then records the copies in `$tmp/targets`. The `[ -s … ] || exit 0` line stops the hook when nothing staged matches. A commit that touches only code is then not slowed down. The `trap` removes the scratch directory when the hook ends, whether it passes or fails.
 
-The linter then receives the absolute path of each copy. A tracked file can have a name that starts with a hyphen, such as `--notes.md`. The absolute path never starts with a hyphen, so it never looks like an option. The trailing `--` is still there, and `.pre-commit-hooks.yaml`'s own `entry` carries the same `--`.
+The linter runs from inside the scratch directory, and each copy keeps its repository path there. The second `git checkout-index` copies each tracked JSON file into the same directory, from the index. These files include `.ste-ai.json`, `.ste-ai.jsonc`, `ste-ai.config.json`, and a rule pack. The configuration therefore applies as it does for a bare `ste-ai lint` from the repository root:
 
-Diagnostics print the scratch path, for example `/tmp/tmp.AbC123/docs/guide.md`. Read the part after the random directory name. That part is the repository-relative path of the file. The hook runs from the repository root. Shared configuration files such as `.ste-ai.json` still resolve. They resolve as they do for a bare `ste-ai lint`.
+- A relative `rulePack` path finds its pack.
+- An `overrides` glob such as `docs/**/*.md` matches the copy of `docs/guide.md`.
+- Diagnostics name each file by its repository path, for example `./docs/guide.md`.
+
+The `node_modules` link lets `npx` find your local install from the scratch directory.
+
+The hook reads the configuration from the index, not from the disk. Stage a configuration change in the same commit, or in an earlier commit. The hook does not see a configuration file or a rule pack that git does not track. A relative `$STE_AI_CONFIG` path resolves in the scratch directory, so it must also name a tracked file.
+
+A tracked file can have a name that starts with a hyphen, such as `--notes.md`. `find` writes each path as `./--notes.md`, so a path never starts with a hyphen and never looks like an option. The trailing `--` is still there, and `.pre-commit-hooks.yaml`'s own `entry` carries the same `--`.
 
 Do not write `npx --yes textlint-rule-preset-ste-ai lint docs/**/*.md` instead. `.husky/pre-commit` runs under `sh`. It is not an interactive `bash` with `shopt -s globstar` set. Under `sh`, `**` is not a recursive glob. It matches at most one directory level. `docs/**/*.md` then silently misses a file directly in `docs/`, while still catching one in `docs/sub/`. The recipe above never builds a glob at all. This problem never comes up there.
 
@@ -73,7 +85,7 @@ A file can hold a staged clean fix and a further unstaged edit. Linting the path
 
 The Husky recipe above avoids this, because it never reads the working tree. The Python `pre-commit` framework and `prek` avoid it too. Both stash unstaged changes to a patch file before they run any hook. Both restore the patch afterwards.
 
-The recipe uses scratch copies because the CLI reads only real paths from disk. It cannot read text from standard input. That gap is tracked as [issue #26](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/issues/26). `scripts/ci/check-husky-recipe.sh` extracts the recipe from this page and runs it through both partial-staging cases.
+The recipe uses scratch copies because the CLI reads only real paths from disk. It cannot read text from standard input. That gap is tracked as [issue #26](https://github.com/Jamie-BitFlight/textlint-rule-preset-ste-ai/issues/26). `scripts/ci/check-husky-recipe.sh` extracts the recipe from this page. It runs the recipe through both partial-staging cases, and through the configuration cases above.
 
 ## Both: the exit code contract
 

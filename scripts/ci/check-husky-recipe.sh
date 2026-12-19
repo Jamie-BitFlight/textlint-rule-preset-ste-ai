@@ -8,8 +8,10 @@
 # content", and this script is the executable pin for that claim (AGENTS.md, "A doc that describes
 # runtime behaviour needs an executable pin").
 #
-# `npx --yes textlint-rule-preset-ste-ai` is replaced by a stub on PATH that runs this
-# repository's own build. See check-pre-commit-hook-manifest.sh for why the self-link cannot serve.
+# For most cases, `npx --yes textlint-rule-preset-ste-ai` is replaced by a stub on PATH that runs
+# this repository's own build. See check-pre-commit-hook-manifest.sh for why the self-link cannot
+# serve. The last case runs the real `npx` against a consumer-shaped `node_modules`, offline, to pin
+# that the recipe still finds the local install after it moves into its scratch directory.
 #
 # Usage: scripts/ci/check-husky-recipe.sh
 set -euo pipefail
@@ -48,6 +50,7 @@ cat > "$scratch/bin/npx" <<STUB
 exec node "$repo_root/dist/cli/main.js" "\$@"
 STUB
 chmod +x "$scratch/bin/npx"
+real_path="$PATH"
 export PATH="$scratch/bin:$PATH"
 
 work="$scratch/work"
@@ -105,4 +108,62 @@ git add code.c
 run_hook
 [ "$hook_status" -eq 0 ] || fail "failed with no staged prose (exit $hook_status)."
 
-echo "Husky recipe lints the staged blob, in both partial-staging directions."
+# The configuration a bare `ste-ai lint` finds from the repository root must apply unchanged. That
+# includes the `.jsonc` file name, a `rulePack` path relative to the root, and `overrides` globs
+# matched against the repository-relative path, in both directions.
+git reset -q
+rm -f code.c
+mkdir -p packs docs/off docs/on
+cp "$repo_root/examples/rule-pack/acme-pack.json" packs/acme-pack.json
+cat > .ste-ai.jsonc <<'JSONC'
+{
+  // A comment, so only the .jsonc reader accepts this file.
+  "rulePack": "packs/acme-pack.json",
+  "overrides": [
+    { "files": ["docs/off/**"], "rules": { "unapproved-vocabulary": { "enabled": false } } },
+    { "files": ["docs/on/**"], "rules": { "abbreviation-introduction": { "enabled": true } } }
+  ]
+}
+JSONC
+git add .ste-ai.jsonc packs/acme-pack.json
+git commit -q -m config
+
+# The relative `rulePack` path loads the pack: "Actuate" is unapproved only in the Acme pack.
+printf 'Actuate the valve.\n' > pack.md
+git add pack.md
+run_hook
+[ "$hook_status" -ne 0 ] || fail "did not load the rule pack that .ste-ai.jsonc names by a relative path."
+grep -q 'Use "open"' "$scratch/out" || fail "did not report the rule pack's own finding."
+
+# An override that turns a rule off: the staged violation must pass.
+git reset -q
+rm -f pack.md
+printf 'Actuate the valve.\n' > docs/off/a.md
+git add docs/off/a.md
+run_hook
+[ "$hook_status" -eq 0 ] || fail "ignored an override that turns a rule off (exit $hook_status)."
+
+# An override that turns a rule on: the staged finding must block, under its repository path.
+git reset -q
+rm -rf docs/off
+printf 'Check the XQZ unit.\n' > docs/on/a.md
+git add docs/on/a.md
+run_hook
+[ "$hook_status" -ne 0 ] || fail "ignored an override that turns a rule on."
+grep -q "abbreviation-introduction" "$scratch/out" || fail "did not report the rule that the override turns on."
+grep -q "docs/on/a.md" "$scratch/out" || fail "did not name the staged file by its repository path."
+
+# The real `npx`, offline, must find the local install the way a consumer has it: a devDependency
+# in `node_modules`, with its `ste-ai` bin link. The recipe runs from its scratch directory, so this
+# fails if the recipe does not make that install reachable from there.
+printf '{ "private": true, "devDependencies": { "textlint-rule-preset-ste-ai": "*" } }\n' > package.json
+printf 'node_modules\n' > .gitignore
+git add package.json .gitignore
+mkdir -p node_modules/.bin
+ln -s "$repo_root" node_modules/textlint-rule-preset-ste-ai
+ln -s ../textlint-rule-preset-ste-ai/dist/cli/main.js node_modules/.bin/ste-ai
+PATH="$real_path" npm_config_offline=true run_hook
+[ "$hook_status" -ne 0 ] || fail "passed a staged finding when it ran through the real npx."
+grep -q "abbreviation-introduction" "$scratch/out" || fail "did not reach the local install through the real npx, offline."
+
+echo "Husky recipe lints the staged blob, in both partial-staging directions, with the root configuration."

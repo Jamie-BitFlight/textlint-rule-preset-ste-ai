@@ -281,7 +281,7 @@ The repository lints its own docs with its own preset. `.textlintrc.json` and `.
 
 Most of that prose does not pass yet. `scripts/ci/check-dogfood-lint.mjs` ratchets it. `scripts/ci/dogfood-lint-baseline.json` records what each file reports today. Rules follow from it. A file with no entry must be clean. No file may get worse. A file's findings may shrink, even partway, not only to zero. Record that too. Otherwise a later change could quietly reintroduce what was fixed. So the baseline only ever shrinks. Clean a file up, even partway, run the script with `--update`, then commit the smaller baseline.
 
-This repository's own pre-commit hook applies the same ratchet to staged Markdown. It runs `node scripts/ci/check-dogfood-lint.mjs --files` on those files, so a regression fails the commit instead of the CI `dogfood` job. The hook needs a built `dist/`, so run `vp pack` first. The script names the missing piece and exits when `dist/` is absent.
+This repository's own pre-commit hook applies the same ratchet to staged Markdown. It runs `node scripts/ci/check-dogfood-lint.mjs --files` on those files, so a regression fails the commit instead of the CI `dogfood` job. The hook lints with the build in `dist/`, so run `vp pack` first. When `dist/` is missing or older than `src/`, the hook prints a warning and lets the commit through without the ratchet. The CI `dogfood` job still applies it.
 
 `textlint` resolves `preset-ste-ai` as an installed package here, the same way it does for any consumer. The package name is `textlint-rule-preset-ste-ai`. `package.json` lists this package as its own `devDependency`, using `"file:."`. `vp install` then links it into `node_modules`.
 

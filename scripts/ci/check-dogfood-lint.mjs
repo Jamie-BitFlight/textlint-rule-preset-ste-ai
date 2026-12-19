@@ -11,6 +11,8 @@
  * ratchet rules to the named files only, and ignores the rest of the corpus and the baseline's
  * entries for it. A named file that is not a tracked `*.md` file is skipped. `--files` cannot
  * combine with `--update`, because a baseline written from a subset would drop every other entry.
+ * When `dist/` is missing or older than `src/`, `--files` prints a warning and exits 0 without
+ * linting: a stale build would apply old rules, and CI's `dogfood` job still enforces the ratchet.
  *
  * Why a ratchet and not a plain gate.
  *
@@ -121,7 +123,7 @@
  * that file, so the exclusion applies to every invocation, not only this script.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '@textlint/markdown-to-ast';
@@ -567,6 +569,25 @@ export function scopedTargets(argv, tracked, root) {
   return [...new Set(named)].filter((path) => covered.has(path));
 }
 
+/**
+ * Why a `--files` run cannot trust the preset build under `root`: `'missing'` when
+ * `dist/textlint/preset.js` does not exist, `'stale'` when a file under `src/` is newer than it, and
+ * undefined when the build is current. Compares modification times only, so a fresh checkout of
+ * `src/` reads as stale until the next `vp pack`. That errs toward a skip, never toward old rules.
+ */
+export function stagedRunSkipReason(root) {
+  const preset = resolve(root, 'dist/textlint/preset.js');
+  if (!existsSync(preset)) return 'missing';
+  const built = statSync(preset).mtimeMs;
+  const sourceRoot = resolve(root, 'src');
+  if (!existsSync(sourceRoot)) return undefined;
+  for (const entry of readdirSync(sourceRoot, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    if (statSync(resolve(entry.parentPath, entry.name)).mtimeMs > built) return 'stale';
+  }
+  return undefined;
+}
+
 /** The baseline entries for `targets` only, so a scoped run never calls an unnamed file stale. */
 export function scopeBaseline(baseline, targets) {
   const wanted = new Set(targets);
@@ -603,6 +624,17 @@ function main() {
     );
     process.exitCode = 2;
     return;
+  }
+  if (scoped !== undefined) {
+    const reason = stagedRunSkipReason(REPO_ROOT);
+    if (reason !== undefined) {
+      console.warn(
+        'dogfood lint skipped for staged Markdown: dist/ is ' +
+          (reason === 'missing' ? 'missing' : 'older than src/') +
+          ". Run 'vp pack' to check at commit time. CI's dogfood job still enforces the ratchet.",
+      );
+      return;
+    }
   }
   const byFile = lint(scoped);
   if (byFile === undefined) return;

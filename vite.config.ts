@@ -112,8 +112,8 @@ export default defineConfig({
     '*.md': [
       'vp fmt --write --no-error-on-unmatched-pattern',
       // Ratchets the staged Markdown against this repository's own preset, the same rule CI's
-      // `dogfood` job applies to the whole corpus. Needs `dist/` (run `vp pack`) and exits 2 with
-      // a message naming the missing piece when it is absent.
+      // `dogfood` job applies to the whole corpus. Needs a current `dist/` (run `vp pack`). When
+      // `dist/` is missing or older than `src/`, it prints a warning and exits 0 without linting.
       'node scripts/ci/check-dogfood-lint.mjs --files',
     ],
     '*.{json,yml,yaml}': 'vp fmt --write --no-error-on-unmatched-pattern',

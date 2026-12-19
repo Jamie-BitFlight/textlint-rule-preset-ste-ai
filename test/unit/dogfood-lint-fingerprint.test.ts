@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parse } from '@textlint/markdown-to-ast';
 import { describe, expect, it } from 'vite-plus/test';
 import {
@@ -12,6 +15,7 @@ import {
   scopeBaseline,
   scopedTargets,
   sentenceBounds,
+  stagedRunSkipReason,
   toForwardSlashes,
 } from '../../scripts/ci/check-dogfood-lint.mjs';
 
@@ -607,5 +611,36 @@ describe('scopedTargets / scopeBaseline (the --files mode the pre-commit hook ru
   it('keeps only the named files’ baseline entries, so an unnamed file is never called stale', () => {
     const baseline = { 'docs/a.md': { total: 1 }, 'docs/b.md': { total: 2 } };
     expect(scopeBaseline(baseline, ['docs/a.md'])).toEqual({ 'docs/a.md': { total: 1 } });
+  });
+});
+
+/** A scratch root with `src/nested/a.ts`, and with `dist/textlint/preset.js` when `distAgeSeconds` is set. */
+function scratchRoot(distAgeSeconds: number | undefined): string {
+  const root = mkdtempSync(join(tmpdir(), 'dogfood-dist-'));
+  const now = Date.now() / 1000;
+  mkdirSync(join(root, 'src', 'nested'), { recursive: true });
+  writeFileSync(join(root, 'src', 'nested', 'a.ts'), '');
+  utimesSync(join(root, 'src', 'nested', 'a.ts'), now - 100, now - 100);
+  if (distAgeSeconds !== undefined) {
+    mkdirSync(join(root, 'dist', 'textlint'), { recursive: true });
+    const preset = join(root, 'dist', 'textlint', 'preset.js');
+    writeFileSync(preset, '');
+    utimesSync(preset, now - distAgeSeconds, now - distAgeSeconds);
+  }
+  return root;
+}
+
+describe('stagedRunSkipReason (the --files mode skips when it cannot trust dist/)', () => {
+  it.each([
+    ['missing', undefined, 'missing'],
+    ['older than a file under src/', 200, 'stale'],
+    ['newer than every file under src/', 10, undefined],
+  ] as const)('handles a dist/ that is %s', (_label, distAgeSeconds, expected) => {
+    const root = scratchRoot(distAgeSeconds);
+    try {
+      expect(stagedRunSkipReason(root)).toBe(expected);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

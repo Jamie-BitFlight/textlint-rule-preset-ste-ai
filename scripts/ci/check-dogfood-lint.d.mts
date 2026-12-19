@@ -19,6 +19,7 @@ export function scopedTargets(
   tracked: readonly string[],
   root: string,
 ): string[] | undefined;
+export function stagedRunSkipReason(root: string): 'missing' | 'stale' | undefined;
 export function scopeBaseline<T>(
   baseline: Record<string, T>,
   targets: readonly string[],

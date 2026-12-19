@@ -1,7 +1,6 @@
 {
   "fixtureId": "k8s-debug-pod-troubleshooting",
   "original": "original/k8s-debug-pod-troubleshooting.md",
-  "compliant": "compliant/k8s-debug-pod-troubleshooting.md",
   "split": "dev",
   "changes": [
     {

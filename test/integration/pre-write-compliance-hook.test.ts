@@ -23,7 +23,13 @@ const requireFromTest = createRequire(import.meta.url);
 const realGlobDir = dirname(requireFromTest.resolve('glob/package.json'));
 const scratchDirs: string[] = [];
 const HOOK_PROCESS_TIMEOUT_MS = 65_000;
+// A real-CLI hook run takes tens of seconds, so these tests get an explicit budget. Two causes make
+// it fail. CPU contention in a full-suite run can exceed the default timeout. A missing `dist/`
+// fails deterministically instead: the hook fails open (exit 0) when textlint cannot load the
+// preset, which looks like "no violation". `requireBuiltPreset` turns that case into a clear error.
 const SUBPROCESS_TEST_TIMEOUT_MS = 70_000;
+const scratchPrefix = '.ste-ai-hook-';
+const builtPresetPath = join(repoRoot, 'dist/textlint/preset.js');
 
 type HookResult = { status: number | null; stderr: string };
 
@@ -59,6 +65,20 @@ function runHookRaw(stdin: string): HookResult {
   return { status: result.status, stderr: result.stderr };
 }
 
+/**
+ * The real-CLI tests resolve `preset-ste-ai` through the repository's self-link, whose `main` is
+ * `dist/`. Without a build, the hook fails open and a blocking test reads the pass as a failed
+ * assertion. Fail with the cause instead. CI runs `vp pack` before `vp test`.
+ */
+function requireBuiltPreset(): void {
+  if (!existsSync(builtPresetPath)) {
+    throw new Error(
+      `${builtPresetPath} is missing. Tests that run the real textlint CLI need the built preset. ` +
+        'Run `vp pack` first.',
+    );
+  }
+}
+
 function makeScratchDir(prefix: string): string {
   const scratchDir = mkdtempSync(join(tmpdir(), prefix));
   scratchDirs.push(scratchDir);
@@ -67,48 +87,67 @@ function makeScratchDir(prefix: string): string {
 
 function installStubTextlint(
   projectDir: string,
-  options: { mode?: 'normal' | 'trap' | 'trap-exit'; withGlob?: boolean } = {},
+  options: {
+    mode?: 'normal' | 'trap' | 'trap-exit' | 'linger';
+    withGlob?: boolean;
+    delayMs?: number;
+    paddingBytes?: number;
+  } = {},
 ): void {
   const textlintDir = join(projectDir, 'node_modules/textlint');
-  const binDir = join(textlintDir, 'bin');
-  mkdirSync(binDir, { recursive: true });
+  mkdirSync(textlintDir, { recursive: true });
   writeFileSync(
     join(textlintDir, 'package.json'),
     JSON.stringify({
       name: 'textlint',
       version: '15.8.0',
-      bin: { textlint: './bin/textlint.js' },
+      main: './index.js',
       dependencies: { glob: '^13.0.6' },
     }),
   );
   writeFileSync(join(projectDir, '.stub-scenario.json'), JSON.stringify(options));
   writeFileSync(
-    join(binDir, 'textlint.js'),
+    join(textlintDir, 'index.js'),
     [
       "'use strict';",
       "const fs = require('node:fs');",
       "const path = require('node:path');",
-      "const projectDir = path.resolve(__dirname, '../../..');",
+      "const projectDir = path.resolve(__dirname, '../..');",
       "const scenario = JSON.parse(fs.readFileSync(path.join(projectDir, '.stub-scenario.json')));",
-      "const stdin = fs.readFileSync(0, 'utf8');",
-      "fs.appendFileSync(path.join(projectDir, '.stub-calls.jsonl'), JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), stdin }) + '\\n');",
-      "fs.writeFileSync(path.join(projectDir, '.stub-started'), 'started');",
-      "fs.writeFileSync(path.join(projectDir, '.stub-pid'), String(process.pid));",
-      "if (scenario.mode === 'trap') {",
-      "  process.on('SIGTERM', () => process.stdout.write('[{\"messages\":[]}]'));",
-      '  setInterval(() => {}, 1000);',
-      "} else if (scenario.mode === 'trap-exit') {",
-      "  process.on('SIGTERM', () => process.stdout.end('[{\"messages\":[]}]', () => process.exit(0)));",
-      '  setInterval(() => {}, 1000);',
-      '} else {',
-      '  const messages = [];',
-      "  if (stdin.includes('STE_VIOLATION')) messages.push({ ruleId: 'ste-ai/stub-rule', message: 'new violation', severity: 2, line: 1, column: 1 });",
-      "  if (stdin.includes('STE_ONE')) messages.push({ ruleId: 'ste-ai/stub-rule', message: 'first violation', severity: 2, line: 1, column: 1 });",
-      "  if (stdin.includes('STE_TWO')) messages.push({ ruleId: 'ste-ai/stub-rule', message: 'second violation', severity: 2, line: 1, column: 1 });",
-      "  if (stdin.includes('OTHER_VIOLATION')) messages.push({ ruleId: 'other-rule', message: 'unrelated violation', severity: 2, line: 1, column: 1 });",
-      "  process.stdout.write(JSON.stringify([{ filePath: 'stdin.md', messages }]));",
-      '  process.exitCode = messages.length > 0 ? 1 : 0;',
-      '}',
+      'exports.loadTextlintrc = async ({ configFilePath }) => {',
+      "  fs.appendFileSync(path.join(projectDir, '.stub-loads.jsonl'), JSON.stringify({ pid: process.pid, cwd: process.cwd(), configFilePath }) + '\\n');",
+      '  return { configFilePath };',
+      '};',
+      'exports.createLinter = ({ descriptor, cwd }) => ({',
+      '  async lintText(content, filePath) {',
+      "    fs.appendFileSync(path.join(projectDir, '.stub-calls.jsonl'), JSON.stringify({ pid: process.pid, configFilePath: descriptor.configFilePath, cwd, content, filePath }) + '\\n');",
+      "    fs.writeFileSync(path.join(projectDir, '.stub-started'), 'started');",
+      "    fs.writeFileSync(path.join(projectDir, '.stub-pid'), String(process.pid));",
+      "    if (scenario.mode === 'trap') {",
+      "      process.on('SIGTERM', () => process.stdout.write('[{\"messages\":[]}]'));",
+      '      setInterval(() => {}, 1000);',
+      '      await new Promise(() => {});',
+      "    } else if (scenario.mode === 'trap-exit') {",
+      "      process.on('SIGTERM', () => process.stdout.end('[{\"messages\":[]}]', () => process.exit(0)));",
+      '      setInterval(() => {}, 1000);',
+      '      await new Promise(() => {});',
+      "    } else if (scenario.mode === 'linger') {",
+      '      // Return every result, but keep the process alive after the last one.',
+      "      process.on('SIGTERM', () => {});",
+      '      setInterval(() => {}, 1000);',
+      '    }',
+      '    if (Number.isFinite(scenario.delayMs)) await new Promise((resolve) => setTimeout(resolve, scenario.delayMs));',
+      '    const messages = [];',
+      "    if (content.includes('STE_VIOLATION')) messages.push({ ruleId: 'ste-ai/stub-rule', message: 'new violation', severity: 2, line: 1, column: 1 });",
+      "    if (content.includes('STE_ONE')) messages.push({ ruleId: 'ste-ai/stub-rule', message: 'first violation', severity: 2, line: 1, column: 1 });",
+      "    if (content.includes('STE_TWO')) messages.push({ ruleId: 'ste-ai/stub-rule', message: 'second violation', severity: 2, line: 1, column: 1 });",
+      "    if (content.includes('OTHER_VIOLATION')) messages.push({ ruleId: 'other-rule', message: 'unrelated violation', severity: 2, line: 1, column: 1 });",
+      "    if (content.includes('MALFORMED_MESSAGE')) messages.push({ ruleId: 'ste-ai/stub-rule', message: 'malformed violation', severity: 2 });",
+      "    if (content.includes('FOREIGN_MALFORMED')) messages.push({ ruleId: 'other-rule', message: 'foreign warning', severity: 1, line: 1, column: 0 }, { message: 'no rule id or location', severity: 2 });",
+      "    if (content.includes('MALFORMED_RESULT')) return null;",
+      "    return { filePath, messages, padding: 'x'.repeat(scenario.paddingBytes || 0) };",
+      '  },',
+      '});',
       '',
     ].join('\n'),
   );
@@ -123,9 +162,11 @@ function installStubTextlint(
 function makeStubProject(
   options: {
     ignore?: string;
-    mode?: 'normal' | 'trap' | 'trap-exit';
+    mode?: 'normal' | 'trap' | 'trap-exit' | 'linger';
     rules?: Record<string, unknown>;
     withGlob?: boolean;
+    delayMs?: number;
+    paddingBytes?: number;
   } = {},
 ): string {
   const projectDir = makeScratchDir('ste-ai-hook-');
@@ -140,7 +181,13 @@ function makeStubProject(
   return projectDir;
 }
 
-function readCalls(projectDir: string): Array<{ args: string[]; cwd: string; stdin: string }> {
+function readCalls(projectDir: string): Array<{
+  pid: number;
+  configFilePath: string;
+  cwd: string;
+  content: string;
+  filePath: string;
+}> {
   const callLog = join(projectDir, '.stub-calls.jsonl');
   if (!existsSync(callLog)) return [];
   return readFileSync(callLog, 'utf8')
@@ -148,6 +195,49 @@ function readCalls(projectDir: string): Array<{ args: string[]; cwd: string; std
     .split('\n')
     .filter(Boolean)
     .map((line) => JSON.parse(line));
+}
+
+function readLoads(projectDir: string): Array<{
+  pid: number;
+  cwd: string;
+  configFilePath: string;
+}> {
+  const loadLog = join(projectDir, '.stub-loads.jsonl');
+  if (!existsSync(loadLog)) return [];
+  return readFileSync(loadLog, 'utf8')
+    .trim()
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
+
+function copyHookWithLimits(options: {
+  timeoutMs?: number;
+  deadlineMs?: number;
+  maxResultBytes?: number;
+}): string {
+  const copiedHookDir = makeScratchDir('ste-ai-hook-limits-');
+  const copiedHookPath = join(copiedHookDir, 'hook.cjs');
+  let source = readFileSync(hookPath, 'utf8');
+  if (options.deadlineMs !== undefined) {
+    const declaration = 'const LINT_DEADLINE_MS = 45_000;';
+    if (!source.includes(declaration)) throw new Error(`hook does not declare ${declaration}`);
+    source = source.replace(declaration, `const LINT_DEADLINE_MS = ${String(options.deadlineMs)};`);
+  }
+  if (options.timeoutMs !== undefined) {
+    source = source.replace(
+      'const TEXTLINT_TIMEOUT_MS = 20_000;',
+      `const TEXTLINT_TIMEOUT_MS = ${String(options.timeoutMs)};`,
+    );
+  }
+  if (options.maxResultBytes !== undefined) {
+    source = source.replace(
+      'const MAX_RESULT_BYTES = 5 * 1024 * 1024;',
+      `const MAX_RESULT_BYTES = ${String(options.maxResultBytes)};`,
+    );
+  }
+  writeFileSync(copiedHookPath, source);
+  return copiedHookPath;
 }
 
 async function waitForFile(filePath: string, timeoutMs = 5_000): Promise<void> {
@@ -189,6 +279,7 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'passes an edit that introduces no new preset finding',
     () => {
+      requireBuiltPreset();
       const result = runHook({
         tool_name: 'Edit',
         tool_input: {
@@ -205,6 +296,7 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'blocks a real textlint finding and reports its rule',
     () => {
+      requireBuiltPreset();
       const result = runHook({
         tool_name: 'Edit',
         tool_input: {
@@ -309,6 +401,7 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'skips an existing target ignored by the real project configuration',
     () => {
+      requireBuiltPreset();
       const ignoredFile = join(repoRoot, 'examples/sample.md');
       const result = runHook({
         tool_name: 'Write',
@@ -334,7 +427,7 @@ describe('block-noncompliant-prose hook', () => {
     expect(readCalls(projectDir)).toHaveLength(0);
   });
 
-  it('matches trailing-slash directory patterns exactly like the pinned CLI', () => {
+  it('matches trailing-slash directory patterns like the pinned textlint ignore implementation', () => {
     const shallowProject = makeStubProject({ ignore: 'generated/\n' });
     const shallowPath = join(shallowProject, 'generated/doc.md');
     expect(
@@ -343,7 +436,7 @@ describe('block-noncompliant-prose hook', () => {
         tool_input: { file_path: shallowPath, content: 'STE_VIOLATION' },
       }).status,
     ).toBe(2);
-    expect(readCalls(shallowProject)).toHaveLength(1);
+    expect(readCalls(shallowProject)).toHaveLength(2);
 
     const recursiveProject = makeStubProject({ ignore: 'generated/**\n' });
     const recursivePath = join(recursiveProject, 'generated/doc.md');
@@ -367,7 +460,7 @@ describe('block-noncompliant-prose hook', () => {
     ).toBe(2);
   });
 
-  it('uses stdin with the real target filename and the selected config directory', () => {
+  it('uses one target-owned worker with the real filename and selected config', () => {
     const projectDir = makeStubProject();
     const filePath = join(projectDir, 'doc.md');
     writeFileSync(filePath, 'Existing content.\n');
@@ -380,19 +473,120 @@ describe('block-noncompliant-prose hook', () => {
     ).toBe(2);
 
     const calls = readCalls(projectDir);
+    const loads = readLoads(projectDir);
     expect(calls).toHaveLength(2);
-    expect(calls.map((call) => call.stdin)).toEqual(['Existing content.\n', proposed]);
+    expect(loads).toHaveLength(1);
+    expect(calls.map((call) => call.content)).toEqual(['Existing content.\n', proposed]);
+    expect(new Set(calls.map((call) => call.pid)).size).toBe(1);
+    expect(loads[0]?.pid).toBe(calls[0]?.pid);
+    expect(loads[0]?.cwd).toBe(projectDir);
+    expect(loads[0]?.configFilePath).toBe(join(projectDir, '.textlintrc.json'));
     for (const call of calls) {
       expect(call.cwd).toBe(projectDir);
-      const filenameIndex = call.args.indexOf('--stdin-filename');
-      expect(filenameIndex).toBeGreaterThanOrEqual(0);
-      expect(call.args[filenameIndex + 1]).toBe(filePath);
-      expect(call.args).toContain('--stdin');
+      expect(call.configFilePath).toBe(join(projectDir, '.textlintrc.json'));
+      expect(call.filePath).toBe(filePath);
     }
-    expect(readdirSync(projectDir).some((name) => name.startsWith('.ste-ai-hook-'))).toBe(false);
+    expect(readdirSync(projectDir).some((name) => name.startsWith(scratchPrefix))).toBe(false);
   });
 
-  it('blocks a violating first write without linting the empty baseline', () => {
+  it('preserves a full timeout budget for each linted version', () => {
+    // Two 3-second lints exceed the copied hook's 5-second aggregate window. Each remains well
+    // inside its own 5-second window, including under coverage instrumentation and CI contention.
+    const projectDir = makeStubProject({ delayMs: 3_000 });
+    const filePath = join(projectDir, 'doc.md');
+    writeFileSync(filePath, 'Existing content.\n');
+    const limitedHook = copyHookWithLimits({ timeoutMs: 5_000 });
+    expect(
+      runProjectHook(
+        projectDir,
+        {
+          tool_name: 'Write',
+          tool_input: { file_path: filePath, content: 'STE_VIOLATION\n' },
+        },
+        limitedHook,
+      ).status,
+    ).toBe(2);
+    expect(readCalls(projectDir)).toHaveLength(2);
+  });
+
+  it('finishes its lint work well inside the hooks.json timeout', () => {
+    const manifest = readFileSync(join(repoRoot, 'hooks/hooks.json'), 'utf8');
+    const timeouts = [...manifest.matchAll(/"timeout":\s*(\d+)/gu)].map((m) => Number(m[1]));
+    expect(timeouts).toHaveLength(1);
+    const hookTimeoutMs = (timeouts[0] ?? 0) * 1_000;
+    const source = readFileSync(hookPath, 'utf8');
+    const constant = (name: string) =>
+      Number(new RegExp(`const ${name} = ([\\d_]+);`, 'u').exec(source)?.[1]?.replaceAll('_', ''));
+    const worstCaseMs = constant('LINT_DEADLINE_MS') + constant('SIGKILL_GRACE_MS');
+    // Leave at least 10 seconds for Node startup, discovery and the verdict itself.
+    expect(hookTimeoutMs).toBeGreaterThan(0);
+    expect(worstCaseMs).toBeLessThanOrEqual(hookTimeoutMs - 10_000);
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'returns the verdict as soon as every result arrives, even if the worker lingers',
+    () => {
+      const projectDir = makeStubProject({ mode: 'linger' });
+      const filePath = join(projectDir, 'doc.md');
+      writeFileSync(filePath, 'Existing content.\n');
+      const startedAt = Date.now();
+      const result = runProjectHook(projectDir, {
+        tool_name: 'Write',
+        tool_input: { file_path: filePath, content: 'STE_VIOLATION\n' },
+      });
+      const elapsed = Date.now() - startedAt;
+      expect(result.status).toBe(2);
+      expect(readCalls(projectDir)).toHaveLength(2);
+      // The per-version timeout is 20 seconds. The verdict must not wait for it.
+      expect(elapsed).toBeLessThan(10_000);
+      const lintPid = Number(readFileSync(join(projectDir, '.stub-pid'), 'utf8'));
+      expect(() => process.kill(lintPid, 0)).toThrow(/ESRCH/u);
+    },
+    SUBPROCESS_TEST_TIMEOUT_MS,
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'stops a slow worker at the overall deadline, although each version is inside its own timeout',
+    () => {
+      // Each 3-second lint is inside the 5-second per-version timeout. Two of them pass the
+      // 4-second overall deadline, so the hook fails open before the deadline plus the kill grace.
+      const projectDir = makeStubProject({ delayMs: 3_000 });
+      const filePath = join(projectDir, 'doc.md');
+      writeFileSync(filePath, 'Existing content.\n');
+      const limitedHook = copyHookWithLimits({ timeoutMs: 5_000, deadlineMs: 4_000 });
+      const startedAt = Date.now();
+      const result = runProjectHook(
+        projectDir,
+        { tool_name: 'Write', tool_input: { file_path: filePath, content: 'STE_VIOLATION\n' } },
+        limitedHook,
+      );
+      const elapsed = Date.now() - startedAt;
+      expect(result.status).toBe(0);
+      expect(elapsed).toBeGreaterThanOrEqual(4_000);
+      expect(elapsed).toBeLessThan(4_000 + 2_000 + 2_000);
+    },
+    SUBPROCESS_TEST_TIMEOUT_MS,
+  );
+
+  it('preserves a full output budget for each linted version', () => {
+    const projectDir = makeStubProject({ paddingBytes: 700 });
+    const filePath = join(projectDir, 'doc.md');
+    writeFileSync(filePath, 'Existing content.\n');
+    const limitedHook = copyHookWithLimits({ maxResultBytes: 1_024 });
+    expect(
+      runProjectHook(
+        projectDir,
+        {
+          tool_name: 'Write',
+          tool_input: { file_path: filePath, content: 'STE_VIOLATION\n' },
+        },
+        limitedHook,
+      ).status,
+    ).toBe(2);
+    expect(readCalls(projectDir)).toHaveLength(2);
+  });
+
+  it('blocks a violating first write after linting the empty baseline', () => {
     const projectDir = makeStubProject();
     const filePath = join(projectDir, 'new.md');
     expect(
@@ -401,25 +595,72 @@ describe('block-noncompliant-prose hook', () => {
         tool_input: { file_path: filePath, content: 'STE_VIOLATION' },
       }).status,
     ).toBe(2);
-    expect(readCalls(projectDir)).toHaveLength(1);
+    expect(readCalls(projectDir).map((call) => call.content)).toEqual(['', 'STE_VIOLATION']);
     expect(existsSync(filePath)).toBe(false);
   });
 
-  it(
-    'blocks a violating first write with the real pinned textlint CLI',
-    () => {
-      const filePath = join(repoRoot, 'docs/.ste-ai-real-first-write-test.md');
-      expect(existsSync(filePath)).toBe(false);
-      const result = runHook({
+  it('fails open when the target textlint API returns a malformed result', () => {
+    const projectDir = makeStubProject();
+    const filePath = join(projectDir, 'doc.md');
+    writeFileSync(filePath, 'Existing content.\n');
+    expect(
+      runProjectHook(projectDir, {
         tool_name: 'Write',
-        tool_input: {
-          file_path: filePath,
-          content: 'This, sentence, has, too, many, commas, for, this, project, today.\n',
-        },
-      });
-      expect(result.status).toBe(2);
-      expect(result.stderr).toContain('ste-ai/punctuation-constraints');
-      expect(existsSync(filePath)).toBe(false);
+        tool_input: { file_path: filePath, content: 'STE_VIOLATION MALFORMED_RESULT\n' },
+      }).status,
+    ).toBe(0);
+    expect(readCalls(projectDir)).toHaveLength(2);
+  });
+
+  it('still blocks when a foreign rule reports a malformed message next to an ste-ai error', () => {
+    // The hook reads only `severity: 2` `ste-ai/` messages. A third-party rule that reports
+    // `column: 0`, or a message with no location, must not turn off the write guard.
+    const projectDir = makeStubProject();
+    const filePath = join(projectDir, 'doc.md');
+    writeFileSync(filePath, 'Existing content.\n');
+    expect(
+      runProjectHook(projectDir, {
+        tool_name: 'Write',
+        tool_input: { file_path: filePath, content: 'STE_VIOLATION FOREIGN_MALFORMED\n' },
+      }).status,
+    ).toBe(2);
+    expect(readCalls(projectDir)).toHaveLength(2);
+  });
+
+  it('fails open when the target textlint API returns a message without a location', () => {
+    const projectDir = makeStubProject();
+    const filePath = join(projectDir, 'doc.md');
+    writeFileSync(filePath, 'Existing content.\n');
+    expect(
+      runProjectHook(projectDir, {
+        tool_name: 'Write',
+        tool_input: { file_path: filePath, content: 'MALFORMED_MESSAGE\n' },
+      }).status,
+    ).toBe(0);
+    expect(readCalls(projectDir)).toHaveLength(2);
+  });
+
+  it(
+    'blocks a violating first write with the real pinned textlint API',
+    () => {
+      requireBuiltPreset();
+      const filePath = join(repoRoot, 'docs/.ste-ai-real-first-write-test.md');
+      // A run interrupted before its `finally` can leave this file behind; start from a clean slate.
+      rmSync(filePath, { force: true });
+      try {
+        const result = runHook({
+          tool_name: 'Write',
+          tool_input: {
+            file_path: filePath,
+            content: 'This, sentence, has, too, many, commas, for, this, project, today.\n',
+          },
+        });
+        expect(result.status).toBe(2);
+        expect(result.stderr).toContain('ste-ai/punctuation-constraints');
+        expect(existsSync(filePath)).toBe(false);
+      } finally {
+        rmSync(filePath, { force: true });
+      }
     },
     SUBPROCESS_TEST_TIMEOUT_MS,
   );
@@ -477,7 +718,7 @@ describe('block-noncompliant-prose hook', () => {
         copiedHookPath,
       ).status,
     ).toBe(2);
-    expect(readCalls(projectDir)).toHaveLength(1);
+    expect(readCalls(projectDir)).toHaveLength(2);
   });
 
   it.skipIf(process.platform === 'win32')(
@@ -573,21 +814,27 @@ describe('block-noncompliant-prose hook', () => {
   it(
     'never leaves hidden scratch content beside a blocked real target',
     () => {
-      const before = readdirSync(join(repoRoot, 'docs')).filter((name) =>
-        name.startsWith('.ste-ai-hook-'),
-      );
-      const result = runHook({
-        tool_name: 'Write',
-        tool_input: {
-          file_path: targetFile,
-          content: 'This, has, too, many, commas, for, the, configured, rule, today.\n',
-        },
-      });
-      const after = readdirSync(join(repoRoot, 'docs')).filter((name) =>
-        name.startsWith('.ste-ai-hook-'),
-      );
-      expect(result.status).toBe(2);
-      expect(after).toEqual(before);
+      requireBuiltPreset();
+      const docsDir = join(repoRoot, 'docs');
+      const scratchNames = () =>
+        readdirSync(docsDir).filter((name) => name.startsWith(scratchPrefix));
+      const before = scratchNames();
+      try {
+        const result = runHook({
+          tool_name: 'Write',
+          tool_input: {
+            file_path: targetFile,
+            content: 'This, has, too, many, commas, for, the, configured, rule, today.\n',
+          },
+        });
+        expect(result.status).toBe(2);
+        expect(scratchNames()).toEqual(before);
+      } finally {
+        // Remove only what this run added, so a failed assertion never leaves the file behind.
+        for (const name of scratchNames()) {
+          if (!before.includes(name)) rmSync(join(docsDir, name), { force: true });
+        }
+      }
     },
     SUBPROCESS_TEST_TIMEOUT_MS,
   );

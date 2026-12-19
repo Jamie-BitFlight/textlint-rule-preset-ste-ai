@@ -30,7 +30,7 @@ These have an exact, reproducible trigger and emit `deterministic-violation`.
 
 - Depends on the procedural or descriptive classifier. That classifier has no part-of-speech model (below).
 - **Ordinary long technical vocabulary still inflates the score.** Masking removes the syllable inflation of _protected_ tokens. Examples are identifiers, part numbers and quantities. But an everyday technical word is not auto-detected as a protected region. Examples are `configuration`, `authentication`, `installation` and `synchronization`. Such a word is still scored as prose. It still adds syllables that the reader does not find difficult. They are common, well-known terms in their domain. This was measured across every non-heading, non-table-cell sentence in the 18 original fixture documents of this project. There are 215 sentences in total. This rule fires on 39 sentences. The old word-count rule fired on 18. The 18 old findings are a strict subset of the 39. So nothing the old rule caught was lost. But 21 sentences are newly flagged. Those 21 were read by hand. Most read as ordinary, well-edited technical prose. Examples are curl option reference text, Kubernetes audit-log description and SQLite command-line documentation. The grade of these sentences is inflated mainly by domain-standard vocabulary length. Genuinely tangled sentence structure is not the cause. This is a real regression relative to the much smaller false-positive surface of the old rule. It is not hypothetical. It is the main reason this change is not an unqualified improvement.
-- **Rewriting for word count does not reliably satisfy this rule.** The reverse also holds. Several `compliant/` fixture counterparts of this project were written to bring a sentence under the old word limit. They typically split a long sentence into two. This was measured against those same counterparts. Splitting does not reliably lower the Flesch-Kincaid grade of the resulting sentences. Legalistic or jargon-dense source prose can produce split sentences. Their _individual_ grade levels can be unchanged or higher than the original. Examples are safety language from the Occupational Safety and Health Administration (OSHA) and Node.js module resolution semantics. This can happen even though the word count of each half dropped. The project-wide total count of deterministic-violation diagnostics still decreases on the compliant counterpart of every fixture. The fixes of other rules outweigh this. But the sentence-length count specifically increases on at least two fixtures after their rewrite for word count. These are `node-cli-hard-negative` and `osha-lockout-tagout-warning`.
+- **Rewriting for word count does not reliably satisfy this rule.** The reverse also holds. Splitting a long sentence into two does not reliably lower the Flesch-Kincaid grade of the resulting sentences. Legalistic or jargon-dense source prose can produce split sentences. Their _individual_ grade levels can be unchanged or higher than the original. Examples are safety language from the Occupational Safety and Health Administration (OSHA) and Node.js module resolution semantics. This can happen even though the word count of each half dropped.
 - A sentence that lists many identifiers is now measurably **less** likely to be falsely flagged. Pure word count flagged it more often. The reason is the masked-text scoring above. This was the original concern of the `hard-negative` fixtures. It measurably improved. See `docs/DISCLAIMER.md` and the hard-negative fixtures themselves for what "measurably" means here. Spot checks used constructed long sentences of 21 to 26 words that enumerate identifiers. These were comfortably over the old word limit. They scored Flesch-Kincaid grades of 2 to 3 on masked text. That is well under the bundled thresholds. The old rule would have flagged them unconditionally.
 - Headings and table cells are excluded by default. A genuinely over-long or complex heading is missed.
 - A sentence shorter than the floor is never flagged, however hard its vocabulary is to parse. This is a deliberate trade against the granularity problem above. It is not an oversight.
@@ -104,6 +104,8 @@ A project `additional` key can also match a term in the active rule pack. The sc
 
 ### abbreviation-introduction
 
+**Off by default.** Most of its findings in short texts, such as chat replies, are noise. A reader who does not know an abbreviation can ask. Turn the rule on with `{ "enabled": true }` in the rule's options.
+
 **Triggers** on the _first_ use of an abbreviation-shaped token (2–6 upper-case letters). It fires only when two conditions both hold. The token is not introduced as `Full Name (ABC)` or `ABC (Full Name)`. And the token is not in the well-known list.
 
 **Known failure modes — narrowed, not eliminated**
@@ -133,19 +135,27 @@ A project `additional` key can also match a term in the active rule pack. The sc
 
 ### one-instruction-per-sentence
 
-**Triggers as a violation** only on the unambiguous shape. The shape is an instruction that starts with an imperative verb. It contains a coordinating conjunction (`and`, `then`, `and then`, `or`) followed by another imperative verb.
+**Triggers as a violation** only on the unambiguous shape. The shape is an instruction that starts with an imperative verb. It contains a coordinating conjunction (`and`, `then`, `and then`, `or`) followed by another imperative verb. The word after that verb must show that it is a verb. These words show it:
 
-**Triggers as a candidate** on the ambiguous shape: a comma-joined clause with a second imperative verb. That goes to the `one-instruction-per-sentence` evaluator, or is reported as `review-required` when adjudication is off.
+- A determiner or a quantifier, such as `the` or `several`.
+- An object pronoun, such as `it`.
+- A number, in digits or in words, such as `two`.
+- A word with a capital letter, such as `LLVM`.
+- A protected literal, such as a code span.
+- A particle or a preposition, such as `off` in `turn off`.
+- An adverb, such as `quickly`.
+
+**Triggers as a candidate** on two ambiguous shapes. The first is a comma-joined clause with a second imperative verb. The second is a verb after a conjunction, with none of these words after it. Many such words are also nouns. In `Replace the gasket and seal.`, the word `seal` is a noun. Each candidate goes to the `one-instruction-per-sentence` evaluator, or is reported as `review-required` when adjudication is off.
 
 **No fix.** Splitting a sentence is a decision about procedural order.
 
-**Known failure modes** `Remove the cover and the filter` is one action on two objects. It is correctly ignored, but only because `the` follows the conjunction. In `Remove the cover and filter`, the word `filter` is a noun. The sentence is misread as two actions if `filter` is ever added to the verb list.
+**Known failure modes** `Remove the cover and the filter` is one action on two objects. It is correctly ignored, but only because `the` follows the conjunction. In `Check the pump and record sheet.`, the word `record` is a noun. The rule sends this sentence to review, because no object follows `record`. A noun from the verb list that has a determiner after it is still misread as a second action.
 
 ---
 
 ## Candidate-only rules
 
-These never assert a violation. They detect a shape that cannot be decided lexically. They hand it to a named semantic evaluator. With semantic analysis disabled, they degrade to `review-required`.
+These never assert a violation. They detect a shape that cannot be decided lexically. They hand it to a named semantic evaluator. With semantic analysis disabled, they degrade to `review-required`. The textlint preset turns off every rule in this section by default. This keeps edit-time feedback fast. A `.ste-ai.json` entry for a rule turns it on again, for a deeper, noisier review pass. See [fast and deep passes](configuration.md#fast-and-deep-passes).
 
 ### Measured precision of the candidate heuristics
 
@@ -156,8 +166,8 @@ Reviewers judged **every candidate passage** that the rule set emits across the 
 | `passive-voice-candidate`      |         50 |                 2 |          48 |
 | `noun-cluster-candidate`       |         21 |                 0 |          21 |
 | `ambiguous-pronoun-candidate`  |         30 |                 2 |          28 |
-| `one-instruction-per-sentence` |          1 |                 1 |           0 |
-| **Total**                      |    **102** |             **5** |      **97** |
+| `one-instruction-per-sentence` |          2 |                 1 |           1 |
+| **Total**                      |    **103** |             **5** |      **98** |
 
 **Read this before quoting any figure from the semantic evaluation.** Few flagged passages are real defects. That is the headline result of this corpus. It has three consequences:
 
@@ -232,7 +242,7 @@ Both of the 2 confirmed real defects of the corpus are still caught. This was ch
 
 **Why candidate-only.** Which antecedent a reader will choose is not a lexical fact. `pronoun-antecedent-ambiguity` decides. It is forbidden from guessing an antecedent.
 
-**Known failure modes.** The antecedent count is a crude content-word count over the current and previous sentence. It over-triggers in dense technical prose. The default threshold of 2 is a compromise. The `info` severity reflects the uncertainty. Measured: 2 confirmed defects in 30 candidates. Reviewers noted a specific failure. A list whose every item begins with `it` shares one implied referent. Such a list produces one candidate per item. And "no explicit antecedent" is not the same defect as "more than one plausible antecedent". The proposed antecedents were also sometimes past participles rather than selectable nouns.
+**Known failure modes.** The antecedent count is a crude content-word count over the current and previous sentence. It over-triggers in dense technical prose. The default threshold of 2 is a compromise. The `info` severity reflects the uncertainty. The measured-precision table above gives its confirmed defects and candidates. Reviewers noted a specific failure. A list whose every item begins with `it` shares one implied referent. Such a list produces one candidate per item. And "no explicit antecedent" is not the same defect as "more than one plausible antecedent". The proposed antecedents were also sometimes past participles rather than selectable nouns.
 
 ---
 

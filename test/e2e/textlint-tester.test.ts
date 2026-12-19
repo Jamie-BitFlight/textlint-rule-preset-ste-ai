@@ -105,7 +105,7 @@ tester.run('no-contractions', mustGetRule('no-contractions'), {
       errors: [
         {
           message:
-            '[deterministic-violation][provisional] Do not use the contraction "Don\'t". Write "Do not". (No automatic fix: content in a warning admonition is never autofixed.)',
+            '[deterministic-violation][provisional] Do not use the contraction "Don\'t". Write "Do not". (No automatic fix: content in a warning admonition is not autofixed by default.)',
         },
       ],
     },

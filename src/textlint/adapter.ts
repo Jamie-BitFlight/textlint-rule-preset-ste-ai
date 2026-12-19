@@ -6,11 +6,12 @@ import type {
   TextlintRuleSeverityLevel,
 } from '@textlint/types';
 import { analyseText, type AnalysisResult } from '../analysis/analyse.js';
-import type { SteAiConfigInput } from '../core/config.js';
+import { resolveConfigForFile, type SteAiConfigInput } from '../core/config.js';
 import type { Diagnostic } from '../core/types.js';
 import { sanitizeQuotedValue } from '../deterministic/helpers.js';
 import { deterministicRules, findDeterministicRule } from '../deterministic/index.js';
 import { tryConfigFingerprint } from './config-fingerprint.js';
+import { FAST_DEFAULT_OFF } from './fast-defaults.js';
 import { loadSharedConfig } from './shared-config.js';
 
 /**
@@ -106,8 +107,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
  * `no-contractions` entry along with the malformed one, silently re-enabling a rule the user had
  * explicitly disabled, while also hiding which entry was actually malformed. Filtering per entry
  * instead keeps every valid sibling; a malformed individual entry contributes nothing further down
- * (spreading a non-object into `mergedRules[id]` is already a no-op, not a crash — see the merge
- * loop below), the same silent-drop behaviour this function's very first version (before either
+ * (spreading a non-object into `baseRules[id]` is already a no-op, not a crash — see the merge
+ * loop in `getAnalysis`), the same silent-drop behaviour this function's very first version (before either
  * fix, an unchecked cast) already had for a malformed entry, just without also destroying the
  * entries around it. What each rule's own options actually mean is still validated later, per
  * rule, by that rule's own `optionsSchema` in `src/core/runner.ts` — this only rules out shapes
@@ -124,8 +125,11 @@ function validRulesOf(raw: unknown): Record<string, Record<string, unknown>> {
 
 /**
  * Analyse one document with a complete caller-supplied map of per-rule options.
+ *
+ * `async` so that an invalid configuration rejects the returned promise. The configuration is
+ * resolved here, before `analyseText`, and a synchronous throw would escape a caller's `.catch()`.
  */
-export function getAnalysis(
+export async function getAnalysis(
   text: string,
   filePath: string | undefined,
   baseDir: string | undefined,
@@ -138,10 +142,10 @@ export function getAnalysis(
    * with `SteAiConfigInput` since every one of its fields is optional) does not have, rejecting
    * valid callers. Restored to `SteAiConfigInput | undefined`, the public contract — the *value* is
    * still just as unvalidated as before this note: this function's own merge below
-   * (`{ ...sharedFile.config, ...shared, rules: mergedRules }`) is what has to run before
-   * `resolveConfig`/`steAiConfigSchema` can validate the result, so `shared` cannot honestly be
-   * *parsed* through that schema this early — see `isPlainObject`'s doc comment in this file for why
-   * doing so would be actively wrong, not just redundant. The type says "shaped like a config"; nothing
+   * (`{ ...sharedFile.config, ...shared, rules: baseRules }`, passed to `resolveConfigForFile`) is
+   * what has to run before `resolveConfig`/`steAiConfigSchema` can validate the result, so `shared`
+   * cannot honestly be *parsed* through that schema this early — see `isPlainObject`'s doc comment
+   * in this file for why doing so would be actively wrong, not just redundant. The type says "shaped like a config"; nothing
    * here proves that shape is real, which is exactly why {@link validRulesOf} still validates
    * `shared.rules` at runtime rather than trusting this static type.
    */
@@ -151,29 +155,43 @@ export function getAnalysis(
   const resolvedBaseDir = baseDir ?? process.cwd();
   const sharedFile = loadSharedConfig(baseDir);
 
-  // Precedence for a rule's options, lowest first: shared config file, then a `shared` override in
-  // textlint options, then the rule's own textlint options. Each layer is merged key by key —
-  // replacing the object wholesale would silently drop an `enabled: false` set by a lower layer.
+  // Precedence, lowest first: shared config file, then a `shared` object in textlint options, then
+  // the `overrides` that match this file, then the rule's own textlint options. Each layer is merged
+  // key by key — replacing the object wholesale would silently drop an `enabled: false` set by a
+  // lower layer.
   const fileRules = sharedFile.config.rules as Record<string, Record<string, unknown>>;
   const sharedRules = validRulesOf(shared?.rules);
-  const mergedRules: Record<string, Record<string, unknown>> = {};
+  const baseRules: Record<string, Record<string, unknown>> = {};
   for (const id of new Set([...Object.keys(fileRules), ...Object.keys(sharedRules)])) {
-    mergedRules[id] = { ...fileRules[id], ...sharedRules[id] };
+    baseRules[id] = { ...fileRules[id], ...sharedRules[id] };
   }
+  // `sharedFile.config` is already a validated `SteAiConfig` (every field present, via
+  // `resolveConfig` in `shared-config.ts`) — a strict subtype of the more-optional
+  // `SteAiConfigInput`, so no assertion is needed to spread it here.
+  const fileConfig = resolveConfigForFile(
+    { ...sharedFile.config, ...shared, rules: baseRules },
+    filePath,
+    resolvedBaseDir,
+  );
+  const mergedRules = { ...(fileConfig.rules as Record<string, Record<string, unknown>>) };
   // Empty own-option bags carry no keys to merge. Non-empty bags are already aggregated across all
   // invoked rules by the Document-run coordinator before this function is called.
   for (const [id, options] of perRuleOptions) {
     if (Object.keys(options).length === 0) continue;
     mergedRules[id] = { ...mergedRules[id], ...options };
   }
+  // The lowest layer: a fast-default-off rule that no layer above names stays off. See
+  // `FAST_DEFAULT_OFF` for why, and for what counts as naming it.
+  for (const id of FAST_DEFAULT_OFF) {
+    if (mergedRules[id] === undefined) mergedRules[id] = { enabled: false };
+  }
 
   const config: SteAiConfigInput = {
-    // `sharedFile.config` is already a validated `SteAiConfig` (every field present, via
-    // `resolveConfig` in `shared-config.ts`) — a strict subtype of the more-optional
-    // `SteAiConfigInput`, so no assertion is needed to spread it here.
-    ...sharedFile.config,
-    ...shared,
+    ...fileConfig,
     rules: mergedRules,
+    // Already applied above, below the rule's own options. Applying them again in `analyseText`
+    // would put them above those options.
+    overrides: [],
   };
 
   return analyseText(text, {

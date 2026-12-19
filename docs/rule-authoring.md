@@ -31,7 +31,7 @@ const meta: RuleMetadata = {
   sourceRef: 'provisional:docs/provisional-rules.md#my-rule',
   kind: 'deterministic',
   appliesTo: ['procedural'], // or ['descriptive'], or both
-  defaultSeverity: 'warning',
+  defaultSeverity: 'warning', // the severity of this rule's deterministic findings
   fixable: false,
   inspectsProtectedRegions: false, // true only if the rule must read literals
   description: 'One paragraph: what it triggers on, and what it deliberately does not.',
@@ -76,7 +76,7 @@ The runner applies these after your rule returns, so do not try them:
 
 | Do not | Because |
 | --- | --- |
-| set `severity` | `buildDiagnostic()` applies the policy, and the runner applies user overrides |
+| set `severity` | `buildDiagnostic()` applies `defaultSeverity`, and the runner applies overrides |
 | check whether a span is protected | the runner drops diagnostics that point only at protected content |
 | decide whether a fix may be applied | `gateFix()` runs on every fix, unconditionally |
 | suppress `review-required` | the diagnostic policy decides |
@@ -156,12 +156,12 @@ Use `sentence.masked` for `passage`. Do not use `sentence.raw`, except when the 
 3. **protected content** — the same wording inside inline code, a fence, a URL, or a path is ignored.
 4. **options** — each option changes behaviour, and `{}` parses.
 5. **fix** — the fix text is exact, and the refusal cases produce no fix.
-6. **admonition** — nothing is fixed inside a warning.
+6. **admonition** — with the default settings, nothing is fixed inside a warning.
 
 Then check the corpus-wide invariants still hold:
 
 ```bash
-vp test test/fixtures      # no diagnostic lands in a code fence; no fix lands in an admonition
+vp test test/fixtures      # no diagnostic lands in a code fence; with the default settings, no fix lands in an admonition
 vp test test/architecture  # boundaries intact
 ```
 

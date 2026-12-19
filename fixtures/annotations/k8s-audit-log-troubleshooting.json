@@ -1,7 +1,6 @@
 {
   "fixtureId": "k8s-audit-log-troubleshooting",
   "original": "original/k8s-audit-log-troubleshooting.md",
-  "compliant": "compliant/k8s-audit-log-troubleshooting.md",
   "split": "dev",
   "changes": [
     {

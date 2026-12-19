@@ -2,7 +2,7 @@ import { TextlintKernel } from '@textlint/kernel';
 import type { TextlintPluginCreator } from '@textlint/types';
 import markdownPluginModule from '@textlint/textlint-plugin-markdown';
 import textPluginModule from '@textlint/textlint-plugin-text';
-import type { TextlintRuleModule } from '@textlint/types';
+import type { TextlintRuleModule, TextlintRuleOptions } from '@textlint/types';
 import { describe, expect, it, beforeEach } from 'vite-plus/test';
 import { z } from 'zod';
 
@@ -51,6 +51,7 @@ const markdownPlugin = asTextlintPluginCreator(
 const textPlugin = asTextlintPluginCreator(textPluginModule, '@textlint/textlint-plugin-text');
 import { clearAnalysisCache } from '../../src/textlint/adapter.js';
 import { createSteTextlintRule } from '../../src/textlint/adapter.js';
+import { FAST_DEFAULT_OFF } from '../../src/textlint/fast-defaults.js';
 import { rules, rulesConfig } from '../../src/textlint/preset.js';
 
 /**
@@ -95,6 +96,25 @@ beforeEach(() => {
   clearAnalysisCache();
 });
 
+/** How many `abbreviation-introduction` findings textlint reports with these rule options. */
+async function lintAbbreviationCount(ruleOptions: boolean | TextlintRuleOptions): Promise<number> {
+  const result = await kernel.lintText('The ZQX module failed.\n', {
+    ...options([]),
+    rules: [
+      {
+        ruleId: 'abbreviation-introduction',
+        rule: createSteTextlintRule('abbreviation-introduction'),
+        options: ruleOptions,
+      },
+    ],
+  });
+  return result.messages.filter((m) => m.ruleId === 'abbreviation-introduction').length;
+}
+
+function sharedAbbreviation(enabled: boolean) {
+  return { rules: { 'abbreviation-introduction': { enabled } } };
+}
+
 describe('textlint lint run', () => {
   it('performs one complete analysis with every invoked rule option represented', async () => {
     const starts: ReadonlyMap<string, Readonly<Record<string, unknown>>>[] = [];
@@ -107,7 +127,10 @@ describe('textlint lint run', () => {
       rules: selected.map((ruleId) => ({
         ruleId,
         rule: createSteTextlintRule(ruleId, observer),
-        options: ruleId === 'abbreviation-introduction' ? { additionalWellKnown: ['ASD'] } : true,
+        options:
+          ruleId === 'abbreviation-introduction'
+            ? { enabled: true, additionalWellKnown: ['ASD'] }
+            : true,
       })),
     });
 
@@ -115,7 +138,10 @@ describe('textlint lint run', () => {
       false,
     );
     expect(starts).toHaveLength(1);
-    expect(starts[0]?.get('abbreviation-introduction')).toEqual({ additionalWellKnown: ['ASD'] });
+    expect(starts[0]?.get('abbreviation-introduction')).toEqual({
+      enabled: true,
+      additionalWellKnown: ['ASD'],
+    });
     expect(starts[0]?.get('no-contractions')).toEqual({});
   });
 
@@ -169,6 +195,34 @@ describe('textlint lint run', () => {
     expect(starts).toHaveLength(2);
   });
 
+  it('runs an explicitly enabled deep pass as one shared analysis', async () => {
+    const starts: ReadonlyMap<string, Readonly<Record<string, unknown>>>[] = [];
+    const observer = {
+      analysisStarted: (configuredRules: (typeof starts)[number]) => starts.push(configuredRules),
+    };
+    const configured = [
+      ['passive-voice-candidate', { requireByAgent: true }],
+      ['noun-cluster-candidate', { maxClusterLength: 5 }],
+      ['ambiguous-pronoun-candidate', { minAntecedents: 3 }],
+    ] as const;
+
+    await kernel.lintText('The control module status is checked by the service.\n', {
+      ...options([]),
+      rules: configured.map(([ruleId, ruleOptions]) => ({
+        ruleId,
+        rule: createSteTextlintRule(ruleId, observer),
+        options: ruleOptions,
+      })),
+    });
+
+    expect(starts).toHaveLength(1);
+    expect(starts[0]).toHaveLength(14);
+    for (const [ruleId, ruleOptions] of configured) {
+      expect(starts[0]?.get(ruleId)).toEqual(ruleOptions);
+    }
+    expect(starts[0]?.get('no-contractions')).toEqual({ enabled: false });
+  });
+
   it('isolates simultaneous document lifecycles and their rule options', async () => {
     const starts: ReadonlyMap<string, Readonly<Record<string, unknown>>>[] = [];
     const observer = {
@@ -181,7 +235,7 @@ describe('textlint lint run', () => {
           {
             ruleId: 'abbreviation-introduction',
             rule: createSteTextlintRule('abbreviation-introduction', observer),
-            options: { additionalWellKnown: [known] },
+            options: { enabled: true, additionalWellKnown: [known] },
           },
         ],
       });
@@ -194,7 +248,23 @@ describe('textlint lint run', () => {
     expect(
       starts.map((configuredRules) => configuredRules.get('abbreviation-introduction')),
     ).toEqual(
-      expect.arrayContaining([{ additionalWellKnown: ['ASD'] }, { additionalWellKnown: ['MIT'] }]),
+      expect.arrayContaining([
+        { enabled: true, additionalWellKnown: ['ASD'] },
+        { enabled: true, additionalWellKnown: ['MIT'] },
+      ]),
+    );
+  });
+
+  it('keeps abbreviation-introduction off until a configuration layer turns it on', async () => {
+    // Off: the bundled pack's default, and options that do not name `enabled`.
+    expect(await lintAbbreviationCount(true)).toBe(0);
+    expect(await lintAbbreviationCount({ minLength: 3 })).toBe(0);
+    // On: the rule's own options, or the shared configuration.
+    expect(await lintAbbreviationCount({ enabled: true })).toBe(1);
+    expect(await lintAbbreviationCount({ shared: sharedAbbreviation(true) })).toBe(1);
+    // An unrelated option does not override a shared disable.
+    expect(await lintAbbreviationCount({ shared: sharedAbbreviation(false), minLength: 3 })).toBe(
+      0,
     );
   });
 
@@ -556,6 +626,32 @@ describe('run-level notices, reported once regardless of which rules are enabled
     expect(notices).toHaveLength(1);
   });
 
+  it('reports an unknown shared rule id once through an enabled handler', async () => {
+    const shared = { rules: { 'not-a-real-rule': { enabled: true } } };
+    const result = await kernel.lintText(text, {
+      ext: '.md',
+      plugins: [{ pluginId: 'markdown', plugin: markdownPlugin }],
+      rules: [
+        {
+          ruleId: 'unapproved-vocabulary',
+          rule: mustGetRule('unapproved-vocabulary'),
+          options: { shared },
+        },
+        {
+          ruleId: 'no-contractions',
+          rule: mustGetRule('no-contractions'),
+          options: { shared },
+        },
+      ],
+    });
+    const notices = result.messages.filter((message) =>
+      message.message.includes('unknown-rule-id'),
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.message).toContain('not-a-real-rule');
+    expect(['unapproved-vocabulary', 'no-contractions']).toContain(notices[0]?.ruleId);
+  });
+
   it('surfaces distinct notices from different rules, not just whichever ran first', async () => {
     // Found in external review of PR #73, on the fix above: `getAnalysis` computes a config
     // scoped to whichever rule is calling it, so two rules can genuinely compute *different*
@@ -575,7 +671,7 @@ describe('run-level notices, reported once regardless of which rules are enabled
         {
           ruleId: 'abbreviation-introduction',
           rule: mustGetRule('abbreviation-introduction'),
-          options: { minLength: 8, maxLength: 3 },
+          options: { enabled: true, minLength: 8, maxLength: 3 },
         },
       ],
     });
@@ -593,7 +689,7 @@ describe('run-level notices, reported once regardless of which rules are enabled
         {
           ruleId: 'abbreviation-introduction',
           rule: mustGetRule('abbreviation-introduction'),
-          options: { minLength: 8, maxLength: 3 },
+          options: { enabled: true, minLength: 8, maxLength: 3 },
         },
         {
           ruleId: 'punctuation-constraints',
@@ -637,9 +733,19 @@ describe('run-level notices, reported once regardless of which rules are enabled
 });
 
 describe('preset shape', () => {
-  it('exposes one rule module per core rule and enables them all by default', () => {
+  it('exposes every rule and keeps semantic candidate generators opt-in', () => {
+    // The preset starts every rule on in textlint, so textlint always runs each rule module. The
+    // three candidate generators start off one layer lower, in the shared configuration merge
+    // (`FAST_DEFAULT_OFF`), so a `.ste-ai.json` entry can turn them on. The pack's `enabled`
+    // decides every other rule in the same merge, so `.ste-ai.json` can also turn on a rule that
+    // the pack turns off. `test/e2e/fast-default-candidates.test.ts` runs both cases.
     expect(Object.keys(rules)).toHaveLength(14);
-    expect(Object.values(rulesConfig).every((v) => v === true)).toBe(true);
+    expect(Object.values(rulesConfig).every((on) => on === true)).toBe(true);
+    expect([...FAST_DEFAULT_OFF].toSorted()).toEqual([
+      'ambiguous-pronoun-candidate',
+      'noun-cluster-candidate',
+      'passive-voice-candidate',
+    ]);
     for (const rule of Object.values(rules)) {
       expect(typeof rule).toBe('object');
       expect('linter' in rule && 'fixer' in rule).toBe(true);

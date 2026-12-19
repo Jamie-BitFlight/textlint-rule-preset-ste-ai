@@ -1,4 +1,9 @@
-import { resolveConfig, type SteAiConfig, type SteAiConfigInput } from '../core/config.js';
+import {
+  categorySeverity,
+  resolveConfigForFile,
+  type SteAiConfig,
+  type SteAiConfigInput,
+} from '../core/config.js';
 import { analyseDocument, prepareDocument, STRUCTURAL_MARKER_KINDS } from '../core/document.js';
 import {
   type ProtectedPatternRejection,
@@ -6,7 +11,9 @@ import {
   screenExtraPatterns,
 } from '../core/protected-regions.js';
 import { runDeterministicRules } from '../core/runner.js';
-import { defaultStructureOptions, detectMode, type StructureOptions } from '../core/structure.js';
+import { nlpGatesEnabled } from '../core/nlp-gates.js';
+import { sentenceOpensImperative, sentencesOpenImperative } from '../core/pos-tags.js';
+import { defaultStructureOptions, type StructureOptions } from '../core/structure.js';
 import {
   applySuppressions,
   DIRECTIVE_TEXT_REASON,
@@ -14,7 +21,7 @@ import {
   refuseInAdmonition,
   scanSuppressions,
 } from '../core/suppressions.js';
-import { maskRanges, mergeRanges } from '../core/text.js';
+import { indexRanges, maskRanges, mergeRanges, rangesNear, type RangeIndex } from '../core/text.js';
 import type {
   AnalysedDocument,
   BlockKind,
@@ -29,11 +36,11 @@ import type {
   SuppressionDirective,
   SuppressionRecord,
   TextBlock,
+  TextMode,
 } from '../core/types.js';
 import { deterministicRules } from '../deterministic/index.js';
-import { LlamaCppClient } from '../model-client/llama-client.js';
 import type { ModelTransport } from '../model-client/types.js';
-import { readMarkdownUnitsSync } from '../reader/markdown-reader.js';
+import { readMarkdownUnitsSync, scannedCodeRanges } from '../reader/markdown-reader.js';
 import { readPlainTextUnitsSync } from '../reader/plain-text-reader.js';
 import type { TextUnit } from '../reader/types.js';
 import { resolveRulePack, verifiedAuthority } from '../rule-pack/loader.js';
@@ -42,7 +49,7 @@ import {
   semanticNotRunNoticeMessage,
   undecidedCandidateReasonMessage,
 } from '../semantic/analyse.js';
-import { SemanticBroker, type SemanticBrokerDeps } from '../semantic/broker.js';
+import type { SemanticBrokerDeps } from '../semantic/broker.js';
 import { resolveOverlappingFixes } from '../core/runner.js';
 
 /**
@@ -74,10 +81,11 @@ function readerBlocksFor(
   sourceDoc: SourceDocument,
   structureOptions: StructureOptions,
   regions: ReturnType<typeof prepareDocument>['regions'],
+  scanCodeBlockLanguages: readonly string[],
 ): readonly TextBlock[] {
   const units: readonly TextUnit[] =
     sourceDoc.format === 'markdown'
-      ? readMarkdownUnitsSync(sourceDoc, false)
+      ? readMarkdownUnitsSync(sourceDoc, false, scanCodeBlockLanguages)
       : readPlainTextUnitsSync(sourceDoc);
 
   // Same extraction `analyseDocument` runs for its own `fullMask`, computed here too because a
@@ -89,7 +97,25 @@ function readerBlocksFor(
     regions.filter((r) => r.opaque && !STRUCTURAL_MARKER_KINDS.has(r.kind)).map((r) => r.range),
   );
 
-  return units.map((unit) => unitToBlock(unit, structureOptions, opaqueContentRanges));
+  const opaqueIndex = indexRanges(opaqueContentRanges);
+  const masked = units.map((unit) => maskUnitContent(unit, opaqueIndex));
+  const needsClassification = units.map((unit) => unit.kind !== 'heading');
+  const classificationInputs = masked.filter((_, index) => needsClassification[index]);
+  const extraVerbs = structureOptions.extraImperativeVerbs;
+  // The batch shares one lexicon scope and classifies a repeated text once. With the gates off, each
+  // text is classified on its own, so the differential test also covers the batch.
+  const classifications = nlpGatesEnabled()
+    ? sentencesOpenImperative(classificationInputs, extraVerbs)
+    : classificationInputs.map((text) => sentenceOpensImperative(text, extraVerbs));
+  let classificationIndex = 0;
+  return units.map((unit, index) => {
+    const mode: TextMode = needsClassification[index]
+      ? classifications[classificationIndex++]
+        ? 'procedural'
+        : 'descriptive'
+      : unit.mode;
+    return unitToBlock(unit, mode);
+  });
 }
 
 /**
@@ -139,19 +165,11 @@ const UNIT_KIND_TO_BLOCK_KIND: Readonly<Record<string, BlockKind>> = {
  * title.`` — was misclassified `procedural` as a result. Layering `opaqueContentRanges` on top of
  * `unit.masked` fixes this without disturbing the blockquote-marker masking.
  */
-function unitToBlock(
-  unit: TextUnit,
-  structureOptions: StructureOptions,
-  opaqueContentRanges: readonly SourceRange[],
-): TextBlock {
+function unitToBlock(unit: TextUnit, mode: TextMode): TextBlock {
   const kind = UNIT_KIND_TO_BLOCK_KIND[unit.kind];
   if (kind === undefined) {
     throw new Error(`No BlockKind mapping for reader unit kind "${unit.kind}" (unit ${unit.id}).`);
   }
-  const mode =
-    kind === 'heading'
-      ? unit.mode
-      : detectMode(maskUnitContent(unit, opaqueContentRanges), structureOptions);
   return {
     id: unit.id,
     kind,
@@ -172,8 +190,8 @@ function unitToBlock(
  * from 0 at `unit.range.start`. `maskRanges` is idempotent on characters `unit.masked` already
  * masked, so this only ever adds masking, never removes the reader's own blockquote-marker mask.
  */
-function maskUnitContent(unit: TextUnit, opaqueContentRanges: readonly SourceRange[]): string {
-  const local = opaqueContentRanges
+function maskUnitContent(unit: TextUnit, index: RangeIndex): string {
+  const local = rangesNear(index, unit.range.start, unit.range.end)
     .map((r) => ({ start: r.start - unit.range.start, end: r.end - unit.range.start }))
     .filter((r) => r.end > 0 && r.start < unit.masked.length)
     .map((r) => ({ start: Math.max(0, r.start), end: Math.min(unit.masked.length, r.end) }));
@@ -240,8 +258,9 @@ function prepareRun(
   /** One per refused `extraProtectedPatterns` entry. Empty for a configuration with none. */
   readonly patternNotices: readonly RunNotice[];
 } {
-  const config = resolveConfig(options.config ?? {});
-  const pack = resolveRulePack(config.rulePack, options.baseDir ?? process.cwd());
+  const baseDir = options.baseDir ?? process.cwd();
+  const config = resolveConfigForFile(options.config ?? {}, options.path, baseDir);
+  const pack = resolveRulePack(config.rulePack, baseDir);
   const format = options.format ?? 'markdown';
 
   const sourceDoc: SourceDocument = {
@@ -259,12 +278,20 @@ function prepareRun(
   const protectedRegionOptions: Partial<ProtectedRegionOptions> = {
     approvedTerms: [...config.approvedTerms, ...pack.approvedTechnicalTerms],
     extraPatterns: screenedPatterns.accepted,
+    ...(format === 'markdown' && config.codeBlocks.scanLanguages.length > 0
+      ? { scannedCode: scannedCodeRanges(text, config.codeBlocks.scanLanguages) }
+      : {}),
   };
   const preparation = prepareDocument(sourceDoc, protectedRegionOptions);
   const document = analyseDocument(sourceDoc, {
     protectedRegions: protectedRegionOptions,
     structure: structureOptions,
-    blocks: readerBlocksFor(sourceDoc, structureOptions, preparation.regions),
+    blocks: readerBlocksFor(
+      sourceDoc,
+      structureOptions,
+      preparation.regions,
+      config.codeBlocks.scanLanguages,
+    ),
     preparation,
   });
 
@@ -587,7 +614,7 @@ function undecidedCandidateDiagnostics(
         ruleId: candidate.ruleId,
         ruleStatus,
         category: 'review-required' as const,
-        severity: config.diagnostics.severity['review-required'],
+        severity: categorySeverity(config.diagnostics, 'review-required'),
         message: undecidedCandidateReasonMessage(candidate.reason),
         range: candidate.range,
         producedBy: 'deterministic' as const,
@@ -624,28 +651,16 @@ export async function analyseText(
 
   // Overlap resolution is deferred to the merged, post-suppression list below. It has to see the
   // semantic fixes anyway, and a withheld finding must not veto a surviving finding's fix.
-  const transport: ModelTransport =
-    options.transport ??
-    new LlamaCppClient({
-      endpoint: config.semantic.endpoint,
-      requestTimeoutMs: config.semantic.requestTimeoutMs,
-      ...(config.semantic.apiKey === undefined ? {} : { apiKey: config.semantic.apiKey }),
-    });
-
-  const broker = new SemanticBroker(config.semantic, { transport, ...options.brokerDeps });
-
-  const semantic = await analyseSemantically({
-    doc: document,
-    candidates: pass.candidates,
-    broker,
-    config: config.semantic,
-    policy: config.diagnostics,
-    autofix: config.autofix,
-    // The authority the linter acts on, not the authority the pack claims for itself. An
-    // untrusted pack's findings are reported as `supplementary`, never `normative`.
-    ruleStatus: verifiedAuthority(pack, config.trustedRulePackIds),
-    ...(options.signal === undefined ? {} : { signal: options.signal }),
-  });
+  const semantic = config.semantic.enabled
+    ? await runSemanticAnalysis(document, pass.candidates, config, pack, options)
+    : {
+        ...undecidedCandidateDiagnostics(
+          pass.candidates,
+          config,
+          verifiedAuthority(pack, config.trustedRulePackIds),
+        ),
+        traces: [],
+      };
 
   const suppressed = suppressDiagnostics(
     document,
@@ -681,4 +696,35 @@ export async function analyseText(
     pack,
     config,
   };
+}
+
+async function runSemanticAnalysis(
+  document: AnalysedDocument,
+  candidates: readonly CandidatePassage[],
+  config: SteAiConfig,
+  pack: RulePack,
+  options: AnalyseTextOptions,
+) {
+  const [{ LlamaCppClient }, { SemanticBroker }] = await Promise.all([
+    import('../model-client/llama-client.js'),
+    import('../semantic/broker.js'),
+  ]);
+  const transport: ModelTransport =
+    options.transport ??
+    new LlamaCppClient({
+      endpoint: config.semantic.endpoint,
+      requestTimeoutMs: config.semantic.requestTimeoutMs,
+      ...(config.semantic.apiKey === undefined ? {} : { apiKey: config.semantic.apiKey }),
+    });
+  const broker = new SemanticBroker(config.semantic, { transport, ...options.brokerDeps });
+  return analyseSemantically({
+    doc: document,
+    candidates,
+    broker,
+    config: config.semantic,
+    policy: config.diagnostics,
+    autofix: config.autofix,
+    ruleStatus: verifiedAuthority(pack, config.trustedRulePackIds),
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+  });
 }

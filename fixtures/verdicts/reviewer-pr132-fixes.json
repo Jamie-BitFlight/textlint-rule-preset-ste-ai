@@ -1,0 +1,21 @@
+{
+  "reviewer": "agent-pr132-review-fixes-2026-12-09",
+  "reviewerKind": "agent",
+  "verdicts": {
+    "curl-url-option-reference": [
+      {
+        "passageId": "one-instruction-per-sentence:s10",
+        "ruleId": "one-instruction-per-sentence",
+        "evaluatorId": "one-instruction-per-sentence",
+        "quote": "Specify a URL to fetch or send data to.",
+        "span": {
+          "start": 514,
+          "end": 553
+        },
+        "verdict": "non-violation",
+        "reason": "There is one instruction, 'Specify a URL'. 'to fetch or send data to' is a purpose clause that names two uses of the URL, not a second action for the reader.",
+        "reviewerConfidence": 0.97
+      }
+    ]
+  }
+}

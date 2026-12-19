@@ -1,7 +1,6 @@
 {
   "fixtureId": "node-cli-hard-negative",
   "original": "original/node-cli-hard-negative.md",
-  "compliant": "compliant/node-cli-hard-negative.md",
   "split": "heldout",
   "changes": [
     {

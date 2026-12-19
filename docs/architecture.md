@@ -53,7 +53,7 @@ The stated direction (issue #25) is a pluggable `DocumentReader`. There is one i
 
 The readers feed a prose checker that does not depend on the reader. The rule contract described further down already qualifies as reader-agnostic. It reads only `sentence.masked` and `sentence.words`. It never reads the raw document. Positions would then trace back through the reader's own AST. They would not trace back through hand-rolled offsets.
 
-This work is in progress on this branch. Someone is implementing it separately from this document. Nothing below reflects that change yet. The pipeline that follows is what actually runs today.
+This work is in progress on this branch. It is being implemented separately from this document. Nothing below reflects that change yet. The pipeline that follows is what actually runs today.
 
 ```
 raw text
@@ -133,7 +133,7 @@ There are five categories. They are deliberately distinct. A reader can then see
 
 ## Semantic subsystem
 
-Rules never issue HTTP requests. They emit `CandidatePassage` values. One `SemanticBroker` decides whether to call a model. It also decides when and how often.
+Rules never issue HTTP requests. They emit `CandidatePassage` values. With `semantic.enabled` false, `analyseText` does not create a broker. The candidates become `review-required` diagnostics from the deterministic pass. Otherwise, one `SemanticBroker` decides whether to call a model. It also decides when and how often.
 
 ```
 CandidatePassage[]
@@ -179,13 +179,13 @@ There are two gates. Both are mandatory.
 2. **`gateFix()`** refuses a fix in any of the cases below.
    - Autofix is off.
    - The rule is not `fixable`.
-   - The span sits in any admonition (`danger`, `warning`, `caution` or `note`).
+   - The span sits in an admonition (`danger`, `warning`, `caution` or `note`), and `autofix.allowInAdmonitions` is false. That is the default.
    - The span overlaps a protected region.
    - A `semantic-gated` fix is not explicitly permitted.
 
 `checkFixSafety` first normalises negative contractions. It also normalises register variants of ordering words, such as `whilst` and `while`, or `prior to` and `before`. So the check compares _relations_ and not spellings.
 
-`autofix.allowInAdmonitions` is typed `z.literal(false)`. The refusal is explicit and testable. It is not implicit.
+When `gateFix` refuses a fix inside an admonition, the reason names the admonition. The semantic fix path in `src/semantic/analyse.ts` uses the same option.
 
 A semantic rewrite needs more than that. It needs an **independent** `rewrite-equivalence` request. The evaluator's own `meaningPreserved` flag is not enough. That flag comes from the same call that proposed the change. Every protected literal in the span must also survive verbatim.
 
@@ -203,7 +203,7 @@ Consequences:
 
 Some per-document configuration cannot be expressed per rule in textlint. This covers the rule pack, the semantic service, the autofix policy and protected terminology. The core reads it from a shared file. See [`configuration.md`](./configuration.md). Option layers merge key by key, lowest first. The order is the shared file, then the `shared` override, then the rule's own textlint options. Replacing an object wholesale would drop an `enabled: false` set by a lower layer. A test covers this.
 
-## Document reader — design note (implemented, the async `DocumentReader` interface below since removed)
+## Document reader — design note (implemented: the async `DocumentReader` interface below since removed)
 
 **Status.** The note below predates the implementation. Nobody updated it once the work landed. The work landed in pull request #32. A follow-on stage then wired the reader into `analysis`. Read the note as a historical record of the reasoning. It does not describe today's `src/reader/` module. Three things it proposed did not survive contact with the constraints that §3 and the code itself already state:
 
@@ -256,7 +256,7 @@ Today the _rule_ builds the id of a candidate's diagnostic. The code is `` `${sp
 
 I checked this against the real package tree. I did not assume it.
 
-- `@textlint/markdown-to-ast` is already resolved in `node_modules`. It is a dependency of `@textlint/textlint-plugin-markdown`. The `textlint` package depends on that plugin for its own Markdown support. Here `textlint` is a devDependency. Its range is `>=13`. It is an **optional** peer per `package.json`. So `@textlint/markdown-to-ast` is _not_ currently part of the runtime dependency graph of this package. `textlint` is optional. So an installer of `textlint-rule-preset-ste-ai` alone does not necessarily get it. Depending on it directly in `dependencies` is a real, new cost. It is not a free ride. I want to be honest about that. I will not claim that it costs nothing because it happens to be on disk in this dev tree.
+- `@textlint/markdown-to-ast` is already resolved in `node_modules`. It is a dependency of `@textlint/textlint-plugin-markdown`. The `textlint` package depends on that plugin for its own Markdown support. Here `textlint` is a devDependency. Its peer range is `>=13`. The peer is **optional** per `package.json`. So `@textlint/markdown-to-ast` is _not_ currently part of the runtime dependency graph of this package. `textlint` is optional. So an installer of `textlint-rule-preset-ste-ai` alone does not necessarily get it. Depending on it directly in `dependencies` is a real, new cost. It is not a free ride. I want to be honest about that. I will not claim that it costs nothing because it happens to be on disk in this dev tree.
 - What it buys: a reader built on it uses the `TxtNode` shape from `@textlint/ast-node-types`. That package is already a real transitive runtime dependency, through `sentence-splitter`. A node carries `range: readonly [number, number]` and `loc`. The textlint kernel builds this same tree. The adapter throws it away today, as the paragraph above this section says. So the reader and the textlint integration share one node shape. There is no second tree convention (mdast) next to it.
 - The version pinned inside `markdown-to-ast` is old. It uses `unified@9.2.2`, `remark-parse@9.0.0` and `mdast-util-from-markdown@0.8.5`. Current `remark` uses `unified@11`. I checked whether this matters for what this reader needs. The needs are offsets, node kinds and determinism. It does not matter. The position contract (`node.range`) has been stable across that whole range of versions. A parse is pure. It has no input or output. It has no clock. It has no locale dependence. The age would matter if this project wanted streaming or plugin composition from the modern `unified` ecosystem. It does not need that. The reader just walks a tree once.
 - **Determinism, checked and not assumed:** two `parse()` calls over the same string produced byte-identical `JSON.stringify` output. I ran them directly against the installed copy in this tree. No further verification should be needed before relying on this claim. But I did not want to assert it from documentation.
@@ -385,7 +385,7 @@ This is a small gap, and it is containable. The AST still gives the exact byte r
 
 ### 6. Issue #11's ground truth (`fixtures/verdicts/`)
 
-I checked this and did not assume it. There are 4 reviewer files. There are 18 source documents in `fixtures/original/`. Verdicts are keyed by `(ruleId, span, quote)`, exactly as described. One example is `{"passageId":"passive-voice-candidate:s3:399","span":{"start":399,"end":409},"quote":"is deleted",...}` in `fixtures/verdicts/reviewer-d.json`.
+I checked this and did not assume it. Each reviewer run is one file in `fixtures/verdicts/`, and the source documents are in `fixtures/original/`. Verdicts are keyed by `(ruleId, span, quote)`, exactly as described. One example is `{"passageId":"passive-voice-candidate:s3:399","span":{"start":399,"end":409},"quote":"is deleted",...}` in `fixtures/verdicts/reviewer-d.json`.
 
 **Suppose migrating a document to the new reader moves any span that the corpus already covers. That is a trigger to re-review every verdict keyed against that document. A span-remapping script should not paper over it.** A verdict is a judgement about one specific quoted passage. The reviewer named on the record recorded it. These are agent runs, per `reviewerKind`. See [`fixtures.md`](./fixtures.md#how-the-adjudication-was-run). Suppose the new reader reports the "same" finding two characters to the left. A cause could be that the leading space of a table cell is now excluded from its `Str` child. The old regex scanner included it. Then the quote that the reviewer judged may no longer be the quote that the tool now reports. Silently rewriting `span` to match would assert something false. It would claim that the reviewer verified something they did not look at.
 

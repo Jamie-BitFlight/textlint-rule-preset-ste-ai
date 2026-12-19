@@ -16,6 +16,7 @@ The pstack skills in `.claude/skills/` and the two pstack agents in `.claude/age
 | `run_in_background: true` | Omit the field. Agents run in the background by default. |
 | `resume` | Send the earlier agent a message with `SendMessage`. The agent continues with its context and its worktree. Do not start a new agent to replace an agent that made progress. |
 | `file_attachments` | Put the paths in the brief. |
+| `scripts/watch-pr/watch-pr` (the `babysit` and `shipping` playbooks) | Do not run it. It calls `gh pr` and the GitHub GraphQL API, and a Claude Code cloud session refuses both. Call `subscribe_pr_activity` for the pull request. Read its state with the `gh api repos/...` routes. |
 | An instruction to run another pstack skill | Read `.claude/skills/<name>/SKILL.md` and do its steps. |
 
 ## Models

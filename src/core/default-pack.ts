@@ -296,7 +296,9 @@ export const provisionalRulePack: RulePack = deepFreeze({
       ruleId: 'abbreviation-introduction',
       status: 'provisional',
       sourceRef: 'provisional:docs/provisional-rules.md#abbreviation-introduction',
-      enabled: true,
+      // Off by default: its findings are mostly noise in short texts such as chat replies, where
+      // each reply counts as a new document. Turn it on per project.
+      enabled: false,
     },
     {
       ruleId: 'number-unit-format',

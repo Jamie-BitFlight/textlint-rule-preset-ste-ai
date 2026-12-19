@@ -1,7 +1,6 @@
 {
   "fixtureId": "zephyr-dependency-setup",
   "original": "original/zephyr-dependency-setup.md",
-  "compliant": "compliant/zephyr-dependency-setup.md",
   "split": "dev",
   "changes": [
     {

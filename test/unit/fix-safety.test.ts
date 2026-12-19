@@ -97,6 +97,24 @@ describe('gateFix', () => {
         })?.reason,
       ).toContain(`${admonition} admonition`);
     });
+
+    it(`allows a fix inside a ${admonition} admonition when allowInAdmonitions is true`, () => {
+      const at = doc.text.lastIndexOf('Utilise');
+      expect(
+        gateFix({
+          doc,
+          fix: {
+            range: { start: at, end: at + 7 },
+            text: 'Use',
+            rationale: 'r',
+            safety: 'deterministic-meaning-preserving',
+          },
+          admonition,
+          ruleFixable: true,
+          autofix: autofixPolicySchema.parse({ allowInAdmonitions: true }),
+        }),
+      ).toBeNull();
+    });
   }
 
   it('refuses a fix that overlaps a protected region', () => {
@@ -172,8 +190,8 @@ describe('gateFix', () => {
     ).toContain('does not declare a fix');
   });
 
-  it('allowInAdmonitions cannot be set to true', () => {
-    expect(autofixPolicySchema.safeParse({ allowInAdmonitions: true }).success).toBe(false);
+  it('allowInAdmonitions defaults to false', () => {
+    expect(autofixPolicySchema.parse({}).allowInAdmonitions).toBe(false);
   });
 });
 

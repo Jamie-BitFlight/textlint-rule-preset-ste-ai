@@ -69,6 +69,19 @@ function equalStringArrays(left: readonly string[], right: readonly string[]): b
   return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
+function equalRangeLists(
+  left: readonly SourceRange[] | undefined,
+  right: readonly SourceRange[] | undefined,
+): boolean {
+  if (left === undefined || right === undefined) return left === right;
+  return (
+    left.length === right.length &&
+    left.every(
+      (range, index) => range.start === right[index]?.start && range.end === right[index]?.end,
+    )
+  );
+}
+
 export interface AnalyseOptions {
   readonly protectedRegions?: Partial<ProtectedRegionOptions>;
   readonly structure?: Partial<StructureOptions>;
@@ -214,7 +227,8 @@ export function analyseDocument(
       preparation.format !== doc.format ||
       preparedOptions.format !== expectedProtectedOptions.format ||
       !equalStringArrays(preparedOptions.approvedTerms, expectedProtectedOptions.approvedTerms) ||
-      !equalStringArrays(preparedOptions.extraPatterns, expectedProtectedOptions.extraPatterns)
+      !equalStringArrays(preparedOptions.extraPatterns, expectedProtectedOptions.extraPatterns) ||
+      !equalRangeLists(preparedOptions.scannedCode, expectedProtectedOptions.scannedCode)
     ) {
       throw new Error('Document preparation does not belong to this source and configuration.');
     }

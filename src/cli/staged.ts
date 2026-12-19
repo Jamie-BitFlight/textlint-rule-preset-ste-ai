@@ -74,12 +74,10 @@ export function stagedProse(cwd: string = process.cwd()): StagedSelection {
   );
   if (names.length === 0) return { sources: [], skipped: [] };
 
-  // `git ls-files --stage` prints `<mode> <object> <stage>\t<path>` for each index entry. The
-  // `:(literal)` magic keeps a name that holds a glob character from matching any other file.
+  // `git ls-files --stage` prints `<mode> <object> <stage>\t<path>` for each index entry. It gets the
+  // same pathspecs, not the staged names, so a large commit cannot pass the argument-length limit.
   const entries = new Map<string, { mode: string; object: string }>();
-  for (const line of splitNul(
-    git(['ls-files', '--stage', '-z', '--', ...names.map((name) => `:(literal)${name}`)], top),
-  )) {
+  for (const line of splitNul(git(['ls-files', '--stage', '-z', '--', ...STAGED_PATHSPECS], top))) {
     const tab = line.indexOf('\t');
     const [mode = '', object = '', stage = ''] = line.slice(0, tab).split(' ');
     if (stage === '0') entries.set(line.slice(tab + 1), { mode, object });

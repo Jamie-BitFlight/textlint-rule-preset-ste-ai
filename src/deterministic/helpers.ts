@@ -440,7 +440,10 @@ export interface ShadowedTerm {
  *
  * An entry is shadowed only when it collides with a pack term **and** disagrees with it
  * (`valuesEqual`). An agreeing entry is redundant, not contradictory, and is kept. The pack's entry
- * wins, which keeps the behaviour that was already in effect. Collision is decided by
+ * always wins. That includes a key that differs from the pack term only in whitespace, such as
+ * `' utilize'` or `'web  site'`. Before this check, such a key was longer than the pack term, so
+ * the longest-first scan let it win, and the pack's entry won only at equal length. Collision is
+ * decided by
  * {@link sameTermSpan}, the real matcher, confirming only the hits of a {@link termFoldKey} index. A
  * term whose pattern the engine cannot compile counts as no collision, as in {@link findTerm}.
  *
@@ -465,9 +468,10 @@ export function splitShadowedAdditional<T, V>(
     else bucket.push({ term: entry.term, value: entry.value });
   }
   // A global budget on confirmations, as in `findCaseConflicts`. An adversarial pack can make one
-  // bucket large and `additional` can be large too. Past the budget a key is kept unconfirmed: the
-  // pack's entry still wins at match time, as it did before this check existed, only the warning
-  // is lost.
+  // bucket large and `additional` can be large too. Past the budget a key is kept unconfirmed and
+  // no warning is raised. At match time the longest-first scan then decides, as it did before this
+  // check existed: the pack's entry wins at equal length, but a whitespace variant of a pack term
+  // wins over it.
   let budget = MAX_SHADOW_CONFIRMATIONS;
   const kept: [key: string, value: T][] = [];
   const shadowed: ShadowedTerm[] = [];
@@ -539,7 +543,7 @@ export function shadowedTermNotice(
     message:
       `Rule "${ruleId}" skipped ${shadowed.length} "additional" ` +
       `${shadowed.length === 1 ? 'entry that disagrees' : 'entries that disagree'} with the rule pack's own ` +
-      `entry for the same term, matched without regard to case: ${pairs}. The rule pack's entry ` +
+      `entry for the same term, matched without regard to case or spacing: ${pairs}. The rule pack's entry ` +
       'applies. Remove the project entry, or list the term in "allow" to switch off both.',
     detail: { ruleId },
   };

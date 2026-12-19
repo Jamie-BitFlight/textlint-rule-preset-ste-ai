@@ -893,6 +893,32 @@ describe('an "additional" key that collides with a pack term is reported (#131)'
     expect(diagnostics[0]?.suggestions).toEqual(['website']);
   });
 
+  // A whitespace variant is longer than the pack term, so before #131 the longest-first scan let
+  // it win over the pack's entry. The pack's entry now wins here too, as the docs claim.
+  it.each([
+    [
+      'unapproved-vocabulary',
+      { additional: { ' utilise': ['deploy'] } },
+      'Utilise the bracket.\n',
+      ['use'],
+    ],
+    [
+      'preferred-terminology',
+      { additional: { 'web  site': 'portal' } },
+      'Open the web site.\n',
+      ['website'],
+    ],
+  ])(
+    'lets the pack entry win over a %s key that differs only in whitespace',
+    (ruleId, options, text, suggestions) => {
+      const result = runDoc({ rules: { [ruleId]: options } }, text);
+      const notice = result.notices.find((n) => n.code === 'additional-term-shadowed');
+      expect(notice?.detail).toEqual({ ruleId });
+      const diagnostics = result.diagnostics.filter((d) => d.ruleId === ruleId);
+      expect(diagnostics.map((d) => d.suggestions)).toEqual([suggestions]);
+    },
+  );
+
   it('stays silent when the project entry agrees with the pack', () => {
     const result = runDoc(
       { rules: { 'unapproved-vocabulary': { additional: { UTILISE: ['use'] } } } },

@@ -172,6 +172,17 @@ describe('ste-ai lint --staged', () => {
     expect((await lintStaged()).code).toBe(0);
   });
 
+  it('exits 0 with no staged prose, before it reads a broken configuration', async () => {
+    write('.ste-ai.json', '{ "rules": ');
+    stage('code.c', 'int x;\n');
+    git('rm', '-q', '--cached', 'seed.md');
+    expect((await lintStaged()).code).toBe(0);
+    // Control: with prose staged, the same broken file is read. `main()` throws, and the `ste-ai`
+    // entry point turns that into exit 2.
+    stage('doc.md', 'Use the tool.\n');
+    await expect(lintStaged()).rejects.toThrow(SyntaxError);
+  });
+
   it('exits 3 for an error-level run notice', async () => {
     write(
       '.ste-ai.json',

@@ -193,6 +193,9 @@ function lintSources(args: Args): readonly StagedSource[] | undefined {
 async function lint(args: Args): Promise<number> {
   const sources = lintSources(args);
   if (sources === undefined) return 2;
+  // Only `--staged` can select nothing. A commit with no staged prose then passes before any
+  // configuration loads, so an unfinished config edit does not block a code-only commit.
+  if (sources.length === 0) return 0;
   const baseConfig = loadBaseConfig(args);
   const formatFlag = args.flags.get('format');
   const minSeverity = args.flags.get('min-severity');

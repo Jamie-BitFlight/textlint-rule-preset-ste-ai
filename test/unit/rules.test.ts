@@ -967,6 +967,19 @@ describe('an "additional" key that collides with a pack term is reported (#131)'
     expect(withAllow.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary')).toEqual([]);
   });
 
+  it('`allow` needs each spelling when the keys differ in whitespace', () => {
+    const text = 'Utilise the bracket.\n';
+    const findings = (allow: string[]) =>
+      runDoc(
+        { rules: { 'unapproved-vocabulary': { additional: { 'UTILISE ': ['deploy'] }, allow } } },
+        text,
+      ).diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary');
+    // `allow` matches each spelling exactly, apart from case. The pack spelling alone leaves the
+    // project entry on, so the notice tells the operator to list each spelling.
+    expect(findings(['utilise']).map((d) => d.suggestions)).toEqual([['deploy']]);
+    expect(findings(['utilise', 'UTILISE '])).toEqual([]);
+  });
+
   it('stays silent for a key that does not collide with any pack term', () => {
     const result = runDoc(
       { rules: { 'unapproved-vocabulary': { additional: { leverage: ['use'] } } } },

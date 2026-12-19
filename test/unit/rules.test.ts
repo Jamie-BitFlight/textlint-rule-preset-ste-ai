@@ -997,6 +997,25 @@ describe('shadowedTermNotice wording', () => {
 
 const equal = (a: string, b: string) => a === b;
 
+// Each `sameTermSpan` confirmation builds one `RegExp`, and the fold-key index uses only regex
+// literals, so the count of constructor calls is the count of confirmations. Counting them
+// pins the cost without a wall-clock bound that a slow CI runner could break.
+function countRegExpBuilds<R>(fn: () => R): { result: R; builds: number } {
+  const original = globalThis.RegExp;
+  let builds = 0;
+  globalThis.RegExp = new Proxy(original, {
+    construct(target, args: ConstructorParameters<RegExpConstructor>) {
+      builds += 1;
+      return new target(...args);
+    },
+  });
+  try {
+    return { result: fn(), builds };
+  } finally {
+    globalThis.RegExp = original;
+  }
+}
+
 describe('splitShadowedAdditional', () => {
   it('matches through whitespace runs, trimming and full Unicode case folding', () => {
     const pack = [
@@ -1043,31 +1062,42 @@ describe('splitShadowedAdditional', () => {
   }));
 
   it('does no pack work when `additional` is empty, even for a one-bucket pack', () => {
-    const started = Date.now();
-    const result = splitShadowedAdditional(foldBlowup, [], equal);
-    expect(Date.now() - started).toBeLessThan(500);
+    let packRead = false;
+    const watchedPack = new Proxy(foldBlowup, {
+      get(target, property, receiver) {
+        packRead = true;
+        return Reflect.get(target, property, receiver) as unknown;
+      },
+    });
+    const { result, builds } = countRegExpBuilds(() =>
+      splitShadowedAdditional(watchedPack, [], equal),
+    );
+    expect(packRead).toBe(false);
+    expect(builds).toBe(0);
     expect(result).toEqual({ kept: [], shadowed: [] });
   });
 
   it('bounds the cost of a one-bucket pack when a key hits it', () => {
-    const started = Date.now();
-    const result = splitShadowedAdditional(
-      foldBlowup,
-      [
-        ['S'.repeat(26), 'a'],
-        ['s'.repeat(25), 'a'],
-      ],
-      equal,
+    const { result, builds } = countRegExpBuilds(() =>
+      splitShadowedAdditional(
+        foldBlowup,
+        [
+          ['S'.repeat(26), 'a'],
+          ['s'.repeat(25), 'a'],
+        ],
+        equal,
+      ),
     );
-    expect(Date.now() - started).toBeLessThan(2_000);
-    // 26 upper-case S matches the pack term of 13 x `ss`; 25 letters match no term.
+    // One confirmation: the first key hits the bucket's first member, 13 x `ss`. The second key
+    // folds to no bucket, so it is never confirmed.
+    expect(builds).toBe(1);
     expect(result.shadowed.map((s) => s.additionalKey)).toEqual(['S'.repeat(26)]);
     expect(result.kept).toHaveLength(1);
   });
 
   it('bounds total cost for a large same-length pack and many additional keys', () => {
     // 10,000 pack terms of one length against 1,000 additional keys used to compile one regex per
-    // pair (about 4.7 s). An untrusted pack can supply `additional`.
+    // pair, 10M in all. An untrusted pack can supply `additional`.
     const pack = Array.from({ length: 10_000 }, (_, i) => ({
       term: `term${String(i).padStart(5, '0')}`,
       value: 'p',
@@ -1078,13 +1108,14 @@ describe('splitShadowedAdditional', () => {
     ]);
     additional.push(['TERM00042', 'a'], ['Term00042', 'a']);
 
-    const started = Date.now();
-    const { kept, shadowed } = splitShadowedAdditional(pack, additional, equal);
-    const elapsedMs = Date.now() - started;
+    const { result, builds } = countRegExpBuilds(() =>
+      splitShadowedAdditional(pack, additional, equal),
+    );
 
-    expect(elapsedMs).toBeLessThan(1_500);
-    expect(kept).toHaveLength(1_000);
-    expect(shadowed.map((s) => s.packTerm)).toEqual(['term00042', 'term00042']);
+    // Only the two colliding keys reach a bucket, and each bucket holds one term.
+    expect(builds).toBe(2);
+    expect(result.kept).toHaveLength(1_000);
+    expect(result.shadowed.map((s) => s.packTerm)).toEqual(['term00042', 'term00042']);
   });
 });
 

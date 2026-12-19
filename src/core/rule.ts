@@ -8,6 +8,7 @@ import type {
   Diagnostic,
   RuleMetadata,
   RulePack,
+  RunNotice,
   Sentence,
   SourceRange,
   TextBlock,
@@ -41,6 +42,12 @@ export interface RuleOutput {
   readonly diagnostics: readonly Diagnostic[];
   /** Passages this rule could not decide, handed to a named semantic evaluator. */
   readonly candidates: readonly CandidatePassage[];
+  /**
+   * Run-level notices the rule raised while running, for a condition `optionsSchema` cannot see
+   * because it needs the active rule pack. The runner appends them to the run's notices. Omit it
+   * when there is nothing to report.
+   */
+  readonly notices?: readonly RunNotice[];
 }
 
 export interface DeterministicRule<TOptions extends object = object> {

@@ -127,6 +127,7 @@ export function runDeterministicRules(options: RunOptions): DeterministicRunResu
     };
 
     const output = rule.run(input);
+    if (output.notices !== undefined) notices.push(...output.notices);
 
     // A pack may raise a rule's authority and supply its own citation. Without this the pack's
     // `status`/`sourceRef` were parsed, validated and then ignored, so an authorised pack changed

@@ -401,12 +401,25 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
       const raw = doc.text.slice(region.range.start, region.range.end);
 
       if (options.unitSpacing !== 'off') {
-        // The unit may not begin with `.` or `,`. Without that exclusion the engine backtracks
-        // on a bare number: capture group 1 gives back the fractional part, and the decimal
-        // separator then satisfies the unit as a false match. `3.11` reads as `3` + `.11`, and
-        // the repair it suggests — `3 .11` — is not a number. A version string such as `1.2.3`
-        // fails the same way. No real unit starts with a decimal separator.
-        const m = /^([+±-]?\d+(?:[.,]\d+)?)(\s*)([^\s\d.,].*)$/.exec(raw);
+        // The unit may not begin with `.`, `,`, or a hyphen or dash. Without that exclusion the
+        // engine backtracks on a bare number: capture group 1 gives back the fractional part, and
+        // the decimal separator then satisfies the unit as a false match. `3.11` reads as `3` +
+        // `.11`, and the repair it suggests — `3 .11` — is not a number. A version string such as
+        // `1.2.3` fails the same way. A hyphen or dash fails the same way: in `2021-06` or `5-10`
+        // it joins two numbers, as a date or range, and is not a unit. No real unit starts with
+        // any of these. A range's own unit stays checked: `5-10mm` yields the region `-10mm`,
+        // whose number carries its own sign. See issues #141 and #148.
+        //
+        // When the range has a decimal end (`5-10.5mm`), the range and the quantity form one
+        // region that starts with the range's first number. The leading number and its separator
+        // are skipped, so the unit after the range is checked against the second number, as it is
+        // for `5-10mm`.
+        const rangeLead = /^[+±-]?\d+(?:[.,]\d+)?\s?[\u2013\u2014-]\s?(?=\d)/.exec(raw);
+        // The diagnostic spans the whole region, and a suggestion replaces that whole range, so
+        // the skipped lead is carried back into the message and the suggestion.
+        const lead = rangeLead === null ? '' : rangeLead[0];
+        const body = raw.slice(lead.length);
+        const m = /^([+±-]?\d+(?:[.,]\d+)?)(\s*)([^\s\d.,\-\u2013\u2014].*)$/.exec(body);
         const unit = m?.[3];
         const gap = m?.[2];
         // Capture group 1 is not optional in the regex above, so it is always populated whenever `m`
@@ -422,10 +435,10 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
             diagnostics.push(
               buildDiagnostic(numberUnitMeta, policy, {
                 category: 'deterministic-violation',
-                message: `Put a space between the number and the unit: "${quantity} ${unit}".`,
+                message: `Put a space between the number and the unit: "${lead}${quantity} ${unit}".`,
                 range: region.range,
                 evidence: raw,
-                suggestions: [`${quantity} ${unit}`],
+                suggestions: [`${lead}${quantity} ${unit}`],
                 meta: { quantity: raw, expectedSpacing: 'required' },
               }),
             );
@@ -434,10 +447,10 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
             diagnostics.push(
               buildDiagnostic(numberUnitMeta, policy, {
                 category: 'deterministic-violation',
-                message: `Remove the space between the number and the unit: "${quantity}${unit}".`,
+                message: `Remove the space between the number and the unit: "${lead}${quantity}${unit}".`,
                 range: region.range,
                 evidence: raw,
-                suggestions: [`${quantity}${unit}`],
+                suggestions: [`${lead}${quantity}${unit}`],
                 meta: { quantity: raw, expectedSpacing: 'forbidden' },
               }),
             );

@@ -108,8 +108,8 @@
     "textlint-rule-preset-ste-ai": "file:.",
     "textlint-tester": "^16.1.2",
     "typescript": "^7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
-    "vite-plus": "1.9.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
+    "vite-plus": "1.11.1",
     "vitest": "5.1.2"
   },
   "peerDependencies": {
@@ -121,7 +121,7 @@
     }
   },
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4001",
     "vitest": "5.1.2"
   },
   "engines": {

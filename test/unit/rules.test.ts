@@ -11,13 +11,10 @@ import type {
 import { deterministicRules } from '../../src/deterministic/index.js';
 import {
   buildClaimingTermScanner,
-  findCaseConflicts,
+  buildTermTable,
   findTerm,
-  reportUncheckedGroup,
   type IndexedTermMatch,
   shadowedTermNotice,
-  splitShadowedAdditional,
-  type IssueReporter,
 } from '../../src/deterministic/helpers.js';
 import { provisionalRulePack } from '../../src/rule-pack/provisional-pack.js';
 
@@ -272,6 +269,31 @@ const scannedTerms = (scan: (sentence: Sentence) => readonly IndexedTermMatch[],
 const phrases = (count: number) =>
   Array.from({ length: count }, (_, i) => `alpha${i} beta${i} gamma${i} delta${i}`);
 
+/** A term table entry for the direct `buildTermTable` tests: a term and an opaque value. */
+interface TermRow {
+  readonly term: string;
+  readonly value: string;
+}
+type Pairs = readonly (readonly [term: string, value: string])[];
+const rowsOf = (pairs: Pairs): TermRow[] => pairs.map(([term, value]) => ({ term, value }));
+
+/** `buildTermTable` over plain term and value pairs, compared by value. */
+function tableOf(pack: Pairs, additional: Pairs, allow: readonly string[] = []) {
+  return buildTermTable<TermRow>({
+    ruleId: 'test-rule',
+    pack: rowsOf(pack),
+    additional: rowsOf(additional),
+    allow,
+    termOf: (row) => row.term,
+    sameValue: (a, b) => a.value === b.value,
+  });
+}
+
+/** The conflict groups `buildTermTable` finds in an `additional` map alone. */
+function conflictsOf(additional: Pairs): readonly (readonly string[])[] {
+  return tableOf([], additional).conflicts;
+}
+
 /**
  * `additional` keys are matched case-insensitively (`termPattern()` in `src/deterministic/
  * helpers.ts`), so `Use` and `use` claim the same span. Before #125's fix, JSON key order silently
@@ -372,8 +394,8 @@ describe('case-equivalent "additional" keys are rejected, not silently order-dep
   });
 
   it('does not reject a conflict whose keys are both disabled via allow (Codex review)', () => {
-    // `run()` filters `additional` entries through `allow` (case-insensitively) before matching,
-    // so `{ additional: { Use: [...], use: [...] }, allow: ['use'] }` has no runtime ambiguity at
+    // `buildTermTable` applies `allow` by `termIdentity` before it looks for conflicts, so
+    // `{ additional: { Use: [...], use: [...] }, allow: ['use'] }` has no runtime ambiguity at
     // all: neither key ever reaches `findTerm`. Validating the unfiltered map rejected this
     // perfectly valid configuration on a conflict that can never actually occur.
     const result = runRaw({
@@ -388,11 +410,9 @@ describe('case-equivalent "additional" keys are rejected, not silently order-dep
     expect(result.notices.some((n) => n.code === 'rule-options-invalid')).toBe(false);
   });
 
-  it('still rejects a conflict when allow disables only one of the two keys', () => {
-    // Filtering must be case-insensitive and per-key, not "any entry present in allow clears the
-    // whole map": disabling `Use` alone leaves `use` on its own, so there is no conflict left
-    // either -- this proves the filter narrows to the *other* remaining key correctly, not that it
-    // happens to clear everything whenever `allow` is non-empty.
+  it('still rejects a conflict when `allow` names only an unrelated key', () => {
+    // Filtering is per term, not "any entry present in allow clears the whole map". `allow` names
+    // `leverage` only, so `Use` and `use` both stay and still conflict.
     const result = runRaw({
       rules: {
         'unapproved-vocabulary': {
@@ -487,279 +507,82 @@ describe('case-equivalent "additional" keys are rejected, not silently order-dep
     expect(notice?.detail).toEqual({ ruleId: 'unapproved-vocabulary' });
   });
 
-  it('stays fast and correct on a large map, without exhaustively scanning every length', () => {
-    // Direct call, not through a rule: constructing a document config with 600 `additional`
-    // entries through the full pipeline just to exercise this one internal boundary would be
-    // unwieldy for no extra coverage. `findCaseConflicts` only pays its pairwise `sameTermSpan`
-    // cost within a bucket of same-code-point-length keys, bounded by
-    // `EXHAUSTIVE_FOLD_SCAN_LIMIT_PER_LENGTH`. `word0`..`word599` spread across four lengths
-    // (5-8 digits), each bucket comfortably under the limit, so `Foo`/`foo` (the only length-3
-    // pair) still gets a real, confirmed conflict check.
-    const additional: Record<string, string[]> = { Foo: ['first'], foo: ['second'] };
-    for (let i = 0; i < 600; i++) additional[`word${i}`] = [`alt${i}`];
-
-    const started = Date.now();
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-    const elapsedMs = Date.now() - started;
-
-    expect(scan.conflicts).toEqual([['Foo', 'foo']]);
-    expect(scan.unchecked).toEqual([]);
-    expect(elapsedMs).toBeLessThan(2000);
-  });
-
-  it('rejects an oversized length bucket instead of silently passing it (Codex review)', () => {
-    // Silently treating a bucket too large to check exhaustively as conflict-free was the first
-    // version of this bound -- rejected on review, because that bucket could still contain a
-    // genuine conflict (`Foo`/`foo` here, buried among 500 unrelated four-code-point keys) and
-    // reporting "no conflict" without having actually checked is a false all-clear. This proves
-    // the corrected behavior: the oversized bucket comes back as `unchecked`, not silently
-    // dropped, regardless of whether it happens to contain a real conflict.
-    // Every filler key is exactly 3 code points, the same length as "Foo"/"foo", so they land in
-    // the one oversized bucket together: 500 filler keys ("000".."499") plus the real pair, 502
-    // entries total, comfortably over `EXHAUSTIVE_FOLD_SCAN_LIMIT_PER_LENGTH` (500).
-    const additional: Record<string, string[]> = { Foo: ['first'], foo: ['second'] };
-    for (let i = 0; i < 500; i++) additional[String(i).padStart(3, '0')] = [`alt${i}`];
-
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-
-    expect(scan.conflicts).toEqual([]);
-    expect(scan.unchecked).toHaveLength(1);
-    expect(scan.unchecked[0]?.reason).toBe('bucket-too-large');
-    expect(scan.unchecked[0]?.keys).toHaveLength(502);
-    expect(scan.unchecked[0]?.keys).toEqual(expect.arrayContaining(['Foo', 'foo']));
-  });
-
-  it('bounds total cost across many buckets, not just within one (Codex review)', () => {
-    // The per-length bound alone does not stop an untrusted pack from keeping every bucket at
-    // exactly the per-length limit and supplying arbitrarily many buckets: 50 distinct lengths,
-    // 500 entries each (25,000 keys total, every individual bucket within
-    // `EXHAUSTIVE_FOLD_SCAN_LIMIT_PER_LENGTH`) reproduces the adversarial shape `MAX_TOTAL_COMPARISONS`
-    // exists to bound.
-    const additional: Record<string, string[]> = {};
+  it('checks every key of a large map, with no size limit and no regex', () => {
+    // The check groups keys by `termIdentity` in a map. It used to compare pairs with a regex, so
+    // it had per-length and total budgets, and a group past a budget was reported unchecked. An
+    // untrusted pack can supply `additional`, so this is the adversarial shape: 25,000 keys over 50
+    // lengths, 500 of each length, with one real conflict among them.
+    const additional: [string, string][] = [];
     for (let bucket = 0; bucket < 50; bucket++) {
       const prefix = 'x'.repeat(bucket);
       for (let i = 0; i < 500; i++)
-        additional[`${prefix}${String(i).padStart(3, '0')}`] = [`v${i}`];
+        additional.push([`${prefix}${String(i).padStart(3, '0')}`, 'v']);
     }
+    additional.push(['Foo', 'first'], ['foo', 'second']);
 
-    const started = Date.now();
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-    const elapsedMs = Date.now() - started;
+    const { result, builds } = countRegExpBuilds(() => conflictsOf(additional));
 
-    // Every one of these 25,000 keys also pays a fixed per-key self-test cost now (see the
-    // "self-tests the actual termPattern shape too" test below), on top of the pairwise cost this
-    // test bounds -- a real, legitimate addition, not a regression, but it moves the wall-clock
-    // floor up enough that a tight ceiling flakes on a loaded or slower CI runner (observed
-    // directly: comfortably under a smaller bound locally, over it on CI). The bound here exists
-    // to catch a real return to unbounded O(n^2)-or-worse cost, which would take vastly longer
-    // than this, not to pin a specific millisecond figure.
-    expect(elapsedMs).toBeLessThan(10_000);
-    // At least one bucket exceeded the total budget and came back unchecked rather than being
-    // silently treated as conflict-free.
-    expect(scan.unchecked.length).toBeGreaterThan(0);
-    expect(scan.unchecked.some((group) => group.reason === 'total-budget-exceeded')).toBe(true);
+    expect(result).toEqual([['Foo', 'foo']]);
+    expect(builds).toBe(0);
   });
 
-  it('reports a total-budget overflow as its own reason, not "bucket too large" (Codex review)', () => {
-    // Four buckets sitting exactly at the per-length limit (500 * 499 / 2 = 124,750 comparisons
-    // each) spend 499,000 of the 500,000-comparison total budget between them. A fifth, much
-    // smaller bucket (50 entries, nowhere near the per-length limit) then pushes the running total
-    // over budget by itself. Before distinguishing the two reasons, both this small bucket and a
-    // genuinely oversized one shared one `unchecked` shape, and `reportUncheckedGroup` always
-    // claimed "too many keys share this length" -- wrong for this bucket, which isn't oversized at
-    // all, just the one that happened to cross a budget earlier buckets already spent most of.
-    const additional: Record<string, string[]> = {};
-    for (let bucket = 0; bucket < 4; bucket++) {
-      const prefix = 'x'.repeat(bucket);
-      for (let i = 0; i < 500; i++)
-        additional[`${prefix}${String(i).padStart(3, '0')}`] = [`v${i}`];
-    }
-    const smallPrefix = 'x'.repeat(10);
-    for (let i = 0; i < 50; i++)
-      additional[`${smallPrefix}${String(i).padStart(2, '0')}`] = [`s${i}`];
-
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-
-    const smallBucket = scan.unchecked.find((group) => group.keys.length === 50);
-    expect(smallBucket?.reason).toBe('total-budget-exceeded');
-
-    const notices: string[] = [];
-    const ctx: IssueReporter = { addIssue: (issue) => notices.push(issue.message) };
-    if (smallBucket !== undefined) reportUncheckedGroup(ctx, smallBucket, 'alternatives');
-    expect(notices[0]).toContain('total comparison budget');
-    expect(notices[0]).not.toContain('too many to exhaustively check');
+  it('checks long keys and whitespace runs in full', () => {
+    // Long keys, long internal whitespace runs and long leading or trailing runs each used to
+    // exhaust a budget, or make the regex engine refuse to compile. A map lookup has no such limit.
+    const long = 'x'.repeat(50_000);
+    expect(
+      conflictsOf([
+        [`a${long}`, 'first'],
+        [`A${long}`, 'second'],
+        [`b${' '.repeat(3_000)}x`, 'first'],
+        ['b x', 'second'],
+        [`c${' '.repeat(3_000)}`, 'first'],
+        ['C', 'second'],
+      ]),
+    ).toEqual([
+      [`a${long}`, `A${long}`],
+      [`b${' '.repeat(3_000)}x`, 'b x'],
+      [`c${' '.repeat(3_000)}`, 'C'],
+    ]);
   });
 
-  it('bounds total cost by key length as well as comparison count (Codex review)', () => {
-    // MAX_TOTAL_COMPARISONS alone assumes every comparison costs the same, but a regex match's
-    // cost scales with the length of the strings it matches -- a bucket comfortably within both
-    // the per-bucket limit (500) and the total pair-count budget (500,000) can still be expensive
-    // if its keys are individually very long. 500 keys of 201 code points each: 124,750 pairs,
-    // under every count-based limit, but 124,750 * 201 code points of matching work exceeds
-    // MAX_TOTAL_COMPARISON_WORK, so this reproduces the shape the budget exists to reject rather
-    // than asserting a specific measured duration that would drift from the real cost over time.
-    const additional: Record<string, string[]> = {};
-    for (let i = 0; i < 500; i++) {
-      const key = `${String(i).padStart(3, '0')}${'x'.repeat(198)}`;
-      additional[key] = [`v${i}`];
-    }
-
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-
-    expect(scan.unchecked).toHaveLength(1);
-    expect(scan.unchecked[0]?.reason).toBe('total-budget-exceeded');
-    expect(scan.unchecked[0]?.keys).toHaveLength(500);
-  });
-
-  it('charges the work budget for uncollapsed whitespace, not the bucketed length (Codex review)', () => {
-    // codePointLength collapses a whitespace run to one unit for bucketing, matching how
-    // sameTermSpan's \s+ actually treats it -- but escapeForMatching/sameTermSpan still scan every
-    // raw whitespace character on each comparison, so a key built mostly of whitespace bucketed as
-    // short. Charging the work budget off that collapsed length let this shape slip under it: 500
-    // keys of a letter, three digits, three thousand spaces, and "x" all bucket at the same short
-    // collapsed length (6), but the raw length actually scanned per comparison is over 3,000.
-    const additional: Record<string, string[]> = {};
-    for (let i = 0; i < 500; i++) {
-      const key = `${String.fromCharCode(65 + (i % 26))}${String(i).padStart(3, '0')}${' '.repeat(3000)}x`;
-      additional[key] = [`v${i}`];
-    }
-
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-
-    expect(scan.unchecked).toHaveLength(1);
-    expect(scan.unchecked[0]?.reason).toBe('total-budget-exceeded');
-    expect(scan.unchecked[0]?.keys).toHaveLength(500);
-  });
-
-  it('charges the work budget for untrimmed leading/trailing whitespace too (Codex review)', () => {
-    // The raw-length fix above measured Array.from(item[0].trim()).length -- trimming before
-    // counting hid exactly the whitespace that costs time: escapeForMatching's own .trim() call,
-    // and sameTermSpan's b.trim(), each scan the full untrimmed string regardless of how much they
-    // end up stripping. 500 distinct three-character keys each followed by 3,000 trailing spaces
-    // all bucket at the same short trimmed length (3), so a length charge that also trims hides
-    // the real per-comparison re-trim cost the same way the internal-whitespace case did above.
-    const additional: Record<string, string[]> = {};
-    for (let i = 0; i < 500; i++) {
-      const key = `${String(i).padStart(3, '0')}${' '.repeat(3000)}`;
-      additional[key] = [`v${i}`];
-    }
-
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-
-    expect(scan.unchecked).toHaveLength(1);
-    expect(scan.unchecked[0]?.reason).toBe('total-budget-exceeded');
-    expect(scan.unchecked[0]?.keys).toHaveLength(500);
-  });
-
-  it('degrades to unchecked instead of crashing when a key is too long to compile (Codex review)', () => {
-    // sameTermSpan compiles a RegExp from each key. Neither MAX_TOTAL_COMPARISONS nor
-    // MAX_TOTAL_COMPARISON_WORK catches two case-fold-equivalent keys that are each merely very
-    // long: a bucket of two costs one comparison, comfortably under both budgets, yet the
-    // underlying regex engine refuses to compile a pattern past its own internal size limit --
-    // 50,000 code points is comfortably past that limit on the engine running this test. Uncaught,
-    // that exception would escape this function, the superRefine callback calling it, and
-    // safeParse itself, crashing the whole run instead of degrading to the rule-options-invalid
-    // this rule is supposed to produce.
-    const additional: Record<string, string[]> = {
-      [`a${'x'.repeat(50_000)}`]: ['first'],
-      [`A${'x'.repeat(50_000)}`]: ['second'],
-    };
-
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-
-    expect(scan.conflicts).toEqual([]);
-    expect(scan.unchecked).toHaveLength(1);
-    expect(scan.unchecked[0]?.reason).toBe('comparison-failed');
-    expect(scan.unchecked[0]?.keys).toHaveLength(2);
-  });
-
-  it('also catches a too-long key with no peer to compare it against (Codex review)', () => {
-    // The fix above only exercised a key's own compile-safety when the pairwise loop happened to
-    // use it as sameTermSpan's first argument -- a key alone in its length bucket never enters
-    // that loop at all (there is no second entry to compare it against), so it passed through
-    // untested and unchecked, the identical crash risk with no bucket-level catch anywhere near
-    // it. Every key is now self-tested up front, regardless of whether it ends up compared to
-    // anything.
-    const additional: Record<string, string[]> = {
-      [`a${'x'.repeat(50_000)}`]: ['only'],
-    };
-
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-
-    expect(scan.conflicts).toEqual([]);
-    expect(scan.unchecked).toHaveLength(1);
-    expect(scan.unchecked[0]?.reason).toBe('comparison-failed');
-    expect(scan.unchecked[0]?.keys).toHaveLength(1);
-  });
-
-  it('self-tests the actual termPattern shape too, not only sameTermSpan (Codex review)', () => {
-    // Confirmed directly: a compiled RegExp survives construction no matter how long the pattern
-    // is -- the compile step that can throw for an oversized or pathologically-shaped pattern
-    // happens lazily, on first *execution* (.test()/.exec()/.matchAll()), not at `new RegExp(...)`
-    // time. termPattern's lookaround-boundary shape (the one findTerm actually executes against
-    // real document text) is not guaranteed to hit that lazy-compile failure at the same size as
-    // sameTermSpan's anchored `^...$` shape for the same content, so self-testing only one of the
-    // two shapes leaves the other's failure mode unguarded. Both shapes are executed here.
-    const additional: Record<string, string[]> = {
-      [`a${'x'.repeat(100_000)}`]: ['only'],
-    };
-
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-
-    expect(scan.conflicts).toEqual([]);
-    expect(scan.unchecked).toHaveLength(1);
-    expect(scan.unchecked[0]?.reason).toBe('comparison-failed');
-  });
-
-  it('charges the per-key self-test cost to the total budget too (Codex review)', () => {
-    // MAX_TOTAL_COMPARISON_WORK weighed the pairwise scan's cost, but the fixed per-key self-test
-    // (sameTermSpan and termPattern, both above) runs before that scan and was not counted at all.
-    // A near-singleton bucket costs almost nothing pairwise (bucketCost is 0 for a true singleton,
-    // 1 for a pair, and so on) regardless of key length, so a pack distributing many long keys
-    // across many distinct lengths -- never colliding, so never bucketed together, so never
-    // contributing pairwise cost -- could impose unbounded self-test work with nothing here to
-    // stop it before this fix. 6,500 keys of ~2,000 code points each, spread across enough
-    // distinct lengths that no bucket approaches EXHAUSTIVE_FOLD_SCAN_LIMIT_PER_LENGTH (500) or
-    // MAX_TOTAL_COMPARISONS (500,000 pairs) on their own, reproduces the shape: self-test cost
-    // alone accumulates enough to trip MAX_TOTAL_COMPARISON_WORK partway through.
-    const additional: Record<string, string[]> = {};
-    for (let i = 0; i < 6500; i++) {
-      const key = `${'x'.repeat(2000)}${'q'.repeat(i % 50)}${i}`;
-      additional[key] = [`v${i}`];
-    }
-
-    const scan = findCaseConflicts(additional, (a, b) => JSON.stringify(a) === JSON.stringify(b));
-
-    expect(scan.unchecked.length).toBeGreaterThan(0);
-    for (const group of scan.unchecked) expect(group.reason).toBe('total-budget-exceeded');
+  it('lets a key too long to compile pass validation, and drops only that key when it scans', () => {
+    // No step of option validation compiles the key, so it cannot fail there. At scan time,
+    // `findTerm` drops a term the engine cannot compile, and the other entries still apply.
+    const result = runDoc(
+      {
+        rules: {
+          'unapproved-vocabulary': { additional: { [`a${'x'.repeat(100_000)}`]: ['only'] } },
+        },
+      },
+      'Utilise the bracket.\n',
+    );
+    expect(result.notices.some((n) => n.code === 'rule-options-invalid')).toBe(false);
+    const diagnostics = result.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary');
+    expect(diagnostics.map((d) => d.suggestions)).toEqual([['use']]);
   });
 
   it('never merges keys the real matcher treats as distinct (Codex review)', () => {
-    // A cheap canonicalisation broad enough to unify every case `sameTermSpan` recognises (Greek
-    // final sigma, the Latin long s) is also broad enough to over-merge: ASCII `A` and fullwidth
-    // `Ａ` (U+FF21) both normalize+lowercase to `a`, but `termPattern`'s actual `/iu` regex does
-    // not treat them as the same letter -- confirmed directly: `/^A$/iu.test('Ａ')` is `false`.
-    // An earlier version of `findCaseConflicts` used exactly that canonicalisation as its
-    // grouping and would have flagged this pair, incorrectly skipping the whole rule for two
-    // keys that do not actually collide.
-    const scan = findCaseConflicts({ A: ['alfa'], Ａ: ['fullwidth-a'] }, (a, b) => a === b);
-
-    expect(scan.conflicts).toEqual([]);
+    // NFKC normalisation followed by lowercasing maps ASCII `A` and fullwidth `Ａ` (U+FF21) both to
+    // `a`, but the `/iu` matcher does not equate them: `/^A$/iu.test('Ａ')` is `false`. A check
+    // keyed on that normalisation would skip the whole rule for two keys that do not collide.
+    expect(
+      conflictsOf([
+        ['A', 'alfa'],
+        ['Ａ', 'fullwidth-a'],
+      ]),
+    ).toEqual([]);
   });
 
-  it('bucket differing internal whitespace runs together (Codex review)', () => {
-    // `escapeForMatching` turns every whitespace run into a flexible `\s+`, matching one or more
-    // characters of any length on either side, so `"foo bar"` (one space) and `"foo  bar"` (two
-    // spaces) are `sameTermSpan`-equivalent -- confirmed directly -- despite differing raw
-    // code-point counts. A length-based prefilter keyed on raw code points would put them in
-    // different buckets and never test them against each other, silently missing exactly the
-    // "object key order decides" conflict #125 exists to reject, for a multi-word phrase.
-    const scan = findCaseConflicts(
-      { 'foo bar': ['first'], 'foo  bar': ['second'] },
-      (a, b) => JSON.stringify(a) === JSON.stringify(b),
-    );
-
-    expect(scan.conflicts).toEqual([['foo bar', 'foo  bar']]);
+  it('groups keys that differ only in an internal whitespace run (Codex review)', () => {
+    // `escapeForMatching` turns every whitespace run into a flexible `\s+`, so `"foo bar"` and
+    // `"foo  bar"` claim the same span.
+    expect(
+      conflictsOf([
+        ['foo bar', 'first'],
+        ['foo  bar', 'second'],
+      ]),
+    ).toEqual([['foo bar', 'foo  bar']]);
   });
 
   it('findTerm degrades to no match instead of crashing on a pathological term (Codex review)', () => {
@@ -919,6 +742,29 @@ describe('an "additional" key that collides with a pack term is reported (#131)'
     },
   );
 
+  it('lets the pack entry win over an agreeing key that differs only in whitespace', () => {
+    // The two entries offer the same alternative, so no notice. The pack's entry marks the swap
+    // meaning-preserving, and the project's entry does not. So the fix shows which entry applied.
+    const result = runDoc(
+      { rules: { 'unapproved-vocabulary': { additional: { '  utilise  ': ['use'] } } } },
+      'Utilise the bracket.\n',
+    );
+    expect(result.notices.some((n) => n.code === 'additional-term-shadowed')).toBe(false);
+    const diagnostics = result.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary');
+    expect(diagnostics.map((d) => d.fix?.text)).toEqual(['Use']);
+  });
+
+  it('lets a longer pack phrase win over a project key padded with whitespace', () => {
+    // Twelve trailing spaces make `prior` longer than `prior to` as a raw string. Precedence uses
+    // the length of the term the matcher sees, so `prior to` still claims its span first.
+    const result = runDoc(
+      { rules: { 'unapproved-vocabulary': { additional: { [`prior${' '.repeat(12)}`]: ['x'] } } } },
+      'Prior to the test, stop the pump.\n',
+    );
+    const diagnostics = result.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary');
+    expect(diagnostics.map((d) => d.suggestions)).toEqual([['before']]);
+  });
+
   it('stays silent when the project entry agrees with the pack', () => {
     const result = runDoc(
       { rules: { 'unapproved-vocabulary': { additional: { UTILISE: ['use'] } } } },
@@ -967,17 +813,40 @@ describe('an "additional" key that collides with a pack term is reported (#131)'
     expect(withAllow.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary')).toEqual([]);
   });
 
-  it('`allow` needs each spelling when the keys differ in whitespace', () => {
+  it('one `allow` entry covers every spelling the matcher equates', () => {
     const text = 'Utilise the bracket.\n';
-    const findings = (allow: string[]) =>
+    const findings = (additional: Record<string, string[]>, allow: string[]) =>
       runDoc(
-        { rules: { 'unapproved-vocabulary': { additional: { 'UTILISE ': ['deploy'] }, allow } } },
+        { rules: { 'unapproved-vocabulary': { additional, allow } } },
         text,
       ).diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary');
-    // `allow` matches each spelling exactly, apart from case. The pack spelling alone leaves the
-    // project entry on, so the notice tells the operator to list each spelling.
-    expect(findings(['utilise']).map((d) => d.suggestions)).toEqual([['deploy']]);
-    expect(findings(['utilise', 'UTILISE '])).toEqual([]);
+    // `allow` matches by `termIdentity`, the same key as the matcher: case, whitespace runs and
+    // leading or trailing whitespace all fold away. One entry switches off the pack's entry and
+    // every project spelling of that term.
+    expect(findings({ 'UTILISE ': ['deploy'] }, ['utilise'])).toEqual([]);
+    expect(findings({ ' utilise': ['deploy'] }, ['  UTILISE\t'])).toEqual([]);
+    expect(
+      runDoc(
+        {
+          rules: {
+            'preferred-terminology': { additional: { 'web  site': 'portal' }, allow: ['web site'] },
+          },
+        },
+        'Open the web site.\n',
+      ).diagnostics.filter((d) => d.ruleId === 'preferred-terminology'),
+    ).toEqual([]);
+    // A spelling the matcher keeps apart, here with the dotless `ı`, is a different term. So
+    // `allow` leaves the pack's entry on.
+    expect(findings({}, ['util\u0131se']).map((d) => d.suggestions)).toEqual([['use']]);
+  });
+
+  it('`allow` folds case the way the matcher does, not the way `toLowerCase` does', () => {
+    // `/iu` equates the long s `ſ` with `s`, but `'ſ'.toLowerCase()` is `ſ`.
+    const result = runDoc(
+      { rules: { 'unapproved-vocabulary': { allow: ['utili\u017fe'] } } },
+      'Utilise the bracket.\n',
+    );
+    expect(result.diagnostics.filter((d) => d.ruleId === 'unapproved-vocabulary')).toEqual([]);
   });
 
   it('stays silent for a key that does not collide with any pack term', () => {
@@ -1008,10 +877,7 @@ describe('shadowedTermNotice wording', () => {
   });
 });
 
-const equal = (a: string, b: string) => a === b;
-
-// Each `sameTermSpan` confirmation builds one `RegExp`, and the fold-key index uses only regex
-// literals, so the count of constructor calls is the count of confirmations. Counting them
+// Count `RegExp` constructor calls. The old checks built one regex for each comparison, so the count
 // pins the cost without a wall-clock bound that a slow CI runner could break.
 function countRegExpBuilds<R>(fn: () => R): { result: R; builds: number } {
   const original = globalThis.RegExp;
@@ -1029,106 +895,116 @@ function countRegExpBuilds<R>(fn: () => R): { result: R; builds: number } {
   }
 }
 
-describe('splitShadowedAdditional', () => {
-  it('matches through whitespace runs, trimming and full Unicode case folding', () => {
-    const pack = [
-      { term: 'foo bar', value: 'p' },
-      { term: 's', value: 'p' },
-      { term: '\u00df', value: 'p' },
-      { term: 'kelvin k', value: 'p' },
+describe('buildTermTable', () => {
+  it('matches through whitespace runs, trimming and `/iu` case folding', () => {
+    const pack: Pairs = [
+      ['foo bar', 'p'],
+      ['s', 'p'],
+      ['\u00df', 'p'],
+      ['kelvin k', 'p'],
     ];
-    const additional: [string, string][] = [
-      ['  FOO \t bar ', 'a'],
+    const additional: Pairs = [
+      ['  FOO   bar ', 'a'],
       ['\u017f', 'a'],
       ['\u1e9e', 'a'],
       ['kelvin \u212a', 'a'],
+      ['ss', 'a'],
       ['unrelated', 'a'],
     ];
-    const { kept, shadowed } = splitShadowedAdditional(pack, additional, equal);
-    expect(shadowed.map((s) => s.additionalKey)).toEqual([
-      '  FOO \t bar ',
-      '\u017f',
-      '\u1e9e',
-      'kelvin \u212a',
+    const table = tableOf(pack, additional);
+    expect(table.notices[0]?.message).toContain('skipped 4 "additional" entries');
+    for (const key of ['  FOO   bar ', '\u017f', '\u1e9e', 'kelvin \u212a']) {
+      expect(table.notices[0]?.message).toContain(`"${key}"`);
+    }
+    // `ß` and `ss` are different terms for `/iu`, so `ss` stays.
+    expect(table.entries.filter((row) => row.value === 'a').map((row) => row.term)).toEqual([
+      'unrelated',
+      'ss',
     ]);
-    expect(kept).toEqual([['unrelated', 'a']]);
   });
 
-  it('keeps an agreeing entry and reports the first disagreeing pack term', () => {
-    const pack = [
-      { term: 'Dup', value: 'same' },
-      { term: 'dup', value: 'other' },
-    ];
-    expect(splitShadowedAdditional(pack, [['DUP', 'same']], equal).shadowed).toEqual([
-      { additionalKey: 'DUP', packTerm: 'dup' },
-    ]);
-    expect(
-      splitShadowedAdditional([{ term: 'Dup', value: 'same' }], [['DUP', 'same']], equal).kept,
-    ).toEqual([['DUP', 'same']]);
-  });
-
-  // `ß` and `ss` share a fold key but `/iu` keeps them apart, so 13 positions of either give 8,192
-  // distinct terms in one bucket. Grouping that bucket pairwise cost about 33.5M regex builds.
-  const foldBlowup = Array.from({ length: 8_192 }, (_, n) => ({
-    term: Array.from({ length: 13 }, (_unused, bit) => (n & (1 << bit) ? '\u00df' : 'ss')).join(''),
-    value: 'p',
-  }));
-
-  it('does no pack work when `additional` is empty, even for a one-bucket pack', () => {
-    let packRead = false;
-    const watchedPack = new Proxy(foldBlowup, {
-      get(target, property, receiver) {
-        packRead = true;
-        return Reflect.get(target, property, receiver) as unknown;
-      },
-    });
-    const { result, builds } = countRegExpBuilds(() =>
-      splitShadowedAdditional(watchedPack, [], equal),
+  it('compares a project entry with the pack entry that applies, the first for its term', () => {
+    // The pack's second `dup` never fires, so a project entry that agrees with the first one is
+    // redundant, not shadowed.
+    const agreeing = tableOf(
+      [
+        ['Dup', 'same'],
+        ['dup', 'other'],
+      ],
+      [['DUP', 'same']],
     );
-    expect(packRead).toBe(false);
-    expect(builds).toBe(0);
-    expect(result).toEqual({ kept: [], shadowed: [] });
+    expect(agreeing.notices).toEqual([]);
+    expect(agreeing.entries).toEqual([{ term: 'Dup', value: 'same' }]);
+
+    const disagreeing = tableOf([['Dup', 'same']], [['DUP', 'other']]);
+    expect(disagreeing.notices[0]?.message).toContain('"DUP" (the rule pack lists "Dup")');
+    expect(disagreeing.entries).toEqual([{ term: 'Dup', value: 'same' }]);
   });
 
-  it('bounds the cost of a one-bucket pack when a key hits it', () => {
-    const { result, builds } = countRegExpBuilds(() =>
-      splitShadowedAdditional(
-        foldBlowup,
-        [
-          ['S'.repeat(26), 'a'],
-          ['s'.repeat(25), 'a'],
-        ],
-        equal,
+  it('keeps one entry for each term, from the pack before the project', () => {
+    // A whitespace variant is longer, but the length of the raw term does not set precedence.
+    const table = tableOf(
+      [['web site', 'pack']],
+      [
+        ['  web   site  ', 'pack'],
+        ['Use', 'first'],
+        ['use ', 'first'],
+      ],
+    );
+    expect(table.entries).toEqual([
+      { term: 'web site', value: 'pack' },
+      { term: 'Use', value: 'first' },
+    ]);
+    expect(table.notices).toEqual([]);
+  });
+
+  it('orders different terms by the length of their identity, not of the raw term', () => {
+    // Twelve trailing spaces make `prior` longer than `prior to` as a raw string.
+    const table = tableOf([['prior to', 'pack']], [[`prior${' '.repeat(12)}`, 'project']]);
+    expect(table.entries.map((row) => row.term)).toEqual(['prior to', `prior${' '.repeat(12)}`]);
+  });
+
+  // `ß` and `ss` share a lower-upper-lower key but `/iu` keeps them apart, so 13 positions of
+  // either give 8,192 distinct terms with one such key.
+  const foldBlowup: Pairs = Array.from({ length: 8_192 }, (_, n) => [
+    Array.from({ length: 13 }, (_unused, bit) => (n & (1 << bit) ? '\u00df' : 'ss')).join(''),
+    'pack',
+  ]);
+
+  it('reports every shadowed key of a large pack, with no budget (#199)', () => {
+    // The old split confirmed each candidate with a regex, under a budget of 200,000. Past the
+    // budget it kept a key with no notice. Here every key costs 8,192 candidates, so only 24 of
+    // 25 were confirmed. Each `ẞ` x 13 key is the same term as the all-`ß` pack entry.
+    const additional: Pairs = Array.from({ length: 25 }, () => ['\u1e9e'.repeat(13), 'project']);
+    const table = tableOf(foldBlowup, additional);
+    expect(table.notices[0]?.message).toContain('skipped 25 "additional" entries');
+    expect(table.entries.filter((row) => row.value === 'project')).toEqual([]);
+    expect(table.entries).toHaveLength(8_192);
+  });
+
+  it('compiles no regex for a large pack and many additional keys', () => {
+    // 10,000 pack terms against 1,000 additional keys used to compile one regex for each pair
+    // that shared a length. An untrusted pack can supply `additional`.
+    const pack: Pairs = Array.from({ length: 10_000 }, (_, i) => [
+      `term${String(i).padStart(5, '0')}`,
+      'p',
+    ]);
+    const additional: Pairs = [
+      ...Array.from(
+        { length: 1_000 },
+        (_, i) => [`other${String(i).padStart(4, '0')}`, 'a'] as const,
       ),
+      ['TERM00042', 'a'],
+      ['Term00042', 'a'],
+    ];
+
+    const { result, builds } = countRegExpBuilds(() => tableOf(pack, additional));
+
+    expect(builds).toBe(0);
+    expect(result.entries).toHaveLength(11_000);
+    expect(result.notices[0]?.message).toContain(
+      '"TERM00042" (the rule pack lists "term00042"), "Term00042" (the rule pack lists "term00042")',
     );
-    // One confirmation: the first key hits the bucket's first member, 13 x `ss`. The second key
-    // folds to no bucket, so it is never confirmed.
-    expect(builds).toBe(1);
-    expect(result.shadowed.map((s) => s.additionalKey)).toEqual(['S'.repeat(26)]);
-    expect(result.kept).toHaveLength(1);
-  });
-
-  it('bounds total cost for a large same-length pack and many additional keys', () => {
-    // 10,000 pack terms of one length against 1,000 additional keys used to compile one regex per
-    // pair, 10M in all. An untrusted pack can supply `additional`.
-    const pack = Array.from({ length: 10_000 }, (_, i) => ({
-      term: `term${String(i).padStart(5, '0')}`,
-      value: 'p',
-    }));
-    const additional: [string, string][] = Array.from({ length: 1_000 }, (_, i) => [
-      `other${String(i).padStart(4, '0')}`,
-      'a',
-    ]);
-    additional.push(['TERM00042', 'a'], ['Term00042', 'a']);
-
-    const { result, builds } = countRegExpBuilds(() =>
-      splitShadowedAdditional(pack, additional, equal),
-    );
-
-    // Only the two colliding keys reach a bucket, and each bucket holds one term.
-    expect(builds).toBe(2);
-    expect(result.kept).toHaveLength(1_000);
-    expect(result.shadowed.map((s) => s.packTerm)).toEqual(['term00042', 'term00042']);
   });
 });
 

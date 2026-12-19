@@ -140,280 +140,171 @@ export function sanitizeQuotedValue(text: string): string {
 }
 
 /**
- * Code-point count of a term, treating each internal whitespace run as a single unit, matching
- * how {@link escapeForMatching}/{@link sameTermSpan} actually treat whitespace.
+ * The canonical key of a vocabulary term. Two terms have the same key exactly when
+ * {@link termPattern} matches them as one term, which is when {@link sameTermSpan} equates them.
  *
- * Used only as a *necessary* pre-filter for {@link findCaseConflicts}, never as a verdict on its
- * own: JS's `/iu` regex canonicalisation is confirmed directly to be one-code-point-to-one
- * (`new RegExp('^ß$', 'iu').test('ss')` is `false` — unlike full Unicode case folding, which
- * would expand `ß` to `ss`), so two strings `termPattern` actually treats as the same span always
- * have equal code-point length — *once whitespace is normalised the same way the matcher itself
- * normalises it*. `escapeForMatching` turns every whitespace run into a flexible `\s+` (matching
- * one or more characters, of any length, on either side), so `"foo bar"` and `"foo  bar"` are
- * `sameTermSpan`-equivalent despite differing raw code-point counts — confirmed directly, and a
- * real miss in an earlier version of this pre-filter, which bucketed by raw length and so never
- * even tested that pair against each other. Collapsing every whitespace run to one code point
- * before counting restores the invariant.
+ * The regex matcher stays the definition, and this key follows it. `termPattern` trims the term and
+ * matches each whitespace run with `\s+`, so the key trims the term and collapses each run to one
+ * space. The `/iu` flag equates two code points when they have the same simple case folding, so the
+ * key replaces each code point with one fixed member of its case-fold class (see
+ * {@link caseFoldClasses}). The `/iu` flag maps one code point to one code point: `ß` does not
+ * match `ss`, and the dotless `ı` does not match `i`.
  *
- * A length match is still only ever a candidate to confirm with {@link sameTermSpan}, never a
- * substitute for it — equal length does not imply equivalence (ASCII `A` and fullwidth `Ａ` are
- * both length 1, and are visually/case-fold-similar enough that an NFKC-based canonicalisation
- * this function used to rely on falsely merged them, confirmed directly: `'Ａ'.normalize('NFKC')
- * .toLowerCase() === 'a'` while `/^A$/iu.test('Ａ')` is `false`).
- *
- * `Array.from` over a string iterates *code points*, not user-perceived grapheme clusters (an
- * `Intl.Segmenter` count), which is exactly what this needs: the invariant above is about
- * code-point count, not grapheme count.
+ * `test/unit/term-identity.test.ts` proves the equivalence. It checks every pair of code points
+ * that has a case mapping, and generated terms with whitespace runs.
  */
-function codePointLength(term: string): number {
-  return Array.from(term.trim().replace(/\s+/g, ' ')).length;
-}
-
-/**
- * Above this many entries sharing the same {@link codePointLength}, {@link findCaseConflicts}
- * reports that whole bucket as {@link CaseConflictScan.unchecked} instead of exhaustively
- * confirming it.
- *
- * The check is quadratic per length bucket, which is the DoS-shaped cost Codex's review on this PR
- * flagged (`additional` is reachable from an untrusted pack's own `rules[].options`, per
- * {@link reportCaseConflict}'s doc comment, so this is a real cost an untrusted pack can impose,
- * not only an operator's own mistake) — reproduce the shape with a same-length benchmark of a few
- * thousand entries rather than trusting a one-off measurement committed here. Silently treating an
- * oversized bucket as conflict-free was
- * tried first and rejected on review: a bucket this large could still contain a genuine conflict
- * (`Foo`/`foo` among 500 unrelated same-length keys, say), and reporting "no conflict" without
- * having checked is a false all-clear. Failing the rule instead, honestly naming the bucket as
- * unverified, is the safer default — {@link reportUncheckedGroup} is the caller-side half of this.
- */
-const EXHAUSTIVE_FOLD_SCAN_LIMIT_PER_LENGTH = 500;
-
-/**
- * Total pairwise `sameTermSpan` comparisons {@link findCaseConflicts} will attempt across every
- * length bucket combined, not just within any one bucket.
- *
- * {@link EXHAUSTIVE_FOLD_SCAN_LIMIT_PER_LENGTH} alone bounds cost per bucket, but not in total: an
- * untrusted pack can keep every bucket at exactly that limit and supply arbitrarily many buckets
- * — Codex's review on this PR flagged exactly this shape (many buckets, each individually within
- * the per-bucket limit). `test/unit/rules.test.ts`'s "bounds total cost across many buckets" test
- * reproduces the adversarial shape and asserts a wall-clock ceiling directly, rather than this
- * comment committing a one-off measurement that would drift from the real cost as the
- * implementation or runtime changes. Once processing a bucket would push the running total over
- * this budget, that bucket (and every one after it) is reported as
- * {@link CaseConflictScan.unchecked} instead of partially or fully processed — the same
- * fail-closed behaviour as one bucket over the per-length limit, just budgeted globally instead of
- * per length. The chosen value leaves room for several buckets at the per-length cap, or many more
- * smaller ones, before the budget is spent.
- *
- * This counts comparisons, not the work each one costs — see {@link MAX_TOTAL_COMPARISON_WORK} for
- * the budget that closes that gap.
- */
-const MAX_TOTAL_COMPARISONS = 500_000;
-
-/**
- * Total `pairs × key-length` work {@link findCaseConflicts} will attempt across every length
- * bucket combined, alongside (not instead of) {@link MAX_TOTAL_COMPARISONS}.
- *
- * {@link MAX_TOTAL_COMPARISONS} treats every `sameTermSpan` comparison as equal-cost, but a regex
- * match's cost scales with the length of the strings it matches — Codex's review on this PR found
- * that a bucket comfortably within the pair-count budget can still be expensive if its keys are
- * individually very long, so the whole bucket's cost scales with `pairs × length`, not `pairs`
- * alone.
- *
- * The length used is each bucket's *raw, untrimmed* code-point count (tracked alongside the bucket
- * during grouping), not {@link codePointLength} — two follow-up rounds of the same review each
- * found a different way the collapsed/trimmed length under-charges the real cost:
- *
- * - `codePointLength` collapses a long *internal* whitespace run to one unit, but
- *   `escapeForMatching`/{@link sameTermSpan} still scan every one of those whitespace characters
- *   on every comparison, so a key built almost entirely of internal whitespace bucketed (and
- *   costed) as short.
- * - Trimming *leading/trailing* whitespace before measuring hid the same problem in the other
- *   direction: `escapeForMatching`'s own `.trim()` call, and `sameTermSpan`'s `b.trim()`, each cost
- *   time proportional to the *untrimmed* length regardless of how much they strip, so a key with a
- *   long leading or trailing run was still expensive to re-trim on every comparison even though the
- *   trimmed result was short.
- *
- * Charging the collapsed or trimmed length would have let either shape bypass this budget.
- * `test/unit/rules.test.ts`'s "bounds total cost by key length", "...uncollapsed whitespace", and
- * "...untrimmed length" tests reproduce all three shapes directly, rather than this comment
- * committing a one-off measurement. Once a bucket's own or the running weighted total would exceed
- * this budget, it is reported as {@link CaseConflictScan.unchecked} the same way as the other two
- * limits.
- *
- * A later round of the same review found this budget itself had a gap: it only weighed the
- * pairwise scan's cost, not the fixed per-key self-test cost `findCaseConflicts` runs before that
- * scan (see its own comment on `selfTestWork`) — a bucket too small to cost anything pairwise
- * (a singleton, say) still paid that self-test cost with nothing here to bound it across many such
- * buckets. `selfTestWork` is now included in what this budget tracks.
- */
-const MAX_TOTAL_COMPARISON_WORK = 25_000_000;
-
-/**
- * One {@link CaseConflictScan.unchecked} group, naming both its keys and *why* they went
- * unconfirmed — a bucket that individually exceeds {@link EXHAUSTIVE_FOLD_SCAN_LIMIT_PER_LENGTH}
- * is a different situation for a caller (and a reader of the resulting notice) than a
- * comfortably-sized bucket that only lost out to the total {@link MAX_TOTAL_COMPARISONS} or
- * {@link MAX_TOTAL_COMPARISON_WORK} budget because earlier buckets already spent most of it, or a
- * bucket whose keys were too long for the underlying regex engine to compare at all (`'comparison-
- * failed'`; see the `try`/`catch` in {@link findCaseConflicts}) — collapsing all three into one
- * shape would report the wrong constraint as the reason a rule got skipped.
- */
-export interface UncheckedGroup {
-  /** The keys in this bucket, unconfirmed either way. */
-  readonly keys: string[];
-  /** Which limit stopped this bucket from being checked. */
-  readonly reason: 'bucket-too-large' | 'total-budget-exceeded' | 'comparison-failed';
-}
-
-/** {@link findCaseConflicts}'s result: confirmed conflicts, and buckets too large to confirm. */
-export interface CaseConflictScan {
-  /** Groups confirmed, via the real matcher, to map to different values. */
-  readonly conflicts: string[][];
-  /** Groups whose case-conflict status was never determined; see {@link UncheckedGroup.reason}. */
-  readonly unchecked: UncheckedGroup[];
-}
-
-/**
- * Group the keys of a term map by case-fold equivalence and report every group whose members do
- * not all resolve to the same value.
- *
- * `termPattern()` matches case-insensitively, so `Use` and `use` claim the same source span; the
- * first one in object key order silently wins and the other's mapping never applies. That is only
- * a real conflict when the two keys disagree about the replacement — `{ Use: ['employ'], use:
- * ['employ'] }` is redundant but not contradictory.
- *
- * Every reported conflict is confirmed with {@link sameTermSpan} — the actual matcher — rather
- * than a cheaper canonicalisation, because a canonicalisation broad enough to catch every case
- * `sameTermSpan` recognises (Greek final sigma, the Latin long s) is also broad enough to falsely
- * merge keys the matcher treats as distinct (ASCII/fullwidth Latin letters); see
- * {@link codePointLength}'s doc comment for both confirmed examples. {@link codePointLength}
- * narrows the candidates checked, as a size (not a correctness) optimisation.
- */
-export function findCaseConflicts<T>(
-  entries: Readonly<Record<string, T>>,
-  valuesEqual: (a: T, b: T) => boolean,
-): CaseConflictScan {
-  const items = Object.entries(entries);
-
-  const byLength = new Map<number, { bucket: [key: string, value: T][]; maxRawLength: number }>();
-  for (const item of items) {
-    const length = codePointLength(item[0]);
-    const rawLength = Array.from(item[0]).length;
-    const entry = byLength.get(length);
-    if (entry === undefined) byLength.set(length, { bucket: [item], maxRawLength: rawLength });
-    else {
-      entry.bucket.push(item);
-      if (rawLength > entry.maxRawLength) entry.maxRawLength = rawLength;
-    }
+export function termIdentity(term: string): string {
+  const collapsed = term.trim().replace(/\s+/g, ' ');
+  if (!/[^\p{ASCII}]/u.test(collapsed)) return collapsed.toLowerCase();
+  let key = '';
+  for (const char of collapsed) {
+    key += char.charCodeAt(0) < 0x80 ? char.toLowerCase() : (caseFoldClasses().get(char) ?? char);
   }
+  return key;
+}
 
-  const groups: [key: string, value: T][][] = [];
-  const unchecked: UncheckedGroup[] = [];
-  let comparisonsSpent = 0;
-  let workSpent = 0;
-  for (const { bucket, maxRawLength } of byLength.values()) {
-    if (bucket.length > EXHAUSTIVE_FOLD_SCAN_LIMIT_PER_LENGTH) {
-      unchecked.push({ keys: bucket.map(([key]) => key), reason: 'bucket-too-large' });
-      continue;
-    }
-    const bucketCost = (bucket.length * (bucket.length - 1)) / 2;
-    // Two self-tests per key (`sameTermSpan` and `termPattern`, below), each proportional to the
-    // bucket's raw length — this is the per-key work the pairwise `bucketWork` term does not
-    // cover. Without it, a bucket costs nothing by this budget's own accounting whenever
-    // `bucket.length` is small (a singleton bucket has `bucketCost === 0` regardless of its key's
-    // length), so a pack supplying many singleton buckets of long keys — never colliding, so
-    // never bucketed together, so never contributing pairwise cost — would still impose unbounded
-    // self-test work with nothing here to stop it. Confirmed as a real gap by Codex's review on
-    // this PR.
-    const selfTestWork = 2 * bucket.length * maxRawLength;
-    const bucketWork = bucketCost * maxRawLength + selfTestWork;
-    if (
-      comparisonsSpent + bucketCost > MAX_TOTAL_COMPARISONS ||
-      workSpent + bucketWork > MAX_TOTAL_COMPARISON_WORK
-    ) {
-      unchecked.push({ keys: bucket.map(([key]) => key), reason: 'total-budget-exceeded' });
-      continue;
-    }
-    comparisonsSpent += bucketCost;
-    workSpent += bucketWork;
-    // `sameTermSpan` compiles a `RegExp` from each key, and the underlying engine refuses to
-    // compile one past its own internal size limit — a version-specific threshold this comment
-    // does not pin a number to; `test/unit/rules.test.ts`'s "degrades to unchecked instead of
-    // crashing" test reproduces the failure directly on whatever engine runs it. Neither
-    // `MAX_TOTAL_COMPARISONS` nor `MAX_TOTAL_COMPARISON_WORK` catches this: a bucket of just two
-    // such keys costs one comparison, comfortably under both budgets. Uncaught, that exception
-    // would escape this whole function, then the `superRefine` callback calling it, then
-    // `safeParse` itself, crashing the run instead of the schema-validation failure this rule is
-    // supposed to degrade to. Buffer this bucket's groups locally and only merge them in on
-    // success, so a bucket that fails partway through reports honestly as
-    // {@link CaseConflictScan.unchecked} rather than contributing a
-    // partial, silently-incomplete scan.
-    try {
-      // A key only has its own compile-safety exercised when it is used as `sameTermSpan`'s first
-      // argument (the side actually compiled into a pattern; the second is only `.trim()`'d and
-      // tested) — the pairwise loop below only calls it that way for a key still unconsumed when
-      // its own turn as `current` arrives. Confirmed directly: a bucket of exactly one such key
-      // never calls `sameTermSpan` at all, so `findCaseConflicts` reports it neither conflicting
-      // nor unchecked, passing validation without ever attempting to compile it. The same gap
-      // applies to any key a peer already claimed as its own `candidate` before its own turn as
-      // `current` arrived. Self-testing every key up front, before any pairwise work, exercises
-      // every key's own compile-safety exactly once regardless of the role it plays below.
-      //
-      // `sameTermSpan`'s anchored `^...$` pattern is not a reliable proxy for `termPattern`'s own
-      // lookaround-boundary shape (the one `findTerm` actually uses to match this key against real
-      // document text): confirmed directly, a `RegExp` object survives construction no matter how
-      // long the pattern is — the compile step that can throw `SyntaxError` for an oversized or
-      // pathologically-shaped pattern happens lazily, on first execution (`.test()`/`.exec()`/
-      // `.matchAll()`), not at `new RegExp(...)` time — and the two shapes hit that lazy-compile
-      // failure at different sizes for the same content. Self-testing `sameTermSpan` alone missed
-      // exactly this: a key that `sameTermSpan` accepted still failed once actually exercised
-      // through `termPattern`. Both shapes are self-tested here, each executed (not merely
-      // constructed) so the lazy compile step is actually forced.
-      for (const [key] of bucket) {
-        sameTermSpan(key, key);
-        termPattern(key).test(key);
-      }
+/** The last code point that has a case mapping. The test of {@link termIdentity} checks it. */
+const LAST_CASED_CODE_POINT = 0x1_ffff;
 
-      const bucketGroups: [key: string, value: T][][] = [];
-      const consumed = new Set<number>();
-      for (let i = 0; i < bucket.length; i++) {
-        if (consumed.has(i)) continue;
-        const current = bucket[i];
-        if (current === undefined) continue;
-        const group: [string, T][] = [current];
-        consumed.add(i);
-        // `sameTermSpan(current[0], ...)` would recompile the same pattern from `current[0]` on
-        // every `j` below; `current` is fixed for the whole inner loop, so the pattern (identical
-        // to what `sameTermSpan` itself builds) is built once here and reused via `.test()`.
-        const currentPattern = new RegExp(`^${escapeForMatching(current[0])}$`, 'iu');
-        for (let j = i + 1; j < bucket.length; j++) {
-          if (consumed.has(j)) continue;
-          const candidate = bucket[j];
-          if (candidate === undefined) continue;
-          if (currentPattern.test(candidate[0].trim())) {
-            group.push(candidate);
-            consumed.add(j);
-          }
+let foldClasses: Map<string, string> | undefined;
+
+/**
+ * Each non-ASCII code point that shares its `/iu` case-fold class with a different code point,
+ * mapped to the representative of that class. Built once, at the first use.
+ *
+ * Two code points that `/iu` equates always have the same lower-upper-lower mapping, so that
+ * mapping makes the candidate groups. It can also join code points that `/iu` keeps apart (`ı` and
+ * `i`). The regex itself then splits each group into its real classes. The representative is the
+ * lowest code point of the class. When that code point is ASCII, it is lowercased, so that it agrees
+ * with the ASCII path of {@link termIdentity}.
+ */
+function caseFoldClasses(): Map<string, string> {
+  if (foldClasses !== undefined) return foldClasses;
+  const groups = new Map<string, string[]>();
+  for (let codePoint = 0; codePoint <= LAST_CASED_CODE_POINT; codePoint += 1) {
+    if (codePoint >= 0xd800 && codePoint <= 0xdfff) continue;
+    const char = String.fromCodePoint(codePoint);
+    if (char.toLowerCase() === char && char.toUpperCase() === char) continue;
+    const candidateKey = char.toLowerCase().toUpperCase().toLowerCase();
+    const group = groups.get(candidateKey);
+    if (group === undefined) groups.set(candidateKey, [char]);
+    else group.push(char);
+  }
+  const classes = new Map<string, string>();
+  for (const group of groups.values()) {
+    const split: { readonly pattern: RegExp; readonly members: string[] }[] = [];
+    for (const char of group) {
+      const home = split.find(({ pattern }) => pattern.test(char));
+      if (home === undefined) {
+        split.push({ pattern: new RegExp(`^${escapeForMatching(char)}$`, 'iu'), members: [char] });
+      } else home.members.push(char);
+    }
+    for (const { members } of split) {
+      // Groups fill in code point order, so the first member is the lowest.
+      const lowest = members[0];
+      if (lowest === undefined) continue;
+      const representative = lowest.charCodeAt(0) < 0x80 ? lowest.toLowerCase() : lowest;
+      for (const member of members) {
+        if (member !== representative && member.charCodeAt(0) >= 0x80) {
+          classes.set(member, representative);
         }
-        bucketGroups.push(group);
       }
-      groups.push(...bucketGroups);
-    } catch {
-      unchecked.push({ keys: bucket.map(([key]) => key), reason: 'comparison-failed' });
+    }
+  }
+  foldClasses = classes;
+  return classes;
+}
+
+/** The input of {@link buildTermTable}, for one vocabulary rule. */
+export interface TermTableInput<E> {
+  /** The rule id, for the notices. */
+  readonly ruleId: string;
+  /** The active rule pack's entries, in pack order. */
+  readonly pack: readonly E[];
+  /** The project's `additional` entries, in key order. */
+  readonly additional: readonly E[];
+  /** The rule's `allow` option: terms to switch off, from either source. */
+  readonly allow: readonly string[];
+  /** The term that an entry matches. */
+  readonly termOf: (entry: E) => string;
+  /** Whether two entries for the same term have the same effect. */
+  readonly sameValue: (a: E, b: E) => boolean;
+}
+
+/** The result of {@link buildTermTable}. */
+export interface TermTable<E> {
+  /**
+   * One entry for each term identity, in scan priority order. Give their terms to
+   * {@link buildClaimingTermScanner} in this order.
+   */
+  readonly entries: readonly E[];
+  /**
+   * The terms of each group of `additional` entries that share one identity but have different
+   * values. The rule's option schema rejects them, through {@link reportCaseConflict}.
+   */
+  readonly conflicts: readonly (readonly string[])[];
+  /** The `additional-term-shadowed` notice, when a project entry disagrees with the pack. */
+  readonly notices: readonly RunNotice[];
+}
+
+/**
+ * Decide which entries a vocabulary rule scans for. This is the only place that decides it, and
+ * {@link termIdentity} is its only definition of "the same term". The steps run in this order:
+ *
+ * 1. `allow` switches off every entry, from the pack or the project, whose identity it lists. So
+ *    one `allow` entry covers every spelling the matcher equates.
+ * 2. `additional` entries that share an identity but have different values are conflicts (#125).
+ *    The rule's option schema calls this function with no pack entries and rejects them.
+ * 3. A project entry that shares an identity with a pack entry is dropped. When their values
+ *    differ, the drop gets an `additional-term-shadowed` notice (#131). The pack's first entry for
+ *    an identity is the one that applies, so the comparison is with that entry.
+ * 4. Precedence comes from the source: for one identity, the pack's entry wins over the project's,
+ *    and an earlier entry wins over a later one. Only one entry is kept for each identity. The
+ *    length of the raw term has no effect, so whitespace around a key cannot make it win. Between
+ *    different identities, the longer identity scans first, so that `prior to` claims its span
+ *    before a `prior` can.
+ *
+ * The work is one {@link termIdentity} call for each entry and each `allow` term, plus one map
+ * lookup. No step compiles a regex, so no step needs a budget.
+ */
+export function buildTermTable<E>(input: TermTableInput<E>): TermTable<E> {
+  const { termOf, sameValue } = input;
+  const allowed = new Set(input.allow.map(termIdentity));
+  const rows = (entries: readonly E[], rank: number) =>
+    entries
+      .map((entry) => ({ entry, identity: termIdentity(termOf(entry)), rank }))
+      .filter((row) => !allowed.has(row.identity));
+  const packRows = rows(input.pack, 0);
+  const projectRows = rows(input.additional, 1);
+
+  const projectGroups = new Map<string, E[]>();
+  for (const row of projectRows) {
+    const group = projectGroups.get(row.identity);
+    if (group === undefined) projectGroups.set(row.identity, [row.entry]);
+    else group.push(row.entry);
+  }
+  const conflicts: string[][] = [];
+  for (const [first, ...rest] of projectGroups.values()) {
+    if (first !== undefined && rest.some((entry) => !sameValue(entry, first))) {
+      conflicts.push([first, ...rest].map(termOf));
     }
   }
 
-  const conflicts: string[][] = [];
-  for (const group of groups) {
-    if (group.length < 2) continue;
-    const first = group[0];
-    if (first === undefined) continue;
-    const [, firstValue] = first;
-    if (group.some(([, value]) => !valuesEqual(value, firstValue))) {
-      conflicts.push(group.map(([key]) => key));
+  const winners = new Map<string, (typeof packRows)[number]>();
+  const shadowed: ShadowedTerm[] = [];
+  for (const row of [...packRows, ...projectRows]) {
+    const winner = winners.get(row.identity);
+    if (winner === undefined) winners.set(row.identity, row);
+    else if (winner.rank < row.rank && !sameValue(row.entry, winner.entry)) {
+      shadowed.push({ additionalKey: termOf(row.entry), packTerm: termOf(winner.entry) });
     }
   }
-  return { conflicts, unchecked };
+
+  const entries = [...winners.values()]
+    .toSorted((a, b) => b.identity.length - a.identity.length || a.rank - b.rank)
+    .map((row) => row.entry);
+  const notice = shadowedTermNotice(input.ruleId, shadowed);
+  return { entries, conflicts, notices: notice === undefined ? [] : [notice] };
 }
 
 /**
@@ -428,92 +319,6 @@ export interface IssueReporter {
 export interface ShadowedTerm {
   readonly additionalKey: string;
   readonly packTerm: string;
-}
-
-/**
- * Split a rule's project `additional` entries into those that apply and those a pack term shadows.
- *
- * `findCaseConflicts` covers keys within `additional`. This covers the other side of #131: an
- * `additional` key and a pack entry are matched by the same `termPattern`, so a key that
- * case-folds onto a pack term claims the same span, and the pack's entry used to win silently.
- * `optionsSchema` cannot see the pack, so this runs from the rule's own `run()`.
- *
- * An entry is shadowed only when it collides with a pack term **and** disagrees with it
- * (`valuesEqual`). An agreeing entry is redundant, not contradictory, and is kept. The pack's entry
- * always wins. That includes a key that differs from the pack term only in whitespace, such as
- * `' utilize'` or `'web  site'`. Before this check, such a key was longer than the pack term, so
- * the longest-first scan let it win, and the pack's entry won only at equal length. Collision is
- * decided by
- * {@link sameTermSpan}, the real matcher, confirming only the hits of a {@link termFoldKey} index. A
- * term whose pattern the engine cannot compile counts as no collision, as in {@link findTerm}.
- *
- * Both inputs must already have the rule's `allow` filter applied: a disabled term claims no span.
- */
-export function splitShadowedAdditional<T, V>(
-  packEntries: readonly { readonly term: string; readonly value: V }[],
-  additional: readonly (readonly [key: string, value: T])[],
-  valuesEqual: (additionalValue: T, packValue: V) => boolean,
-): { readonly kept: [key: string, value: T][]; readonly shadowed: ShadowedTerm[] } {
-  // Nothing to check: do no work on the pack at all.
-  if (additional.length === 0) return { kept: [], shadowed: [] };
-  // Index pack terms by `termFoldKey`. The key is only a necessary condition, and it can merge
-  // spellings `/iu` keeps apart (`ß` and `ss`), so a bucket can hold many terms that are not one
-  // span. Each additional key is therefore compared with each member of its own bucket directly:
-  // the cost is bounded by additional keys x bucket size, never bucket size squared.
-  const buckets = new Map<string, { term: string; value: V }[]>();
-  for (const entry of packEntries) {
-    const fold = termFoldKey(entry.term);
-    const bucket = buckets.get(fold);
-    if (bucket === undefined) buckets.set(fold, [{ term: entry.term, value: entry.value }]);
-    else bucket.push({ term: entry.term, value: entry.value });
-  }
-  // A global budget on confirmations, as in `findCaseConflicts`. An adversarial pack can make one
-  // bucket large and `additional` can be large too. Past the budget a key is kept unconfirmed and
-  // no warning is raised. At match time the longest-first scan then decides, as it did before this
-  // check existed: the pack's entry wins at equal length, but a whitespace variant of a pack term
-  // wins over it.
-  let budget = MAX_SHADOW_CONFIRMATIONS;
-  const kept: [key: string, value: T][] = [];
-  const shadowed: ShadowedTerm[] = [];
-  for (const [key, value] of additional) {
-    let hit: string | undefined;
-    for (const candidate of buckets.get(termFoldKey(key)) ?? []) {
-      if (budget <= 0) break;
-      budget -= 1;
-      if (spansEqual(candidate.term, key) && !valuesEqual(value, candidate.value)) {
-        hit = candidate.term;
-        break;
-      }
-    }
-    if (hit === undefined) kept.push([key, value]);
-    else shadowed.push({ additionalKey: key, packTerm: hit });
-  }
-  return { kept, shadowed };
-}
-
-/** Most `sameTermSpan` confirmations {@link splitShadowedAdditional} will make in one call. */
-const MAX_SHADOW_CONFIRMATIONS = 200_000;
-
-/** {@link sameTermSpan}, with a term the engine cannot compile counting as no match. */
-function spansEqual(a: string, b: string): boolean {
-  try {
-    return sameTermSpan(a, b);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * A hash key that every {@link sameTermSpan}-equal pair shares, so it can index terms. It is a
- * necessary condition only: equal keys are candidates, and {@link sameTermSpan} still decides.
- *
- * Whitespace is trimmed and collapsed as `escapeForMatching` does. Case goes
- * lower-upper-lower: `/iu` uses simple case folding, which `toLowerCase()` alone misses (`s` and
- * the long s `ſ`, `ß` and capital sharp s `ẞ`). Checked exhaustively over every code point pair
- * with a case mapping: every pair the `/iu` matcher equates shares this key.
- */
-function termFoldKey(term: string): string {
-  return term.trim().replace(/\s+/g, ' ').toLowerCase().toUpperCase().toLowerCase();
 }
 
 /**
@@ -544,14 +349,14 @@ export function shadowedTermNotice(
       `Rule "${ruleId}" skipped ${shadowed.length} "additional" ` +
       `${shadowed.length === 1 ? 'entry that disagrees' : 'entries that disagree'} with the rule pack's own ` +
       `entry for the same term, matched without regard to case or spacing: ${pairs}. The rule pack's entry ` +
-      'applies. Remove the project entry, or list each spelling in "allow" to switch off both.',
+      'applies. Remove the project entry, or list the term in "allow" to switch off both.',
     detail: { ruleId },
   };
 }
 
 /**
- * Report one `findCaseConflicts` group through a `superRefine` context, naming the conflicting
- * keys.
+ * Report one {@link TermTable.conflicts} group through a `superRefine` context, naming the
+ * conflicting keys.
  *
  * The keys themselves are supplier-controlled in the same sense `preferred.to`/`unapproved
  * .alternatives` are (`options.additional` is user config, but `rule.optionsSchema.safeParse`
@@ -575,54 +380,6 @@ export function reportCaseConflict(
   });
 }
 
-/**
- * Report one `findCaseConflicts` {@link CaseConflictScan.unchecked} group: keys that could not be
- * confirmed, one way or the other, whether any of them collide.
- *
- * The message names which limit stopped the check ({@link UncheckedGroup.reason}) rather than
- * always blaming this group's own length: a bucket well under
- * {@link EXHAUSTIVE_FOLD_SCAN_LIMIT_PER_LENGTH} can still end up unchecked if earlier buckets
- * already spent most of {@link MAX_TOTAL_COMPARISONS} or {@link MAX_TOTAL_COMPARISON_WORK}, and
- * telling that caller "too many keys share this length" would misidentify the actual constraint
- * and the actual fix (reduce keys overall, or their length, not just how many share this length).
- *
- * Names a sample rather than every key, both because the full list can be long and because each
- * key is display text (see {@link reportCaseConflict}'s doc comment on provenance) sanitized the
- * same way.
- */
-export function reportUncheckedGroup(
-  ctx: IssueReporter,
-  group: UncheckedGroup,
-  noun: 'alternatives' | 'replacements',
-): void {
-  const sample = group.keys
-    .slice(0, 3)
-    .map((key) => `"${sanitizeQuotedValue(key)}"`)
-    .join(', ');
-  let message: string;
-  if (group.reason === 'bucket-too-large') {
-    message =
-      `${group.keys.length} keys (for example ${sample}) are the same length once whitespace ` +
-      `runs are normalised — too many to exhaustively check for a case-insensitive collision ` +
-      `over their ${noun}. Reduce how many keys share this length, or split them across more ` +
-      'than one rule configuration.';
-  } else if (group.reason === 'total-budget-exceeded') {
-    message =
-      `${group.keys.length} keys (for example ${sample}) could not be checked for a ` +
-      `case-insensitive collision over their ${noun}: checking them would exceed the total ` +
-      `comparison budget shared across every key length in this "additional" map, even though ` +
-      'this group alone is well within the per-length limit. Reduce the total number of keys, ' +
-      'their length, or split them across more than one rule configuration.';
-  } else {
-    message =
-      `${group.keys.length} keys (for example ${sample}) could not be checked for a ` +
-      `case-insensitive collision over their ${noun}: at least one of them is too long for the ` +
-      'underlying matcher to compare. Shorten these keys, or split them across more than one ' +
-      'rule configuration.';
-  }
-  ctx.addIssue({ code: 'custom', path: ['additional'], message });
-}
-
 /** Escape regex metacharacters and collapse whitespace runs to a flexible `\s+`. */
 function escapeForMatching(term: string): string {
   return term
@@ -638,16 +395,13 @@ export function termPattern(term: string): RegExp {
 }
 
 /**
- * Whether `a` and `b` are the same term for `termPattern()`'s matching purposes — not merely
- * `String.prototype.toLowerCase()`-equal.
+ * Whether `a` and `b` are the same term for {@link termPattern}: the regex matcher's own definition,
+ * anchored at both ends.
  *
- * `/iu` implements full Unicode case folding, which is not the same relation `toLowerCase()`
- * computes: `/s/iu` matches the Latin small letter long s (`ſ`, U+017F), but `'s'.toLowerCase()
- * !== 'ſ'.toLowerCase()` — confirmed directly. A case-conflict check keyed on `toLowerCase()`
- * would therefore miss a real collision between `additional` keys `s` and `ſ`, or their Greek and
- * Turkish counterparts, leaving exactly the "object key order silently decides" ambiguity #125
- * exists to reject. This asks the same regex engine `findTerm` actually uses, anchored to the
- * whole string on both sides, rather than reimplementing its notion of "the same letter".
+ * The `/iu` flag uses simple Unicode case folding, which is not the relation `toLowerCase()`
+ * computes: `/s/iu` matches the long s `ſ` (U+017F), but `'s'.toLowerCase() !== 'ſ'.toLowerCase()`.
+ * The rules do not call this function. They use {@link termIdentity}, a key that the tests prove
+ * equal to this function, so that a lookup in a map can replace one regex for each pair.
  */
 export function sameTermSpan(a: string, b: string): boolean {
   return new RegExp(`^${escapeForMatching(a)}$`, 'iu').test(b.trim());
@@ -791,10 +545,8 @@ export function buildClaimingTermScanner(
  * is — the failure surfaces lazily, inside `matchAll` here), and the size at which that lazy
  * compile fails is sensitive to how much call stack is already in use at the point of execution —
  * confirmed directly, the same term and the same pattern shape can succeed at a shallow stack
- * depth and fail deeper in a real call chain. `findCaseConflicts`'s own self-test of this same
- * shape, at schema-validation time, cannot rule this out for every later call from a different
- * point in the call stack at document-analysis time — this is `findTerm`'s own, independent
- * guard, not a duplicate of that one. A term this pathological is never going to usefully match
+ * depth and fail deeper in a real call chain. Option validation does not compile the term, so this
+ * guard is the only one for a single term. A term this pathological is never going to usefully match
  * real prose anyway, so treating the failure as "no match in this sentence" costs nothing a
  * legitimate rule pack or config would ever need.
  */

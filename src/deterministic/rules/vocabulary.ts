@@ -6,19 +6,18 @@ import type {
   PreferredTermEntry,
   RuleMetadata,
   TextFix,
+  UnapprovedTermEntry,
 } from '../../core/types.js';
 import {
   buildClaimingTermScanner,
+  buildTermTable,
   excerpt,
-  findCaseConflicts,
   hasVisibleContent,
   matchCapitalisation,
   reportCaseConflict,
-  reportUncheckedGroup,
   sanitizeQuotedValue,
-  shadowedTermNotice,
-  splitShadowedAdditional,
   stripUnsafeCharacters,
+  type TermTable,
 } from '../helpers.js';
 
 // ---------------------------------------------------------------------------
@@ -49,35 +48,39 @@ const unapprovedOptionsSchema = z
     adjudicateSense: z.boolean().default(false),
   })
   .superRefine((options, ctx) => {
-    // `additional` keys are matched case-insensitively (`findTerm` → `termPattern`), so `Use` and
-    // `use` claim the same span; JSON key order would otherwise decide which alternatives list
-    // applies. Reject only when the conflicting keys actually disagree (#125).
-    //
-    // Checked against `allow`-filtered entries, matching `run()`'s own `allow.has(entry.term
-    // .toLowerCase())` filter (below): an operator can name-and-disable both sides of a conflict
-    // via `allow` (`{ additional: { Use: [...], use: [...] }, allow: ['use'] }`), at which point
-    // neither key ever reaches `findTerm` and there is no runtime ambiguity left to reject.
-    const allow = new Set(options.allow.map((term) => term.toLowerCase()));
-    const effective = Object.fromEntries(
-      Object.entries(options.additional).filter(([term]) => !allow.has(term.toLowerCase())),
-    );
-    // Compared after the same two-step transform the raw alternatives get before they ever reach
-    // a diagnostic or fix (below): `stripUnsafeCharacters`, then dropping any entry that sanitizes
-    // to no visible content (`hasVisibleContent`). A follow-up round of the same review found that
-    // comparing only the first step wasn't enough -- `Use` mapped to a single ZWJ (U+200D) and
-    // `use` mapped to an empty array sanitize to different-looking raw arrays (`["‍"]` vs
-    // `[]`), but the second step drops the invisible-only entry from both, so at the runtime the
-    // rule actually reaches (below), both keys resolve to the identical empty alternatives list.
-    // Comparing after only the first step rejected that non-conflict the same way comparing raw
-    // values did before.
-    const scan = findCaseConflicts(
-      effective,
-      (a, b) =>
-        JSON.stringify(effectiveAlternatives(a)) === JSON.stringify(effectiveAlternatives(b)),
-    );
-    for (const group of scan.conflicts) reportCaseConflict(ctx, group, 'alternatives');
-    for (const group of scan.unchecked) reportUncheckedGroup(ctx, group, 'alternatives');
+    // Two `additional` keys for one term would claim the same span, and JSON key order would
+    // decide which alternatives apply. `buildTermTable` finds them after `allow`, so naming the term
+    // in `allow` removes the conflict (#125).
+    for (const group of unapprovedTable(options, []).conflicts) {
+      reportCaseConflict(ctx, group, 'alternatives');
+    }
   });
+
+/**
+ * The term table of `unapproved-vocabulary`. Values are compared after the same two steps the
+ * alternatives get before they reach a diagnostic or a fix: `stripUnsafeCharacters`, then
+ * dropping an entry with no visible content. So `[ZWJ]` and `[]` are one value.
+ */
+function unapprovedTable(
+  options: { readonly additional: Readonly<Record<string, string[]>>; readonly allow: string[] },
+  pack: readonly UnapprovedTermEntry[],
+): TermTable<UnapprovedTermEntry> {
+  return buildTermTable({
+    ruleId: 'unapproved-vocabulary',
+    pack,
+    additional: Object.entries(options.additional).map(([term, alternatives]) => ({
+      term,
+      alternatives,
+      safeSubstitution: false,
+      note: 'Supplied by project configuration.',
+    })),
+    allow: options.allow,
+    termOf: (entry) => entry.term,
+    sameValue: (a, b) =>
+      JSON.stringify(effectiveAlternatives(a.alternatives)) ===
+      JSON.stringify(effectiveAlternatives(b.alternatives)),
+  });
+}
 
 const unapprovedMeta: RuleMetadata = {
   id: 'unapproved-vocabulary',
@@ -102,34 +105,8 @@ export const unapprovedVocabularyRule: DeterministicRule<z.output<typeof unappro
     run({ doc, options, pack, policy }): RuleOutput {
       const diagnostics: Diagnostic[] = [];
       const candidates: CandidatePassage[] = [];
-      const allow = new Set(options.allow.map((t) => t.toLowerCase()));
-
-      const packEntries = pack.dictionary.unapproved.filter(
-        (entry) => !allow.has(entry.term.toLowerCase()),
-      );
-      // A project entry that case-folds onto a pack term claims the same span, and the pack's
-      // entry would win silently. Drop it here and say so (#131). Compared on the same effective
-      // alternatives the rule acts on, so an entry that agrees with the pack is not reported.
-      const { kept, shadowed } = splitShadowedAdditional(
-        packEntries.map((entry) => ({ term: entry.term, value: entry.alternatives })),
-        Object.entries(options.additional).filter(([term]) => !allow.has(term.toLowerCase())),
-        (a, b) =>
-          JSON.stringify(effectiveAlternatives(a)) === JSON.stringify(effectiveAlternatives(b)),
-      );
-      const shadowedNotice = shadowedTermNotice(unapprovedMeta.id, shadowed);
-
-      const entries = [
-        ...packEntries,
-        ...kept.map(([term, alternatives]) => ({
-          term,
-          alternatives,
-          safeSubstitution: false,
-          note: 'Supplied by project configuration.',
-        })),
-      ];
-
-      // Longest term first so `prior to` wins over a hypothetical `prior`.
-      entries.sort((a, b) => b.term.length - a.term.length);
+      // `allow`, the pack-collision check (#131) and precedence are all decided by the table.
+      const { entries, notices } = unapprovedTable(options, pack.dictionary.unapproved);
       const scan = buildClaimingTermScanner(entries.map((entry) => entry.term));
 
       for (const sentence of doc.sentences) {
@@ -215,11 +192,7 @@ export const unapprovedVocabularyRule: DeterministicRule<z.output<typeof unappro
           }
         }
       }
-      return {
-        diagnostics,
-        candidates,
-        ...(shadowedNotice === undefined ? {} : { notices: [shadowedNotice] }),
-      };
+      return { diagnostics, candidates, ...(notices.length === 0 ? {} : { notices }) };
     },
   };
 
@@ -246,20 +219,31 @@ const preferredOptionsSchema = z
     allow: z.array(z.string()).default([]),
   })
   .superRefine((options, ctx) => {
-    // Same case-insensitive span-matching conflict, the same allow-filtering, and the same
-    // effective-value comparison before checking it, as `unapproved-vocabulary` above (#125) --
-    // see that schema's `superRefine` doc comment for both.
-    const allow = new Set(options.allow.map((term) => term.toLowerCase()));
-    const effective = Object.fromEntries(
-      Object.entries(options.additional).filter(([term]) => !allow.has(term.toLowerCase())),
-    );
-    const scan = findCaseConflicts(
-      effective,
-      (a, b) => effectiveReplacement(a) === effectiveReplacement(b),
-    );
-    for (const group of scan.conflicts) reportCaseConflict(ctx, group, 'replacements');
-    for (const group of scan.unchecked) reportUncheckedGroup(ctx, group, 'replacements');
+    // The same check as `unapproved-vocabulary` above (#125), on the effective replacement.
+    for (const group of preferredTable(options, []).conflicts) {
+      reportCaseConflict(ctx, group, 'replacements');
+    }
   });
+
+/** The term table of `preferred-terminology`, compared on the effective replacement. */
+function preferredTable(
+  options: { readonly additional: Readonly<Record<string, string>>; readonly allow: string[] },
+  pack: readonly PreferredTermEntry[],
+): TermTable<PreferredTermEntry> {
+  return buildTermTable({
+    ruleId: 'preferred-terminology',
+    pack,
+    additional: Object.entries(options.additional).map(([from, to]) => ({
+      from,
+      to,
+      safeSubstitution: false,
+      note: 'Supplied by project configuration.',
+    })),
+    allow: options.allow,
+    termOf: (entry) => entry.from,
+    sameValue: (a, b) => effectiveReplacement(a.to) === effectiveReplacement(b.to),
+  });
+}
 
 const preferredMeta: RuleMetadata = {
   id: 'preferred-terminology',
@@ -281,27 +265,7 @@ export const preferredTerminologyRule: DeterministicRule<z.output<typeof preferr
     meta: preferredMeta,
     optionsSchema: preferredOptionsSchema,
     run({ doc, options, pack, policy }): RuleOutput {
-      const allow = new Set(options.allow.map((t) => t.toLowerCase()));
-      const packEntries = pack.dictionary.preferred.filter(
-        (entry) => !allow.has(entry.from.toLowerCase()),
-      );
-      // Same pack-collision check as `unapproved-vocabulary` (#131), on the effective replacement.
-      const { kept, shadowed } = splitShadowedAdditional(
-        packEntries.map((entry) => ({ term: entry.from, value: entry.to })),
-        Object.entries(options.additional).filter(([from]) => !allow.has(from.toLowerCase())),
-        (a, b) => effectiveReplacement(a) === effectiveReplacement(b),
-      );
-      const shadowedNotice = shadowedTermNotice(preferredMeta.id, shadowed);
-      const entries: PreferredTermEntry[] = [
-        ...packEntries,
-        ...kept.map(([from, to]) => ({
-          from,
-          to,
-          safeSubstitution: false,
-          note: 'Supplied by project configuration.',
-        })),
-      ];
-      entries.sort((a, b) => b.from.length - a.from.length);
+      const { entries, notices } = preferredTable(options, pack.dictionary.preferred);
       const scan = buildClaimingTermScanner(entries.map((entry) => entry.from));
 
       const diagnostics: Diagnostic[] = [];
@@ -354,11 +318,7 @@ export const preferredTerminologyRule: DeterministicRule<z.output<typeof preferr
           );
         }
       }
-      return {
-        diagnostics,
-        candidates: [],
-        ...(shadowedNotice === undefined ? {} : { notices: [shadowedNotice] }),
-      };
+      return { diagnostics, candidates: [], ...(notices.length === 0 ? {} : { notices }) };
     },
   };
 
@@ -389,13 +349,21 @@ export const noContractionsRule: DeterministicRule<z.output<typeof contractionOp
   meta: contractionMeta,
   optionsSchema: contractionOptionsSchema,
   run({ doc, options, pack, policy }): RuleOutput {
-    const allow = new Set(options.allow.map((t) => t.toLowerCase()));
-    const entries = pack.contractions.filter((e) => !allow.has(e.from.toLowerCase()));
-    // Longest first, as in the other two vocabulary rules: the scanner gives a span to the first
-    // term that matches it, so `can't` before `can't've` would claim it and fix to "cannot've".
-    const variants = entries
-      .flatMap((entry) => variantsOf(entry.from).map((term) => ({ entry, term })))
-      .toSorted((a, b) => b.term.length - a.term.length);
+    // The table puts the longer term first, as in the other two vocabulary rules: the scanner
+    // gives a span to the first term that matches it, so `can't` before `can't've` would claim it
+    // and fix to "cannot've". The two apostrophe variants of an entry have the same length, so
+    // they keep that order.
+    const { entries } = buildTermTable({
+      ruleId: contractionMeta.id,
+      pack: pack.contractions,
+      additional: [],
+      allow: options.allow,
+      termOf: (entry) => entry.from,
+      sameValue: () => true,
+    });
+    const variants = entries.flatMap((entry) =>
+      variantsOf(entry.from).map((term) => ({ entry, term })),
+    );
     const scan = buildClaimingTermScanner(variants.map(({ term }) => term));
     const diagnostics: Diagnostic[] = [];
 

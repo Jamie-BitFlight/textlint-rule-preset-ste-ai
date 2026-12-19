@@ -29,18 +29,9 @@ fi
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
 
-# The first fenced `sh` block whose first line is `# .husky/pre-commit`.
-awk '
-  /^```sh$/ { fence = 1; first = 1; next }
-  /^```$/   { if (found) exit; fence = 0; next }
-  fence && first { first = 0; if ($0 == "# .husky/pre-commit") found = 1; if (found) next }
-  fence && found { print }
-' "$doc" > "$scratch/hook.sh"
-
-if [ ! -s "$scratch/hook.sh" ]; then
-  echo "$doc: no '# .husky/pre-commit' sh block found." >&2
-  exit 1
-fi
+# The first fenced `sh` block whose first line is `# .husky/pre-commit`, read through the Markdown
+# parser. The helper prints the reason and exits 1 when the doc has no such block.
+node "$repo_root/scripts/lib/husky-recipe.mjs" "$doc" > "$scratch/hook.sh"
 
 mkdir "$scratch/bin"
 cat > "$scratch/bin/npx" <<STUB

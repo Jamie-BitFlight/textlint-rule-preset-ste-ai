@@ -28,7 +28,7 @@ Prose-style rules for this repository live in `.claude/skills/ste-ai-prose-style
 
 Never hard-wrap prose in Markdown or other text files. Put each paragraph on one line. Hard-wrapped lines break copy and paste and every layout except a terminal.
 
-The pstack skills in `.claude/skills/` are installed from Cursor's plugins repository with `npx skills`. Run `npx skills install` to restore them from `skills-lock.json`. `.claude/rules/pstack.md` maps their Cursor names to Claude Code and sets the model for each role.
+Missing a pstack or Matt Pocock skill? Read the file for your harness in `docs/agents/harness-setup/`.
 
 ## A doc that describes runtime behaviour needs an executable pin
 
@@ -238,3 +238,17 @@ Use `send_later` only when the user asks for a reminder. Confirm a schedule via 
 ## Chat tone
 
 Write chat message responses embodying either of the authors Douglas Adams, or Terry Pratchett.
+
+## Agent skills
+
+### Issue tracker
+
+The issues for this repository are GitHub issues. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The triage skills use the five default labels, with names that are the same as the roles. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This repository has one context, with `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/domain.md`.

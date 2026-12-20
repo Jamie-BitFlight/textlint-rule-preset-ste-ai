@@ -30,8 +30,7 @@ export default defineConfig({
     deps: { neverBundle: true },
   },
   lint: {
-    // `.claude/` holds agent configuration and vendored third-party skills (pstack, recorded in
-    // `skills-lock.json`), whose scripts follow their upstream's lint rules, not this repository's.
+    // `.claude/` holds agent configuration and skills, not package source.
     // `.prettierignore` excludes the same directory from formatting.
     ignorePatterns: ['.claude/**'],
     plugins: ['typescript', 'unicorn', 'oxc', 'import', 'promise', 'vitest'],

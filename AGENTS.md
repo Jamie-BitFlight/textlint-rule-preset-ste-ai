@@ -28,7 +28,7 @@ Prose-style rules for this repository live in `.claude/skills/ste-ai-prose-style
 
 Never hard-wrap prose in Markdown or other text files. Put each paragraph on one line. Hard-wrapped lines break copy and paste and every layout except a terminal.
 
-The pstack and Matt Pocock skills come from plugins. `.claude/settings.json` declares both plugin marketplaces and enables both plugins. `.claude/rules/pstack.md` sets the model for each pstack role.
+Missing a pstack or Matt Pocock skill? Read the file for your harness in `docs/agents/harness-setup/`.
 
 ## A doc that describes runtime behaviour needs an executable pin
 

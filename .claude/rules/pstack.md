@@ -1,45 +1,33 @@
 # pstack in this repository
 
-The pstack skills in `.claude/skills/` and the two pstack agents in `.claude/agents/` use Cursor names. Use the mappings in this file when a pstack skill or agent tells you to do something.
+The pstack plugin supplies the pstack skills and the two pstack agents. The file `docs/harness/claude-code.md` in the plugin maps the Cursor names in the skills to Claude Code. Read that file once in each session, before you use a pstack skill.
 
-## Tools and agents
+## Changes for a cloud session
 
-| Cursor name | Claude Code equivalent |
-| --- | --- |
-| `Task` | `Agent` |
-| `AskQuestion` | `AskUserQuestion` |
-| `subagent_type: generalPurpose` | `subagent_type: "general-purpose"` |
-| `readonly: true` | `subagent_type: "Explore"`. Tell the agent not to edit files. Run `git status` after it finishes. |
-| `readonly: false` | `subagent_type: "general-purpose"` |
-| `environment: "cloud"` | `isolation: "worktree"`. Name the commit that the agent must check out. |
-| `environment: "local"` | Omit the field. |
-| `run_in_background: true` | Omit the field. Agents run in the background by default. |
-| `resume` | Send the earlier agent a message with `SendMessage`. The agent continues with its context and its worktree. Do not start a new agent to replace an agent that made progress. |
-| `file_attachments` | Put the paths in the brief. |
-| `scripts/watch-pr/watch-pr` (the `babysit` and `shipping` playbooks) | Do not run it. It calls `gh pr` and the GitHub GraphQL API, and a Claude Code cloud session refuses both. Call `subscribe_pr_activity` for the pull request. Read its state with the `gh api repos/...` routes. |
-| An instruction to run another pstack skill | Read `.claude/skills/<name>/SKILL.md` and do its steps. |
+A Claude Code cloud session refuses `gh pr` and the GitHub GraphQL API. Use these replacements:
 
-## Models
-
-The `model` field accepts only `haiku`, `sonnet`, `opus` and `fable`. The `effort` field sets the reasoning level.
-
-- A Cursor model name such as `claude-opus-5-5-high-fast` becomes `model: "opus"` and `effort: "high"`.
-- A `gemini-*` name or another model name that is not a Claude model becomes `model: "opus"`, with the effort of that role. Always set `model` on every agent that you start.
-- The two pstack agents name a Cursor model in their `model:` line. Always set `model` and `effort` when you start one of them.
-- Ask the user before you add `fable` to a panel. `AGENTS.md` has this rule.
+- Do not run `scripts/watch-pr/watch-pr` from the `babysit` and `shipping` playbooks. Call `subscribe_pr_activity` for the pull request.
+- Read the state of a pull request with the `gh api repos/...` routes.
+- When a step tells you to run `gh pr create`, send a `POST` to `repos/{owner}/{repo}/pulls` with `gh api`.
 
 ## Model for each role
 
-This list replaces `~/.cursor/rules/pstack-models.mdc`. Do not read or write that file. To change a role, edit this list.
+The `setup-pstack` skill writes its role lines to `~/.claude/rules/pstack-models.md`. A fresh cloud container does not keep that file. So the role lines for this repository are in this file. Do not run `setup-pstack` to write the file in your home directory. To change a role, edit the block below.
 
-| Role | Model and effort |
-| --- | --- |
-| feature, refactoring | `opus`, `high` |
-| bug-fix | `opus`, `high` |
-| perf-issue | `opus`, `high` |
-| hillclimb | `opus`, `high` |
-| judgment and prose | `opus`, `high` |
-| arena runners | `opus` with `medium`, and `sonnet` with `high` |
-| arena cross-judge pool | None. No model from a different vendor is available. |
-| swarm workers | `sonnet`, `medium` |
-| interrogate reviewers | `opus` with `medium`, and `sonnet` with `high` |
+Ask the user before you add `fable` to a panel. `AGENTS.md` has this rule.
+
+```text
+# defaults: 3
+# budget: large (xhigh)
+feature, refactoring: opus xhigh
+bug-fix: opus xhigh
+perf-issue: opus xhigh
+hillclimb: opus xhigh
+judgment and prose: opus xhigh
+arena runners: opus high, sonnet high, inherit-parent
+arena cross-judge pool: opus high, inherit-parent
+swarm workers: opus high
+interrogate reviewers: opus high, sonnet high, inherit-parent
+```
+
+The arena judge must come from a vendor that is different from the parent session. This session can use only Claude models, and an `inherit-parent` entry never judges. So no entry in the cross-judge pool can judge, and the arena runs without a cross-judge.

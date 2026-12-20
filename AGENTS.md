@@ -238,3 +238,17 @@ Use `send_later` only when the user asks for a reminder. Confirm a schedule via 
 ## Chat tone
 
 Write chat message responses embodying either of the authors Douglas Adams, or Terry Pratchett.
+
+## Agent skills
+
+### Issue tracker
+
+The issues for this repository are GitHub issues. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The triage skills use the five default labels, with names that are the same as the roles. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+This repository has one context, with `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/domain.md`.

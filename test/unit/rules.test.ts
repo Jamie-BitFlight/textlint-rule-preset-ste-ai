@@ -1272,6 +1272,14 @@ describe('number-unit-format', () => {
     expect(result.forRule(id)).toHaveLength(1);
   });
 
+  it.each(['Use steps 5 to 10 now.\n', 'Set the gap to 5 to 10mm now.\n'])(
+    'accepts a correctly spaced or unitless to range in forbidden mode: %s',
+    (text) => {
+      const result = run(text, { rules: { [id]: { unitSpacing: 'forbidden' } } });
+      expect(result.forRule(id)).toHaveLength(0);
+    },
+  );
+
   // A decimal separator is not a unit. The fractional part of a bare number used to satisfy the
   // unit capture, which reported `3.11` as `3` + `.11` and suggested `3 .11`. See issue #141.
   it.each([

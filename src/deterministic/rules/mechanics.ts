@@ -410,11 +410,9 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
         // any of these. A range's own unit stays checked: `5-10mm` yields the region `-10mm`,
         // whose number carries its own sign. See issues #141 and #148.
         //
-        // When the range has a decimal end (`5-10.5mm`), the range and the quantity form one
-        // region that starts with the range's first number. The leading number and its separator
-        // are skipped, so the unit after the range is checked against the second number, as it is
-        // for `5-10mm`.
-        const rangeLead = /^[+±-]?\d+(?:[.,]\d+)?\s?[\u2013\u2014-]\s?(?=\d)/.exec(raw);
+        // A range and its quantity can form one region, as in `5-10.5mm` or `5 to 10 mm`.
+        // Skip the first number and its separator so spacing is checked against the second number.
+        const rangeLead = /^[+±-]?\d+(?:[.,]\d+)?\s?(?:to|[\u2013\u2014-])\s?(?=\d)/.exec(raw);
         // The diagnostic spans the whole region, and a suggestion replaces that whole range, so
         // the skipped lead is carried back into the message and the suggestion.
         const lead = rangeLead === null ? '' : rangeLead[0];

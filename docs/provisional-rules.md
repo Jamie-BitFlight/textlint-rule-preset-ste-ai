@@ -266,7 +266,7 @@ One corpus finding was a defect in the analyser, not a rule limit. It is fixed. 
 
 A second defect was found the same way. `number-unit-format` read the fractional part of a bare number as its unit. A version string such as `3.20.5` produced a finding. Its suggested repair was not a number. The unit now may not start with a decimal separator. See the regression tests in `test/unit/rules.test.ts`.
 
-A third defect was the hyphen. `number-unit-format` read `2021-06` as `2021` plus the unit `-06`, and `5-10` as `5` plus the unit `-10`. A hyphen between digits is a date, a version segment or a range. It is never a unit. The unit now may not start with a hyphen, an en dash or an em dash. The unit that follows a range stays checked. In `5-10mm`, the quantity is `-10`, so the rule still suggests `-10 mm`. With a decimal end, as in `5-10.5mm`, the range and the quantity form one region, and the rule checks the unit against `10.5`. The range `5-10 mm` has correct spacing and gets no finding. See issue #148.
+A third defect was the hyphen. `number-unit-format` read `2021-06` as `2021` plus the unit `-06`, and `5-10` as `5` plus the unit `-10`. A hyphen between digits is a date, a version segment or a range. It is never a unit. The unit now may not start with a hyphen, an en dash or an em dash. The unit that follows a range stays checked. In `5-10mm`, the quantity is `-10`, so the rule still suggests `-10 mm`. With a decimal end, as in `5-10.5mm`, the range and the quantity form one region, and the rule checks the unit against `10.5`. The range `5-10 mm` has correct spacing and gets no finding. See issue #148. Ranges written with `to` also check the unit against the second number.
 
 ## The procedural or descriptive classifier
 

@@ -388,6 +388,9 @@ describe('textlint lint run', () => {
       'The range is 5\u201310.5 mm wide here.\n',
     ],
     ['forbidden', 'The range is 5-10.5 mm wide here.\n', 'The range is 5-10.5mm wide here.\n'],
+    ['forbidden', 'Set the gap to 5 to 10 mm now.\n', 'Set the gap to 5 to 10mm now.\n'],
+    ['forbidden', 'Set the gap to 5.5 to 10.5 mm now.\n', 'Set the gap to 5.5 to 10.5mm now.\n'],
+    ['required', 'Set the gap to 5 to 10mm now.\n', 'Set the gap to 5 to 10 mm now.\n'],
   ])(
     'applying the %s-spacing suggestion keeps the whole range: %s',
     async (spacing, text, expected) => {

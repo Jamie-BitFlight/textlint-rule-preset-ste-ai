@@ -105,6 +105,8 @@ describe('protected-region extraction', () => {
     ['snake case', 'Set max_retry_count now.\n', 'identifier', 'max_retry_count'],
     ['cli flag', 'Pass --verbose to it.\n', 'identifier', '--verbose'],
     ['quantity', 'Torque it to 25 Nm now.\n', 'numeric-expression', '25 Nm'],
+    ['decimal-comma range', 'Use 1,5–2,5 here.\n', 'numeric-expression', '1,5–2,5'],
+    ['decimal-comma endpoints', 'Use 1,5 to 2,5 here.\n', 'numeric-expression', '1,5 to 2,5'],
     ['version', 'Install version 1.22.3 now.\n', 'numeric-expression', '1.22.3'],
     ['tolerance', 'Set 25 ± 2 now.\n', 'numeric-expression', '25 ± 2'],
     ['placeholder', 'Replace {{TOKEN}} now.\n', 'placeholder', '{{TOKEN}}'],

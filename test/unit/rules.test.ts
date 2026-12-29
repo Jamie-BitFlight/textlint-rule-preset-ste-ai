@@ -1265,6 +1265,31 @@ describe('number-unit-format', () => {
     expect(result.forRule(id).some((d) => d.meta?.['issue'] === 'decimal-comma')).toBe(true);
   });
 
+  it.each(['1,5-2,5', '1,5–2', '1.5—2,5', '1,5 - 2.5'])(
+    'quotes the whole range and reports a decimal comma once for %smm',
+    (range) => {
+      const result = run(`Set the gap to ${range}mm now.\n`);
+      const found = result.forRule(id);
+      expect(found).toHaveLength(2);
+      expect(result.quotesFor(id)).toEqual([`${range}mm`, `${range}mm`]);
+      const spacing = found.find((d) => d.meta?.['expectedSpacing'] === 'required');
+      expect(spacing?.evidence).toBe(`${range}mm`);
+      expect(spacing?.suggestions).toEqual([`${range} mm`]);
+      expect(spacing?.message).toContain(`"${range} mm"`);
+      const comma = found.find((d) => d.meta?.['issue'] === 'decimal-comma');
+      expect(comma?.evidence).toBe(`${range}mm`);
+      expect(found.every((d) => d.fix === undefined)).toBe(true);
+    },
+  );
+
+  it('can disable decimal-comma checks while keeping a range spacing suggestion', () => {
+    const result = run('Set the gap to 1,5-2,5 mm now.\n', {
+      rules: { [id]: { forbidDecimalComma: false, unitSpacing: 'forbidden' } },
+    });
+    expect(result.forRule(id)).toHaveLength(1);
+    expect(result.forRule(id)[0]?.suggestions).toEqual(['1,5-2,5mm']);
+  });
+
   it('can require the opposite spacing convention', () => {
     const result = run('Torque the bolt to 25 Nm now.\n', {
       rules: { [id]: { unitSpacing: 'forbidden' } },

@@ -675,7 +675,10 @@ const numericPass: Pass = {
       /[+±-]?\d+(?:[.,]\d+)?(?:\s?[×x]\s?10\^?-?\d+)?\s?(?:°[CF]|K\b|%|mm|cm|m\b|km|in\b|ft\b|mil\b|µm|nm|kg|g\b|mg|lb\b|oz\b|N·m|Nm\b|lbf(?:·|-)?(?:ft|in)?|Pa\b|kPa|MPa|bar\b|psi\b|V\b|mV|kV|A\b|mA|W\b|kW|MW|Hz|kHz|MHz|GHz|Ω|ohm|ohms|F\b|µF|nF|pF|s\b|ms\b|µs|ns\b|min\b|h\b|hr\b|dB\b|rpm\b|L\b|mL\b|gal\b|B\b|KB|MB|GB|TB|Kib|KiB|MiB|GiB|TiB|bps|kbps|Mbps|Gbps)/g,
       /\b\d+(?:\.\d+){1,3}(?:-[A-Za-z0-9.]+)?\b/g,
       /[+-]?\d+(?:\.\d+)?\s?±\s?\d+(?:\.\d+)?/g,
-      /\b\d+(?:\.\d+)?\s?(?:to|–|—|-)\s?\d+(?:\.\d+)?\b/g,
+      /\b\d+(?:[.,]\d+)?\s?(?:to|–|—|-)\s?\d+(?:[.,]\d+)?\b/g,
+      // In 1,5–2mm there is no word boundary after the 2. Keep the lead with the
+      // adjacent quantity so the comma and the missing space are both visible.
+      /\b\d+,\d+\s?[–—-]\s?\d+(?:[.,]\d+)?/g,
       /\b0x[0-9A-Fa-f]+\b/g,
       /\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b/g,
     ];

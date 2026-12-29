@@ -458,7 +458,8 @@ export const numberUnitFormatRule: DeterministicRule<z.output<typeof numberUnitO
         }
       }
 
-      if (options.forbidDecimalComma && /^\s*[+±-]?\d+,\d+(?!\d)/.test(raw)) {
+      // Either endpoint can use a comma. Report once for the whole numeric region.
+      if (options.forbidDecimalComma && /\d,\d/.test(raw)) {
         diagnostics.push(
           buildDiagnostic(numberUnitMeta, policy, {
             category: 'deterministic-violation',
